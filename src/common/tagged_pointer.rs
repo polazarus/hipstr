@@ -50,7 +50,7 @@ impl<T, const TAG: usize> TaggedPointer<T, TAG> {
         NonNull::new(self.as_ptr())
     }
 
-    /// Retrieves the original pointer without the tag, panicking if the pointer is null.
+    /// Retrieves the original pointer without the tag: null for [`NULL`](Self::NULL).
     #[inline]
     pub const fn as_ptr(self) -> *mut T {
         if is_value(self.ptr, TAG) {
@@ -71,11 +71,10 @@ impl<T, const TAG: usize> TaggedPointer<T, TAG> {
 
 /// Converts a non-null pointer to a new tagged pointer.
 ///
-/// # Safety
-///
-/// The pointer should be properly aligned for the type `T`. and the tag `TAG`.
-/// The tag is stored in the least significant bits of the pointer,
-/// so the pointer must be aligned to at least the power of two greather than `TAG` bytes.
+/// The tag is stored in the least significant bits of the pointer, so the
+/// pointer must be aligned for `T`, and to at least the power of two greater
+/// than `TAG` bytes (checked in debug builds; every pointer the crate tags is a
+/// header, aligned like a `usize`).
 impl<T, const TAG: usize> From<NonNull<T>> for TaggedPointer<T, TAG> {
     #[inline]
     fn from(ptr: NonNull<T>) -> Self {
