@@ -68,7 +68,6 @@ Opt-in:
 - `borsh`: [`borsh`](https://borsh.io) support
 - `loom`: testing only, for the loom tests
   (`RUSTFLAGS='--cfg loom' cargo test --release --features loom loom`)
-- `unstable`: does nothing, reveals unstable implementation details
 
 ## Safety
 

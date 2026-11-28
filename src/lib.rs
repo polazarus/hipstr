@@ -154,7 +154,6 @@
 //!   crate](https://github.com/BurntSushi/bstr), and the `HipBStr`,
 //!   `SmallBStr` and `TinyBStr` byte strings, which dereference to
 //!   `bstr::BStr`
-//! * `unstable`: do nothing, used to reveal unstable implementation details
 //! * `loom`: testing only, for the [loom](https://docs.rs/loom) tests, run
 //!   with `RUSTFLAGS="--cfg loom"`; without that flag it has no effect and
 //!   builds nothing

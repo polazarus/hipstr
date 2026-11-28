@@ -61,6 +61,8 @@ representation), with the old names kept as aliases. See
 
 ### Changed
 
+- **breaking**: the `unstable` feature, without effect since the backend trait
+  was sealed, is removed
 - **breaking**: `into_vec`, `into_string`, `into_os_string`, `into_path_buf`
   are infallible (O(1) when the value uniquely owns an adopted buffer)
 - **breaking**: `HipOsStr::to_str` returns `Option<&str>` like std (the sharing

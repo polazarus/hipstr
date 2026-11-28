@@ -9,6 +9,7 @@ provides smaller sizes and std's full API.
 
 | 0.8 | Now |
 |---|---|
+| `features = ["unstable"]` | removed (it has had no effect since 0.5): drop it |
 | `s.into_string()` → `Result<String, Self>` | `s.into_string()` → `String` (O(1) when possible, else copies); same for `into_vec`, `into_os_string`, `into_path_buf` |
 | `os.to_str()` → `Option<HipStr>` | `os.to_str()` → `Option<&str>` (std's); `os.into_str()` → `Result<HipStr, Self>` keeps the storage |
 | `hipstr::vecs`, `hipstr::smart`, `hipstr::common` | removed (internal) |
