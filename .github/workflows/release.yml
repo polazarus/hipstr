@@ -63,6 +63,11 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --all-features
 
+      # before the semver checks, which leave their build in the checkout
+      # (cargo publish refuses a dirty tree)
+      - name: Package
+        run: cargo publish --dry-run
+
       - name: Semver checks against crates.io
         if: steps.tag.outputs.semver_exempt != 'true'
         uses: obi1kenobi/cargo-semver-checks-action@v2
@@ -70,9 +75,6 @@ jobs:
       - name: Semver checks skipped
         if: steps.tag.outputs.semver_exempt == 'true'
         run: echo "::warning::semver checks skipped ([semver-exempt] in the tag message)"
-
-      - name: Package
-        run: cargo publish --dry-run
 
   publish:
     needs: verify
