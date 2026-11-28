@@ -2,7 +2,7 @@
 
 Notable changes only.
 
-## [Unreleased]
+## [0.9.0] - 2026-11-28
 
 A rewrite of the crate around one generic type, `Hip<E, R>` (encoding ×
 representation), with the old names kept as aliases. See
@@ -289,8 +289,9 @@ Most of those addition are breaking because they shadows `str`'s methods.
 
 Initial release
 
-<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.8.2...HEAD -->
+<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.9.0...HEAD -->
 
+[0.9.0]: https://github.com/polazarus/hipstr/compare/0.8.1...0.9.0
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/polazarus/hipstr/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/polazarus/hipstr/compare/0.7.0...0.8.0

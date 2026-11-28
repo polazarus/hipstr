@@ -14,6 +14,9 @@ Yet another string type for Rust 🦀
 - **three sizes**: 3 words (`HipStr`), 2 words (`SmallStr`) or 1 word (`TinyStr`)
 - a niche: `Option<HipStr>` and `HipStr` have the same size
 - the **std API**: same methods and traits as `String`, `Vec<u8>`, … (copy-on-write)
+- **zero-copy conversions** between families, sizes and backends
+  (`convert`/`try_convert`, `From`/`TryFrom`): the buffer is kept whenever the
+  target can hold it
 - compatible `no_std` with `alloc`
 
 Also byte strings, C strings, OS strings, and paths!
@@ -59,14 +62,23 @@ assert_eq!(s, "goodbye world");
 
 ## ✏️ Features
 
-- `std` (default): provides `HipOsStr` and `HipPath` types, and more trait
-  implementations (for comparison and conversions)
+Every size and family can be disabled; all are enabled by default:
+
+- sizes: `hip` (3 words), `small` (2 words), `tiny` (1 word)
+- families: `bytes`, `str`, `cstr`, `osstr` (implies `std`), `path` (implies
+  `osstr`)
+- `std` (default): uses `std` rather than `core` and `alloc`, and provides more
+  trait implementations (for comparison and conversions)
+
+Opt-in:
+
 - `serde`: provides serialization/deserialization support with
   [`serde`](https://serde.rs)
 - `borsh`: provides serialization/deserialization support with
   [`borsh`](https://borsh.io)
 - `bstr`: provides compatibility with [BurntSushi's `bstr` crate](https://github.com/BurntSushi/bstr)
 - `unstable`: do nothing, used to reveal unstable implementation details
+- `loom`: testing only, for the loom tests (see below)
 
 ## ☣️ Safety of `hipstr`
 
@@ -137,7 +149,7 @@ This crates uses the `loom` crate to check the custom "Arc" implementation. To
 run the tests:
 
 ```bash
-RUSTFLAGS='--cfg loom' cargo test --release loom
+RUSTFLAGS='--cfg loom' cargo test --release --features loom loom
 ```
 
 ### 🔍 [Miri]
