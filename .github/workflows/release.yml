@@ -1,0 +1,117 @@
+name: release
+
+# Pushing a version tag (`0.9.0`, `0.8.2`, …; annotated, on `main` or a
+# `release-*` branch) publishes that version to crates.io and creates the
+# GitHub release, with the notes from its CHANGELOG section.
+#
+# Semver: `cargo-semver-checks` compares the API with the latest version on
+# crates.io and fails if the changes need a larger version bump. A deliberate
+# exception (e.g. a soundness fix in a patch release) is allowed by putting
+# `[semver-exempt]` in the annotated tag's message.
+#
+# Publishing uses crates.io trusted publishing (no stored token): configure it
+# once in the crate's settings on crates.io (repository `polazarus/hipstr`,
+# workflow `release.yml`, environment `release`). The `release` environment
+# can require an approval before publishing.
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check the tag
+        id: tag
+        run: |
+          set -euo pipefail
+          v="$GITHUB_REF_NAME"
+          # the checkout may lack the annotated tag object
+          git fetch --force origin "refs/tags/$v:refs/tags/$v"
+          test "$(git cat-file -t "$v")" = tag \
+            || { echo "::error::$v is not an annotated tag"; exit 1; }
+          crate="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          test "$crate" = "$v" \
+            || { echo "::error::Cargo.toml has version $crate, not $v"; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md \
+            || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          git branch -r --contains "$GITHUB_SHA" | grep -qE 'origin/(main|release-.*)$' \
+            || { echo "::error::$v is not on main or a release-* branch"; exit 1; }
+          if git for-each-ref "refs/tags/$v" --format='%(contents)' | grep -qF '[semver-exempt]'; then
+            echo "semver_exempt=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "semver_exempt=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test
+        run: |
+          cargo test --all-features
+          cargo test
+
+      - name: Docs
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --all-features
+
+      - name: Semver checks against crates.io
+        if: steps.tag.outputs.semver_exempt != 'true'
+        uses: obi1kenobi/cargo-semver-checks-action@v2
+
+      - name: Semver checks skipped
+        if: steps.tag.outputs.semver_exempt == 'true'
+        run: echo "::warning::semver checks skipped ([semver-exempt] in the tag message)"
+
+      - name: Package
+        run: cargo publish --dry-run
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # the GitHub release
+      id-token: write # crates.io trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Authenticate to crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish to crates.io
+        run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v="$GITHUB_REF_NAME"
+          awk -v v="$v" '
+            index($0, "## [" v "]") == 1 { f = 1; next }
+            /^## \[/ { f = 0 }
+            f
+          ' CHANGELOG.md > notes.md
+          test -s notes.md
+          # only the highest version is marked latest (not maintenance releases)
+          highest="$(git tag --list '[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1)"
+          latest=false
+          if [ "$highest" = "$v" ]; then latest=true; fi
+          gh release create "$v" --verify-tag --title "$v" \
+            --notes-file notes.md --latest="$latest"
