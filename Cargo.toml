@@ -28,7 +28,6 @@ str = []
 cstr = []
 osstr = ["std"]
 path = ["osstr"]
-unstable = []
 # testing only: the loom model checker, with `RUSTFLAGS="--cfg loom"`
 # (without the flag, the feature has no effect and builds nothing)
 loom = ["dep:loom"]
