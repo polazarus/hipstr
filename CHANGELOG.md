@@ -93,6 +93,8 @@ representation), with the old names kept as aliases. See
 
 ### Fixed
 
+- the docs.rs build: it failed since Rust 1.92 removed the `doc_auto_cfg`
+  feature (0.8.1 has no docs on docs.rs)
 - loom is an optional dependency (`loom` feature, testing only): it no
   longer appears in the lock files of dependent crates (#52)
 - paths compared with `Box<OsStr>` compared bytes instead of paths

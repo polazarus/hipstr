@@ -88,6 +88,19 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --document-private-items --all-features
 
+  # as docs.rs builds: nightly, `--cfg docsrs`, all features
+  docs-rs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@nightly
+
+      - name: Build documentation like docs.rs
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+        run: cargo doc --no-deps --all-features
+
   msrv:
     runs-on: ubuntu-latest
 
@@ -100,7 +113,7 @@ jobs:
       - name: Get MSRV from Cargo
         run: |
           rust_version=$(grep rust-version Cargo.toml | cut -d'"' -f2)
-          echo "rust_version=$rust_version" >> $GITHUB_ENV
+          echo "rust_version=$rust_version" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@master
         with:
