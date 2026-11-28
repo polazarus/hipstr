@@ -2,6 +2,13 @@
 
 Notable changes only.
 
+## [0.8.2] - 2026-11-28
+
+### Fixed
+
+- the docs.rs build, which failed since Rust 1.92 removed the `doc_auto_cfg`
+  feature (0.8.1 has no docs on docs.rs)
+
 ## [0.8.1] - 2026-11-28
 
 ### Fixed
@@ -182,8 +189,9 @@ Most of those addition are breaking because they shadows `str`'s methods.
 
 Initial release
 
-<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.8.1...HEAD -->
+<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.8.2...HEAD -->
 
+[0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/polazarus/hipstr/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/polazarus/hipstr/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/polazarus/hipstr/compare/0.6.0...0.7.0
