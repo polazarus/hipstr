@@ -16,6 +16,14 @@ Notable changes only.
   like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
   with 4)
 - `splice` no longer allocates for replacements up to 64 bytes
+- faster bulk edits: `extend` appends iterators of 8 bytes or more in one
+  bulk copy, and `retain`, `retain_mut`, `dedup_by`, `dedup_by_key` and
+  `str::retain` compact through pointers, with an ASCII fast path for strings,
+  instead of a bounds check per element: `retain` of 1 MiB is at `Vec`'s speed
+  (~1.8× faster), `extend` of 64 KiB is ~120× faster (2.4× `Vec`, which
+  specialises slice iterators), `dedup` with repeats is ~2.3× faster (1.05×
+  `Vec`); `extend` of a large iterator now leaves the value unchanged if the
+  iterator panics (the element-by-element path keeps the bytes pushed so far)
 - path editing happens in place on Unix (`push`, `extend`, `set_file_name`,
   `set_extension`, `add_extension`) instead of going through a `PathBuf`:
   repeated edits are no longer quadratic for the 2- and 1-word types

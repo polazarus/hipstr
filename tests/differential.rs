@@ -83,6 +83,7 @@ enum ByteOp {
     Resize(usize, u8),
     Retain(u8),
     Dedup,
+    DedupBy(u8),
     Extend(Vec<u8>),
     ExtendFromWithin(usize, usize),
     Drain(usize, usize, usize),
@@ -113,6 +114,7 @@ fn byte_op() -> impl Strategy<Value = ByteOp> {
         (0usize..120, any::<u8>()).prop_map(|(n, b)| ByteOp::Resize(n, b)),
         any::<u8>().prop_map(ByteOp::Retain),
         Just(ByteOp::Dedup),
+        any::<u8>().prop_map(ByteOp::DedupBy),
         bytes().prop_map(ByteOp::Extend),
         (n, n).prop_map(|(a, b)| ByteOp::ExtendFromWithin(a, b)),
         (n, n, n).prop_map(|(a, b, k)| ByteOp::Drain(a, b, k)),
@@ -177,6 +179,10 @@ macro_rules! byte_differential {
                             v.retain(|b| b & m != 0);
                         }
                         ByteOp::Dedup => { h.dedup(); v.dedup(); }
+                        ByteOp::DedupBy(m) => {
+                            h.dedup_by(|a, b| (*a & m) == (*b & m));
+                            v.dedup_by(|a, b| (*a & m) == (*b & m));
+                        }
                         ByteOp::Extend(d) => {
                             h.extend(d.iter().copied());
                             v.extend(d.iter().copied());

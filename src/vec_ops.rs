@@ -18,6 +18,26 @@ use crate::hip::Hip;
 use crate::repr::Repr;
 use crate::slice::range_or_panic;
 
+/// Restores the value when a compaction stops early (a panic in the
+/// predicate): the unprocessed bytes are moved next to the kept prefix.
+struct Compact<'g, 'a, E: Unconstrained, R: Repr<'a>> {
+    hip: &'g mut Hip<E, R>,
+    read: usize,
+    write: usize,
+    len: usize,
+    borrow: PhantomData<&'a ()>,
+}
+impl<'a, E: Unconstrained, R: Repr<'a>> Drop for Compact<'_, 'a, E, R> {
+    fn drop(&mut self) {
+        if self.read != self.write {
+            let bytes = self.hip.raw_mut();
+            bytes.copy_within(self.read..self.len, self.write);
+            // SAFETY: no invariant
+            unsafe { self.hip.truncate_bytes(self.len - (self.read - self.write)) };
+        }
+    }
+}
+
 impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// Creates a value of `length` bytes, the byte at index `i` being `f(i)`
     /// (see `Vec::from_fn`).
@@ -267,7 +287,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
             return;
         };
         // `f` already rejected the byte at `first`: compact after it
-        self.compact(first + 1, first, |_, b| f(b));
+        self.compact(first + 1, first, |b| f(b));
     }
 
     /// Keeps the bytes for which `f` returns `true`, in order, giving `f`
@@ -276,7 +296,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         if self.bytes().is_empty() {
             return;
         }
-        self.compact(0, 0, |_, b| f(b));
+        self.compact(0, 0, |b| f(b));
     }
 
     /// Removes consecutive repeated bytes.
@@ -297,7 +317,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
             return;
         };
         // the byte at `first + 1` repeats the last kept one
-        self.compact(first + 2, first + 1, |kept, b| *b != *kept.last().unwrap());
+        self.compact_prev(first + 2, first + 1, |last, b| *b == *last);
     }
 
     /// Removes consecutive bytes that map to the same key.
@@ -311,37 +331,16 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         if self.bytes().len() < 2 {
             return;
         }
-        self.compact(1, 1, |kept, b| !same_bucket(b, kept.last_mut().unwrap()));
+        self.compact_prev(1, 1, |last, b| same_bucket(b, last));
     }
 
-    /// Compacts the bytes from `read` on: each byte for which `keep(kept,
-    /// byte)` returns `true` is moved to `write`, `kept` being the bytes kept
-    /// so far. Panic-safe: the unprocessed bytes are kept.
-    fn compact(
-        &mut self,
-        read: usize,
-        write: usize,
-        mut keep: impl FnMut(&mut [u8], &mut u8) -> bool,
-    ) {
-        struct Guard<'g, 'a, E: Unconstrained, R: Repr<'a>> {
-            hip: &'g mut Hip<E, R>,
-            read: usize,
-            write: usize,
-            len: usize,
-            borrow: PhantomData<&'a ()>,
-        }
-        impl<'a, E: Unconstrained, R: Repr<'a>> Drop for Guard<'_, 'a, E, R> {
-            fn drop(&mut self) {
-                if self.read != self.write {
-                    let bytes = self.hip.raw_mut();
-                    bytes.copy_within(self.read..self.len, self.write);
-                    // SAFETY: no invariant
-                    unsafe { self.hip.truncate_bytes(self.len - (self.read - self.write)) };
-                }
-            }
-        }
+    /// Compacts the bytes from `read` on: each byte for which `keep(byte)`
+    /// returns `true` is moved to `write`. Panic-safe: the unprocessed bytes
+    /// are kept.
+    fn compact(&mut self, read: usize, write: usize, mut keep: impl FnMut(&mut u8) -> bool) {
         let len = self.bytes().len();
-        let mut g = Guard {
+        debug_assert!(read <= len && write <= read);
+        let mut g = Compact {
             hip: self,
             read,
             write,
@@ -349,15 +348,61 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
             borrow: PhantomData,
         };
         let bytes = g.hip.raw_mut();
-        while g.read < len {
-            let (kept, rest) = bytes.split_at_mut(g.read);
-            let mut b = rest[0];
-            let k = keep(&mut kept[..g.write], &mut b);
-            rest[0] = b;
-            g.read += 1;
-            if k {
-                bytes[g.write] = b;
-                g.write += 1;
+        // Raw pointers instead of `split_at_mut` and indexing: this is the loop
+        // `Vec::retain` runs, without a bounds check per byte.
+        //
+        // SAFETY: `read < len` and `write <= read`, so both reads are in
+        // bounds; the only write is at `write`, in bounds because `write <=
+        // read < len`. Nothing is written at `read`: a byte dropped from the
+        // result is never observed again, and a kept one is written at `write`.
+        unsafe {
+            let base = bytes.as_mut_ptr();
+            while g.read < len {
+                let mut b = base.add(g.read).read();
+                let keep = keep(&mut b);
+                g.read += 1;
+                if keep {
+                    base.add(g.write).write(b);
+                    g.write += 1;
+                }
+            }
+        }
+    }
+
+    /// Like [`compact`](Self::compact), for the deduplication methods: the
+    /// predicate gets the last byte kept so far and the byte being read, so no
+    /// slice has to be searched for it.
+    ///
+    /// `write >= 1` on entry, and panic-safe like `compact`.
+    fn compact_prev(
+        &mut self,
+        read: usize,
+        write: usize,
+        mut same_bucket: impl FnMut(&mut u8, &mut u8) -> bool,
+    ) {
+        let len = self.bytes().len();
+        debug_assert!(write >= 1 && write <= read && read <= len);
+        let mut g = Compact {
+            hip: self,
+            read,
+            write,
+            len,
+            borrow: PhantomData,
+        };
+        let bytes = g.hip.raw_mut();
+        // SAFETY: as in `compact`, and `write >= 1` so `write - 1 < read` is
+        // a kept byte: the two `&mut u8` cannot alias, and the single write is
+        // at `write`, where a kept byte lands once its turn comes
+        unsafe {
+            let base = bytes.as_mut_ptr();
+            while g.read < len {
+                let mut b = base.add(g.read).read();
+                let keep = !same_bucket(&mut b, &mut *base.add(g.write - 1));
+                g.read += 1;
+                if keep {
+                    base.add(g.write).write(b);
+                    g.write += 1;
+                }
             }
         }
     }

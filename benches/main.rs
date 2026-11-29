@@ -144,6 +144,8 @@ mod sizes {
     trait VecLike {
         fn retain_odd(&mut self);
         fn drain_half(&mut self);
+        fn dedup_pairs(&mut self);
+        fn extend_bytes(&mut self, bytes: &[u8]);
     }
 
     macro_rules! vec_like {
@@ -156,6 +158,12 @@ mod sizes {
                     let n = self.len() / 2;
                     self.drain(..n);
                 }
+                fn dedup_pairs(&mut self) {
+                    self.dedup();
+                }
+                fn extend_bytes(&mut self, bytes: &[u8]) {
+                    self.extend(bytes.iter().copied());
+                }
             }
         )*};
     }
@@ -166,4 +174,33 @@ mod sizes {
         hipstr::SmallByt<'static>,
         hipstr::TinyByt
     );
+
+    /// `extend` copies in bulk above a threshold, element by element below it.
+    #[divan::bench(
+        types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt],
+        args = [16, 256, 4096]
+    )]
+    fn extend_bulk<T: From<Vec<u8>> + VecLike>(b: Bencher, n: usize) {
+        let source: Vec<u8> = (0..n).map(|i| i as u8).collect();
+        b.with_inputs(|| T::from(Vec::new()))
+            .bench_local_values(|mut v| {
+                v.extend_bytes(black_box(&source));
+                v
+            });
+    }
+
+    /// `dedup` with every byte doubled: the compaction rewrites half the
+    /// buffer.
+    #[divan::bench(
+        types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt],
+        args = [16, 256, 4096]
+    )]
+    fn dedup_runs<T: From<Vec<u8>> + VecLike>(b: Bencher, n: usize) {
+        let input: Vec<u8> = (0..n).map(|i| (i / 2) as u8).collect();
+        b.with_inputs(|| T::from(input.clone()))
+            .bench_local_values(|mut v| {
+                v.dedup_pairs();
+                v
+            });
+    }
 }

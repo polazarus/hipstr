@@ -1388,6 +1388,236 @@ mod perf {
         assert_eq!(&b[..6], b"A1Bc3d");
     }
 
+    /// `extend` pushes element by element below a threshold and copies in
+    /// bulk above it: both paths must agree with `Vec` at the boundary.
+    #[test]
+    fn extend_matches_vec_around_the_bulk_threshold() {
+        let source: Vec<u8> = (0u8..=40).collect();
+        for len in 0..=source.len() {
+            for base in [&b""[..], b"abc", LONG] {
+                let mut want = base.to_vec();
+                want.extend(source[..len].iter().copied());
+
+                let mut hip = HipByt::from(base);
+                hip.extend(source[..len].iter().copied());
+                assert_eq!(hip, want.as_slice(), "Hip {base:?} {len}");
+
+                let mut small = SmallByt::from(base);
+                small.extend(source[..len].iter());
+                assert_eq!(small, want.as_slice(), "Small {base:?} {len}");
+
+                let mut tiny = TinyByt::from(base);
+                tiny.extend(source[..len].iter().copied());
+                assert_eq!(tiny, want.as_slice(), "Tiny {base:?} {len}");
+            }
+        }
+    }
+
+    /// The bulk path collects before touching the value: a panicking iterator
+    /// leaves it unchanged (the element-by-element path would keep a prefix).
+    #[cfg(feature = "std")]
+    #[test]
+    fn extend_is_atomic_on_panic() {
+        let mut b = HipByt::from(LONG);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            b.extend((0..100u8).map(|i| {
+                assert!(i < 40, "stop");
+                i
+            }));
+        }));
+        assert!(r.is_err());
+        assert_eq!(b, LONG, "nothing appended");
+    }
+
+    /// The threshold is decided by `size_hint`, which may under-report: the
+    /// element-by-element path must still append everything.
+    #[test]
+    fn extend_with_a_lying_size_hint() {
+        struct Liar(core::ops::Range<u8>);
+        impl Iterator for Liar {
+            type Item = u8;
+            fn next(&mut self) -> Option<u8> {
+                self.0.next()
+            }
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                (0, None)
+            }
+        }
+        let mut b = HipByt::new();
+        b.extend(Liar(0..100));
+        assert_eq!(b.len(), 100);
+        assert_eq!(&b[..3], &[0, 1, 2]);
+        assert_eq!(&b[97..], &[97, 98, 99]);
+
+        // the other way: a hint that over-reports
+        struct Boaster(core::ops::Range<u8>, usize);
+        impl Iterator for Boaster {
+            type Item = u8;
+            fn next(&mut self) -> Option<u8> {
+                self.0.next()
+            }
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                (self.1, Some(self.1))
+            }
+        }
+        let mut b = HipByt::new();
+        b.extend(Boaster(0..3, 1000));
+        assert_eq!(b, &[0, 1, 2][..], "an over-reported hint cannot add bytes");
+
+        // nothing appended: a borrowed value stays borrowed
+        let mut borrowed = HipByt::borrowed(LONG);
+        borrowed.extend(Boaster(0..0, 1000));
+        assert_eq!(borrowed, LONG);
+        assert!(borrowed.is_borrowed(), "appending nothing must not copy");
+    }
+
+    /// A large `extend` unshares the value and leaves the other handle alone.
+    #[test]
+    fn bulk_extend_unshares() {
+        let shared = HipByt::from(LONG);
+        let mut b = shared.clone();
+        assert_eq!(b.as_ptr(), shared.as_ptr(), "same buffer before");
+        b.extend(0u8..40);
+        assert_eq!(shared, LONG, "the other handle is untouched");
+        assert_ne!(b.as_ptr(), shared.as_ptr(), "unshared");
+        assert_eq!(b.len(), LONG.len() + 40);
+        assert_eq!(&b[LONG.len()..], (0u8..40).collect::<Vec<u8>>().as_slice());
+    }
+
+    /// `dedup*` share the compaction loop with `retain`: a panicking predicate
+    /// keeps the unprocessed bytes.
+    #[cfg(feature = "std")]
+    #[test]
+    fn dedup_is_panic_safe() {
+        let mut b = HipByt::from(b"aabbccddee" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            b.dedup_by(|a, prev| {
+                assert!(*a != b'd', "stop");
+                *a == *prev
+            });
+        }));
+        assert!(r.is_err());
+        // "abc" deduplicated, then the untouched "ddee"
+        assert_eq!(b, b"abcddee" as &[u8]);
+
+        let mut b = HipByt::from(b"aabbccddee" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            b.dedup_by_key(|a| {
+                assert!(*a != b'd', "stop");
+                *a
+            });
+        }));
+        assert!(r.is_err());
+        assert_eq!(b, b"abcddee" as &[u8]);
+    }
+
+    /// Mutating through `dedup_by`'s two references is visible, like `Vec`'s.
+    #[test]
+    fn dedup_by_mutations_are_visible() {
+        let mut want = b"a1b2c3d4".to_vec();
+        want.dedup_by(|a, prev| {
+            a.make_ascii_uppercase();
+            prev.make_ascii_uppercase();
+            *a == *prev
+        });
+        let mut got = HipByt::from(b"a1b2c3d4" as &[u8]);
+        got.dedup_by(|a, prev| {
+            a.make_ascii_uppercase();
+            prev.make_ascii_uppercase();
+            *a == *prev
+        });
+        assert_eq!(got, want.as_slice());
+
+        // with a removal in between: `prev` must be the compacted position,
+        // not the byte that was just read
+        let mut want = b"aabbcc".to_vec();
+        want.dedup_by(|a, prev| {
+            a.make_ascii_uppercase();
+            prev.make_ascii_uppercase();
+            *a == *prev
+        });
+        let mut got = HipByt::from(b"aabbcc" as &[u8]);
+        got.dedup_by(|a, prev| {
+            a.make_ascii_uppercase();
+            prev.make_ascii_uppercase();
+            *a == *prev
+        });
+        assert_eq!(got, want.as_slice(), "{want:?}");
+    }
+
+    /// `dedup` where the loop body never runs: the guard alone finishes it.
+    #[test]
+    fn dedup_guard_only_path() {
+        let mut b = HipByt::from(b"abcc" as &[u8]);
+        b.dedup();
+        assert_eq!(b, b"abc" as &[u8]);
+
+        let mut s = HipStr::from("abcc");
+        s.retain(|c| c != 'c');
+        assert_eq!(s, "ab");
+    }
+
+    /// A panic on the very first `dedup_by` comparison (guard delta of one).
+    #[cfg(feature = "std")]
+    #[test]
+    fn dedup_panic_on_the_first_byte() {
+        let mut b = HipByt::from(b"aabcd" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            b.dedup_by(|_, _| panic!("stop"));
+        }));
+        assert!(r.is_err());
+        // the panic comes before anything was compacted (`read == write`), so
+        // the value is untouched
+        assert_eq!(b, b"aabcd" as &[u8]);
+    }
+
+    /// `retain_mut` panics with `read == write`: the guard makes no move, so
+    /// the value is the processed prefix followed by the untouched tail.
+    #[cfg(feature = "std")]
+    #[test]
+    fn retain_mut_panic_at_the_first_byte() {
+        let mut b = HipByt::from(b"abcdef" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            b.retain_mut(|_| panic!("stop"));
+        }));
+        assert!(r.is_err());
+        assert_eq!(b, b"abcdef" as &[u8], "nothing processed, nothing moved");
+    }
+
+    /// `str::retain` takes an ASCII shortcut: it must still agree with
+    /// `String::retain`, multibyte and four-byte characters included.
+    #[test]
+    fn string_retain_matches_std() {
+        let samples = [
+            "",
+            "abc",
+            "é a é b",
+            "𝄞x𝄞y",
+            "a𝄞é b𝄞é",
+            "aébéc",
+            "aaa",
+            "日本語 and ascii",
+            "a𝄞b𝄞c𝄞",
+        ];
+        for sample in samples {
+            for mask in [0x1u32, 0x2, 0x4, 0x7f, 0xff] {
+                let mut want = String::from(sample);
+                want.retain(|c| (c as u32) & mask != 0);
+                let mut got = HipStr::from(sample);
+                got.retain(|c| (c as u32) & mask != 0);
+                assert_eq!(got, want, "{sample:?} with mask {mask:#x}");
+            }
+            // keep everything, drop everything
+            for keep in [true, false] {
+                let mut want = String::from(sample);
+                want.retain(|_| keep);
+                let mut got = HipStr::from(sample);
+                got.retain(|_| keep);
+                assert_eq!(got, want, "{sample:?} keep={keep}");
+            }
+        }
+    }
+
     #[test]
     fn extract_if_inline_moved_iterator() {
         // inline bytes live in the value: moving the iterator (retagging its
