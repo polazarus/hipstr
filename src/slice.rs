@@ -66,24 +66,28 @@ where
 }
 
 impl<'s, E: Encoding, R> SliceError<'s, E, R> {
+    /// What is wrong with the range.
     #[inline]
     #[must_use]
     pub const fn kind(&self) -> SliceErrorKind {
         self.kind
     }
 
+    /// The start of the requested range.
     #[inline]
     #[must_use]
     pub const fn start(&self) -> usize {
         self.range.start
     }
 
+    /// The end of the requested range.
     #[inline]
     #[must_use]
     pub const fn end(&self) -> usize {
         self.range.end
     }
 
+    /// The requested range.
     #[inline]
     #[must_use]
     pub fn range(&self) -> Range<usize> {

@@ -126,8 +126,10 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// into a thin buffer.
     const ADOPTS_VEC: bool;
 
+    /// The empty value (inline).
     fn new() -> Self;
 
+    /// A copy of `slice`: inline when it fits, otherwise a new heap buffer.
     fn from_slice(slice: &[u8]) -> Self;
 
     /// Borrows `slice` if the representation supports it, copies it otherwise.
@@ -136,6 +138,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// Adopts the vector's buffer if it does not fit inline.
     fn from_vec(vec: Vec<u8>) -> Self;
 
+    /// The current case: inline, borrowed or heap.
     fn kind(&self) -> Kind;
 
     /// Takes the value apart, without copying a heap buffer (see
@@ -156,10 +159,13 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         parts: parts::Parts<'a, Self::Backend>,
     ) -> Result<Self, parts::Parts<'a, Self::Backend>>;
 
+    /// The elements.
     fn as_slice(&self) -> &[u8];
 
+    /// The number of elements.
     fn len(&self) -> usize;
 
+    /// Whether there is no element.
     #[inline]
     fn is_empty(&self) -> bool {
         self.len() == 0
@@ -256,6 +262,8 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
 
     // ----- provided methods, written once for every representation -----
 
+    /// Like [`try_reserve`](Self::try_reserve), aborting on allocation
+    /// failure (panicking on capacity overflow).
     #[inline]
     fn reserve(&mut self, additional: usize) {
         crate::thin::unwrap_or_oom(self.try_reserve(additional));
@@ -270,6 +278,8 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         unsafe { core::slice::from_raw_parts_mut(self.as_mut_ptr(), len) }
     }
 
+    /// Appends a copy of `slice` (no effect on a shared or borrowed value if
+    /// `slice` is empty).
     fn extend_from_slice(&mut self, slice: &[u8]) {
         if slice.is_empty() {
             // keep borrowed or shared values as they are
@@ -306,11 +316,13 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         }
     }
 
+    /// Appends one element.
     #[inline]
     fn push(&mut self, value: u8) {
         self.extend_from_slice(core::slice::from_ref(&value));
     }
 
+    /// Removes and returns the last element, if any.
     fn pop(&mut self) -> Option<u8> {
         let last = *self.as_slice().last()?;
         self.truncate(self.len() - 1);
@@ -335,6 +347,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         }
     }
 
+    /// Removes every element.
     #[inline]
     fn clear(&mut self) {
         self.truncate(0);
