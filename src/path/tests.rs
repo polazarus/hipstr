@@ -419,3 +419,157 @@ fn push_like_path_buf() {
         assert_eq!(tiny, expected);
     }
 }
+
+/// `set_file_name`, `set_extension` and `add_extension` edit the bytes in
+/// place on Unix: they must agree with `PathBuf`.
+#[test]
+fn extensions_like_path_buf() {
+    use std::path::PathBuf;
+
+    use crate::{HipPath, SmallPath, TinyPath};
+
+    let long = "a/path/long/enough/for/the/heap/of/every/size.rs";
+    let bases = [
+        "",
+        ".",
+        "..",
+        "/",
+        "//",
+        "///",
+        "/a",
+        "a",
+        "a/",
+        "a/b",
+        "a/b/",
+        "/a/b",
+        "/a/b/",
+        "a//b",
+        "a.b",
+        "a.b.c",
+        ".hidden",
+        ".hidden.rs",
+        "a.",
+        "/.",
+        "a/..",
+        "a/../",
+        "/a/b.rs",
+        "//a/.b",
+        long,
+    ];
+    let names = ["", "x", "x.y", ".x", "..", "y/", "a/../b"];
+    let extensions = ["", "rs", "tar.gz", ".x", "x."];
+
+    macro_rules! check {
+        ($ty:ty) => {
+            for base in bases {
+                for name in names {
+                    let mut want = PathBuf::from(base);
+                    want.set_file_name(name);
+                    let mut got = <$ty>::from(base);
+                    got.set_file_name(name);
+                    assert_eq!(
+                        got.as_os_str(),
+                        want.as_os_str(),
+                        "set_file_name({name:?}) on {base:?}",
+                    );
+                }
+
+                for extension in extensions {
+                    let mut want = PathBuf::from(base);
+                    let expected = want.set_extension(extension);
+                    let mut got = <$ty>::from(base);
+                    let edited = got.set_extension(extension);
+                    assert_eq!(
+                        (edited, got.as_os_str()),
+                        (expected, want.as_os_str()),
+                        "set_extension({extension:?}) on {base:?}",
+                    );
+
+                    let mut want = PathBuf::from(base);
+                    let expected = want.add_extension(extension);
+                    let mut got = <$ty>::from(base);
+                    let edited = got.add_extension(extension);
+                    assert_eq!(
+                        (edited, got.as_os_str()),
+                        (expected, want.as_os_str()),
+                        "add_extension({extension:?}) on {base:?}",
+                    );
+                }
+            }
+        };
+    }
+
+    check!(HipPath);
+    check!(SmallPath);
+    check!(TinyPath);
+
+    // repeated edits, through a heap value
+    let mut want = PathBuf::from(long);
+    let mut got = TinyPath::from(String::from(long));
+    for extension in ["", "x", "y.z", "", "w"] {
+        let expected = want.set_extension(extension);
+        let edited = got.set_extension(extension);
+        assert_eq!((edited, got.as_os_str()), (expected, want.as_os_str()));
+        let expected = want.add_extension("a");
+        let edited = got.add_extension("a");
+        assert_eq!((edited, got.as_os_str()), (expected, want.as_os_str()));
+    }
+    let name = "renamed.path";
+    want.set_file_name(name);
+    got.set_file_name(name);
+    assert_eq!(got.as_os_str(), want.as_os_str());
+}
+
+/// Like `PathBuf`, both extension methods reject separators.
+#[test]
+#[should_panic(expected = "extension cannot contain path separators")]
+fn set_extension_rejects_separators() {
+    let mut p = crate::HipPath::from("a/b");
+    p.set_extension("x/y");
+}
+
+/// Like `PathBuf`, both extension methods reject separators.
+#[test]
+#[should_panic(expected = "extension cannot contain path separators")]
+fn add_extension_rejects_separators() {
+    let mut p = crate::HipPath::from("a/b");
+    p.add_extension("x/y");
+}
+
+/// `extend` must agree with `PathBuf::extend`, and with repeated `push`.
+#[test]
+fn extend_like_path_buf() {
+    use std::path::{Path, PathBuf};
+
+    use crate::{HipPath, SmallPath, TinyPath};
+
+    let parts: [&[&str]; 3] = [
+        &["usr", "local", "share"],
+        &["/opt", "a", ""],
+        &["", "a/", "b", "//", "c"],
+    ];
+    let bases = ["", "base", "base/", "/"];
+
+    for base in bases {
+        for parts in parts {
+            let mut want = PathBuf::from(base);
+            want.extend(parts.iter());
+            let mut got = HipPath::from(base);
+            got.extend(parts.iter());
+            assert_eq!(got, want, "extend({parts:?}) on {base:?}");
+
+            // a second extend accumulates like repeated pushes
+            let mut want2 = want.clone();
+            want2.extend(["tail"]);
+            got.extend(["tail"]);
+            assert_eq!(got, want2);
+
+            let mut small = SmallPath::from(base);
+            small.extend(parts.iter());
+            let mut tiny = TinyPath::from(base);
+            tiny.extend(parts.iter().map(Path::new));
+            assert_eq!(small, want);
+            assert_eq!(tiny, want);
+        }
+    }
+}

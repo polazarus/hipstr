@@ -496,8 +496,14 @@ mod os {
     impl<'a, R: Repr<'a>, P: AsRef<Path>> Extend<P> for Hip<enc::Path, R> {
         /// Pushes each path (see `PathBuf::push`).
         fn extend<I: IntoIterator<Item = P>>(&mut self, iter: I) {
-            let mut path = self.mutate();
-            iter.into_iter().for_each(|p| path.push(p));
+            #[cfg(unix)]
+            iter.into_iter().for_each(|p| self.push(p));
+            #[cfg(not(unix))]
+            {
+                // one `PathBuf` round trip for the whole iterator
+                let mut path = self.mutate();
+                iter.into_iter().for_each(|p| path.push(p));
+            }
         }
     }
 
