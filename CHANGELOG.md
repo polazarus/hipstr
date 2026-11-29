@@ -2,6 +2,23 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Changed
+
+- **breaking**: the `pattern` traits (`Pattern`, `ReversePattern`,
+  `DoubleEndedPattern`) are sealed: their pieces are adopted as slices without
+  checks, which only the crate's patterns can guarantee (a custom pattern
+  returning a foreign piece panicked)
+- faster clones of thread-safe values: the reference count is incremented
+  like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
+  with 4)
+- `splice` no longer allocates for replacements up to 64 bytes
+
+### Fixed
+
+- every public item is documented, including the `pattern` traits
+
 ## [0.9.0] - 2026-11-28
 
 A rewrite of the crate around one generic type, `Hip<E, R>` (encoding ×
