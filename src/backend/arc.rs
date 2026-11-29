@@ -26,15 +26,16 @@ unsafe impl Counter for AtomicCount {
 
     #[inline]
     fn incr(&self) -> UpdateResult {
-        let set_order = Ordering::Release;
-        let fetch_order = Ordering::Relaxed;
-
-        #[allow(deprecated, reason = "renamed `try_update`, which loom lacks")]
-        match self.0.fetch_update(set_order, fetch_order, |old| {
-            (old < usize::MAX - 1).then_some(old + 1)
-        }) {
-            Ok(_) => UpdateResult::Done,
-            Err(_) => UpdateResult::Overflow,
+        // as std's `Arc`: a new reference is made from an existing one, so
+        // no synchronization is needed; past the threshold the increment is
+        // undone (the count stays far below `usize::MAX`, even with many
+        // threads racing past it)
+        let old = self.0.fetch_add(1, Ordering::Relaxed);
+        if old >= isize::MAX as usize {
+            self.0.fetch_sub(1, Ordering::Relaxed);
+            UpdateResult::Overflow
+        } else {
+            UpdateResult::Done
         }
     }
 
