@@ -2,7 +2,7 @@
 
 Notable changes only.
 
-## [Unreleased]
+## [0.10.0] - 2026-11-29
 
 ### Changed
 
@@ -10,6 +10,8 @@ Notable changes only.
   `DoubleEndedPattern`) are sealed: their pieces are adopted as slices without
   checks, which only the crate's patterns can guarantee (a custom pattern
   returning a foreign piece panicked)
+- **breaking**: `pattern::Adopt` is no longer part of the public API (sealed
+  and `#[doc(hidden)]`): it is internal to the pattern iterators
 - faster clones of thread-safe values: the reference count is incremented
   like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
   with 4)
@@ -310,8 +312,9 @@ Most of those addition are breaking because they shadows `str`'s methods.
 
 Initial release
 
-<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.9.0...HEAD -->
+<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0...HEAD -->
 
+[0.10.0]: https://github.com/polazarus/hipstr/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/polazarus/hipstr/compare/0.8.1...0.9.0
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/polazarus/hipstr/compare/0.8.0...0.8.1
