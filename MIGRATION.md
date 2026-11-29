@@ -5,6 +5,21 @@ The new version keeps the type names (`HipStr`, `HipByt`, `HipOsStr`,
 one generic type, `hipstr::Hip<E, R>` (encoding × representation), which also
 provides smaller sizes and std's full API.
 
+## From 0.9 to 0.10
+
+The `pattern` traits (`Pattern`, `ReversePattern`, `DoubleEndedPattern`) are
+sealed: `HipStr::split` and friends adopt the pieces a pattern returns as
+slices *without checks*, which only the crate's own patterns guarantee.
+
+| 0.9 | Now |
+|---|---|
+| `impl Pattern for MyPattern` | not possible: pass a `char`, a `&str`, a `&[char]` or a `FnMut(char) -> bool` |
+| `impl ReversePattern` / `impl DoubleEndedPattern` | same |
+| `hipstr::pattern::Adopt` | internal (sealed, `#[doc(hidden)]`) |
+
+Nothing else changes: the rest of this page covers 0.8 → 0.9, and it still
+applies.
+
 ## Things that no longer compile
 
 | 0.8 | Now |
