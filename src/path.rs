@@ -159,7 +159,28 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     /// p.push("/etc");
     /// assert_eq!(p, Path::new("/etc"));
     /// ```
+    ///
+    /// On Unix, the path is edited in place (amortized O(`path.len()`), like
+    /// `PathBuf::push`); elsewhere, through a `PathBuf`.
     pub fn push(&mut self, path: impl AsRef<Path>) {
+        let path = path.as_ref();
+        #[cfg(unix)]
+        {
+            // `PathBuf::push` on Unix: an absolute `path` replaces the
+            // current one; otherwise a separator is added unless the current
+            // path is empty or already ends with one
+            let add = path.as_os_str().as_encoded_bytes();
+            if add.first() == Some(&b'/') {
+                // SAFETY: empty, then a whole OS string: valid
+                unsafe { self.truncate_bytes(0) };
+            } else if self.bytes().last().is_some_and(|&c| c != b'/') {
+                // SAFETY: any bytes are a valid OS string on Unix
+                unsafe { self.push_bytes(b"/") };
+            }
+            // SAFETY: any bytes are a valid OS string on Unix
+            unsafe { self.push_bytes(add) };
+        }
+        #[cfg(not(unix))]
         self.mutate().push(path);
     }
 

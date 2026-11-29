@@ -376,3 +376,46 @@ fn test_shrink_to() {
     h.shrink_to(0);
     assert_eq!(h.capacity(), 3);
 }
+
+/// `push` edits the bytes in place on Unix: it must agree with `PathBuf::push`.
+#[cfg(unix)]
+#[test]
+fn push_like_path_buf() {
+    use std::path::{Path, PathBuf};
+
+    use crate::{HipPath, SmallPath, TinyPath};
+
+    let long = "a/path/long/enough/for/the/heap/of/every/size";
+    let bases = ["", "a", "a/", "/", "/a", "a//", "//", long];
+    let adds = ["", "b", "b/", "/", "/b", "./c", "../d", "//e", "c//d", long];
+    for base in bases {
+        for add in adds {
+            let mut expected = PathBuf::from(base);
+            expected.push(add);
+            let expected = expected.as_os_str().as_encoded_bytes();
+
+            let mut borrowed = HipPath::borrowed(Path::new(base));
+            borrowed.push(add);
+            let mut small = SmallPath::from(base);
+            small.push(add);
+            let mut tiny = TinyPath::from(base);
+            tiny.push(Path::new(add));
+            for got in [
+                borrowed.as_os_str().as_encoded_bytes(),
+                small.as_os_str().as_encoded_bytes(),
+                tiny.as_os_str().as_encoded_bytes(),
+            ] {
+                assert_eq!(got, expected, "{base:?} + {add:?}");
+            }
+        }
+    }
+
+    // repeated pushes
+    let mut expected = PathBuf::new();
+    let mut tiny = TinyPath::new();
+    for part in ["usr", "local", "/opt", "share", "", "doc"] {
+        expected.push(part);
+        tiny.push(part);
+        assert_eq!(tiny, expected);
+    }
+}
