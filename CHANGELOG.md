@@ -16,6 +16,10 @@ Notable changes only.
   like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
   with 4)
 - `splice` no longer allocates for replacements up to 64 bytes
+- `HipPath::push` (and `SmallPath`, `TinyPath`) edits the path in place on
+  Unix instead of going through a `PathBuf`: building a path with repeated
+  `push` is no longer quadratic for the 2- and 1-word types (~9× faster for
+  200 components)
 
 ### Fixed
 
