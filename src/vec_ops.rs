@@ -683,9 +683,28 @@ impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> ExactSizeIterato
 
 impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> Drop for Splice<'_, 'a, E, R, I> {
     fn drop(&mut self) {
-        let replacement: Vec<u8> = self.replace_with.by_ref().collect();
+        /// Replacements up to this length are collected on the stack.
+        const STACK: usize = 64;
+
+        let mut stack = [0u8; STACK];
+        let mut len = 0;
+        let mut heap: Option<Vec<u8>> = None;
+        for b in self.replace_with.by_ref() {
+            if let Some(heap) = &mut heap {
+                heap.push(b);
+            } else if len < STACK {
+                stack[len] = b;
+                len += 1;
+            } else {
+                let mut spill = Vec::with_capacity(2 * STACK);
+                spill.extend_from_slice(&stack);
+                spill.push(b);
+                heap = Some(spill);
+            }
+        }
+        let replacement = heap.as_deref().unwrap_or(&stack[..len]);
         let range = core::mem::replace(&mut self.drain.range, 0..0);
-        self.drain.hip.splice_raw(range, &replacement);
+        self.drain.hip.splice_raw(range, replacement);
     }
 }
 
