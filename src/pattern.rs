@@ -1,3 +1,38 @@
+//! Patterns for the splitting, matching and trimming methods of
+//! [`HipStr`](crate::HipStr), which return shared slices (`HipStr`s) rather
+//! than `&str`s.
+//!
+//! [`Pattern`] mirrors the patterns of `str`'s methods: it is implemented for
+//! `char`, `&str`, `&&str`, `&String`, `&[char]`, `&[char; N]` and
+//! `FnMut(char) -> bool` closures, each delegating to the matching `str`
+//! method.
+//!
+//! The traits are sealed: the pieces a pattern returns are adopted as
+//! slices of the haystack without checks, which only the crate's patterns
+//! (delegating to `str`'s methods) can guarantee.
+//!
+//! ```compile_fail
+//! struct Mine;
+//! impl hipstr::pattern::Pattern for Mine {
+//!     // …
+//! #   type Split<'a> = core::iter::Empty<&'a str>;
+//! #   fn split(self, _: &str) -> Self::Split<'_> { core::iter::empty() }
+//! #   type SplitInclusive<'a> = core::iter::Empty<&'a str>;
+//! #   fn split_inclusive(self, _: &str) -> Self::SplitInclusive<'_> { core::iter::empty() }
+//! #   type SplitTerminator<'a> = core::iter::Empty<&'a str>;
+//! #   fn split_terminator(self, _: &str) -> Self::SplitTerminator<'_> { core::iter::empty() }
+//! #   type SplitN<'a> = core::iter::Empty<&'a str>;
+//! #   fn splitn(self, _: usize, _: &str) -> Self::SplitN<'_> { core::iter::empty() }
+//! #   fn split_once(self, _: &str) -> Option<(&str, &str)> { None }
+//! #   type Matches<'a> = core::iter::Empty<&'a str>;
+//! #   fn matches(self, _: &str) -> Self::Matches<'_> { core::iter::empty() }
+//! #   type MatchIndices<'a> = core::iter::Empty<(usize, &'a str)>;
+//! #   fn match_indices(self, _: &str) -> Self::MatchIndices<'_> { core::iter::empty() }
+//! #   fn trim_start_matches(self, s: &str) -> &str { s }
+//! #   fn strip_prefix(self, _: &str) -> Option<&str> { None }
+//! }
+//! ```
+
 #![allow(clippy::module_name_repetitions)]
 
 use alloc::string::String;
@@ -5,30 +40,57 @@ use alloc::string::String;
 use super::backend::Backend;
 use super::string::HipStr;
 
-pub trait Adopt<'borrow, B>
+/// Turns a piece returned by a pattern (a `&str`, or an index and a `&str`)
+/// into a slice of the source `HipStr` (internal to the pattern iterators).
+#[doc(hidden)]
+pub trait Adopt<'borrow, B>: sealed::Adopt
 where
     B: Backend,
 {
+    /// The adopted piece.
     type Output;
+
+    /// Adopts the piece as a slice of `source`.
+    ///
+    /// # Safety
+    ///
+    /// The piece must be part of `source`.
     unsafe fn adopt_unchecked(self, source: &HipStr<'borrow, B>) -> Self::Output;
 }
+
+/// Seals the pattern traits (see the [module](self) documentation).
+mod sealed {
+    /// Implemented by the crate's patterns only.
+    pub trait Pattern {}
+
+    /// Implemented by the crate's pattern pieces only.
+    pub trait Adopt {}
+}
+
+impl sealed::Adopt for &str {}
 
 impl<'borrow, B: Backend> Adopt<'borrow, B> for &str {
     type Output = HipStr<'borrow, B>;
     #[inline]
     unsafe fn adopt_unchecked(self, source: &HipStr<'borrow, B>) -> Self::Output {
+        // SAFETY: precondition
         unsafe { source.slice_ref_unchecked(self) }
     }
 }
+
+impl sealed::Adopt for (usize, &str) {}
 
 impl<'borrow, B: Backend> Adopt<'borrow, B> for (usize, &str) {
     type Output = (usize, HipStr<'borrow, B>);
     #[inline]
     unsafe fn adopt_unchecked(self, source: &HipStr<'borrow, B>) -> Self::Output {
+        // SAFETY: precondition
         (self.0, unsafe { source.slice_ref_unchecked(self.1) })
     }
 }
 
+/// Iterator over the pieces of a [`HipStr`](crate::HipStr) found by a
+/// [`Pattern`] (or by a `str` method), as shared slices.
 #[must_use]
 pub struct IterWrapper<'haystack, 'borrow, B, I>
 where
@@ -71,6 +133,8 @@ where
     fn next(&mut self) -> Option<Self::Item> {
         self.inner
             .next()
+            // SAFETY: the items come from a sealed pattern or a `str` iterator
+            // over `source`: pieces of it
             .map(|item| unsafe { item.adopt_unchecked(self.source) })
     }
 }
@@ -85,59 +149,94 @@ where
     fn next_back(&mut self) -> Option<Self::Item> {
         self.inner
             .next_back()
+            // SAFETY: the items come from a sealed pattern or a `str` iterator
+            // over `source`: pieces of it
             .map(|item| unsafe { item.adopt_unchecked(self.source) })
     }
 }
 
-pub trait Pattern: Sized {
+/// A pattern for the splitting, matching and trimming methods of
+/// [`HipStr`](crate::HipStr) (see the [module](self) documentation).
+pub trait Pattern: Sized + sealed::Pattern {
+    /// The iterator of [`split`](Self::split).
     type Split<'a>;
+    /// Like [`str::split`].
     fn split(self, haystack: &str) -> Self::Split<'_>;
 
+    /// The iterator of [`split_inclusive`](Self::split_inclusive).
     type SplitInclusive<'a>;
+    /// Like [`str::split_inclusive`].
     fn split_inclusive(self, haystack: &str) -> Self::SplitInclusive<'_>;
 
+    /// The iterator of [`split_terminator`](Self::split_terminator).
     type SplitTerminator<'a>;
+    /// Like [`str::split_terminator`].
     fn split_terminator(self, haystack: &str) -> Self::SplitTerminator<'_>;
 
+    /// The iterator of [`splitn`](Self::splitn).
     type SplitN<'a>;
+    /// Like [`str::splitn`].
     fn splitn(self, n: usize, haystack: &str) -> Self::SplitN<'_>;
+    /// Like [`str::split_once`].
     fn split_once(self, haystack: &str) -> Option<(&str, &str)>;
 
+    /// The iterator of [`matches`](Self::matches).
     type Matches<'a>;
+    /// Like [`str::matches`].
     fn matches(self, haystack: &str) -> Self::Matches<'_>;
 
+    /// The iterator of [`match_indices`](Self::match_indices).
     type MatchIndices<'a>;
+    /// Like [`str::match_indices`].
     fn match_indices(self, haystack: &str) -> Self::MatchIndices<'_>;
 
+    /// Like [`str::trim_start_matches`].
     fn trim_start_matches(self, s: &str) -> &str;
 
+    /// Like [`str::strip_prefix`].
     fn strip_prefix(self, haystack: &str) -> Option<&str>;
 }
 
+/// A [`Pattern`] that can also search from the end.
 pub trait ReversePattern: Pattern {
+    /// Like [`str::strip_suffix`].
     fn strip_suffix(self, haystack: &str) -> Option<&str>;
 
+    /// Like [`str::trim_end_matches`].
     fn trim_end_matches(self, haystack: &str) -> &str;
 
+    /// The iterator of [`rsplit`](Self::rsplit).
     type RSplit<'a>;
+    /// Like [`str::rsplit`].
     fn rsplit(self, haystack: &str) -> Self::RSplit<'_>;
 
+    /// The iterator of [`rsplit_terminator`](Self::rsplit_terminator).
     type RSplitTerminator<'a>;
+    /// Like [`str::rsplit_terminator`].
     fn rsplit_terminator(self, haystack: &str) -> Self::RSplitTerminator<'_>;
 
+    /// The iterator of [`rsplitn`](Self::rsplitn).
     type RSplitN<'a>;
+    /// Like [`str::rsplitn`].
     fn rsplitn(self, n: usize, haystack: &str) -> Self::RSplitN<'_>;
 
+    /// Like [`str::rsplit_once`].
     fn rsplit_once(self, haystack: &str) -> Option<(&str, &str)>;
 
+    /// The iterator of [`rmatches`](Self::rmatches).
     type RMatches<'a>;
+    /// Like [`str::rmatches`].
     fn rmatches(self, haystack: &str) -> Self::RMatches<'_>;
 
+    /// The iterator of [`rmatch_indices`](Self::rmatch_indices).
     type RMatchIndices<'a>;
+    /// Like [`str::rmatch_indices`].
     fn rmatch_indices(self, haystack: &str) -> Self::RMatchIndices<'_>;
 }
 
+/// A [`ReversePattern`] that can search from both ends at once.
 pub trait DoubleEndedPattern: ReversePattern {
+    /// Like [`str::trim_matches`].
     fn trim_matches(self, s: &str) -> &str;
 }
 
@@ -207,6 +306,8 @@ macro_rules! impl_pat {
         }
     };
     ($( < $( $gl:lifetime ),* $(,)? > <$($gt:ident),* $(,)?> <$(const $gc:ident: $gct:ty),* $(,)?> )? for $t:ty $(where $($w:tt)*)?) => {
+        impl$(<$($gl,)* $($gt,)* $( const $gc: $gct, )* >)? sealed::Pattern for $t $(where $($w)*)? {}
+
         impl$(<$($gl,)* $($gt,)* $( const $gc: $gct, )* >)? Pattern for $t $(where $($w)*)? {
             type Split<'haystack> = core::str::Split<'haystack, Self>;
             #[inline]

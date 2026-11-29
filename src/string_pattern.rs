@@ -8,6 +8,14 @@ use super::pattern::{DoubleEndedPattern, IterWrapper, Pattern, ReversePattern};
 use super::string::HipStr;
 
 impl<'a, B: Backend> HipStr<'a, B> {
+    /// A piece returned by a [`Pattern`], as a slice of `self`.
+    #[inline]
+    fn piece(&self, s: &str) -> Self {
+        // SAFETY: `Pattern` is sealed: the crate's patterns delegate to
+        // `str`'s methods, which return pieces of the haystack
+        unsafe { self.slice_ref_unchecked(s) }
+    }
+
     /// Returns a string with leading and trailing whitespace removed.
     ///
     /// 'Whitespace' is defined according to the terms of the Unicode Derived
@@ -25,6 +33,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     #[must_use]
     pub fn trim(&self) -> Self {
         let s = self.as_str().trim();
+        // SAFETY: std's `str` methods return pieces of the string
         unsafe { self.slice_ref_unchecked(s) }
     }
 
@@ -45,6 +54,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     #[must_use]
     pub fn trim_start(&self) -> Self {
         let s = self.as_str().trim_start();
+        // SAFETY: std's `str` methods return pieces of the string
         unsafe { self.slice_ref_unchecked(s) }
     }
 
@@ -65,6 +75,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     #[must_use]
     pub fn trim_end(&self) -> Self {
         let s = self.as_str().trim_end();
+        // SAFETY: std's `str` methods return pieces of the string
         unsafe { self.slice_ref_unchecked(s) }
     }
 
@@ -201,7 +212,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     pub fn split_once<P: Pattern>(&self, pattern: P) -> Option<(Self, Self)> {
         pattern
             .split_once(self.as_str())
-            .map(|(a, b)| unsafe { (self.slice_ref_unchecked(a), self.slice_ref_unchecked(b)) })
+            .map(|(a, b)| (self.piece(a), self.piece(b)))
     }
 
     /// Splits the string on the last occurrence of the specified delimiter and
@@ -221,7 +232,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     pub fn rsplit_once<P: ReversePattern>(&self, pattern: P) -> Option<(Self, Self)> {
         pattern
             .rsplit_once(self.as_str())
-            .map(|(a, b)| unsafe { (self.slice_ref_unchecked(a), self.slice_ref_unchecked(b)) })
+            .map(|(a, b)| (self.piece(a), self.piece(b)))
     }
 
     /// An iterator over the disjoint matches of a pattern within the given string
@@ -288,7 +299,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     #[must_use]
     pub fn trim_matches(&self, p: impl DoubleEndedPattern) -> Self {
         let s = p.trim_matches(self.as_str());
-        unsafe { self.slice_ref_unchecked(s) }
+        self.piece(s)
     }
 
     /// Returns a string slice with leading whitespace removed.
@@ -300,7 +311,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     #[must_use]
     pub fn trim_start_matches(&self, p: impl Pattern) -> Self {
         let s = p.trim_start_matches(self.as_str());
-        unsafe { self.slice_ref_unchecked(s) }
+        self.piece(s)
     }
 
     /// Returns a string slice with trailing whitespace removed.
@@ -312,7 +323,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     #[must_use]
     pub fn trim_end_matches(&self, p: impl ReversePattern) -> Self {
         let s = p.trim_end_matches(self.as_str());
-        unsafe { self.slice_ref_unchecked(s) }
+        self.piece(s)
     }
 
     /// Returns a string with the prefix removed.
@@ -327,9 +338,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     /// See [`str::strip_prefix`] for examples and possible patterns.
     #[inline]
     pub fn strip_prefix(&self, prefix: impl Pattern) -> Option<Self> {
-        prefix
-            .strip_prefix(self.as_str())
-            .map(|s| unsafe { self.slice_ref_unchecked(s) })
+        prefix.strip_prefix(self.as_str()).map(|s| self.piece(s))
     }
 
     /// Returns a string with the suffix removed.
@@ -345,9 +354,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     /// See [`str::strip_suffix`] for examples and possible patterns.
     #[inline]
     pub fn strip_suffix(&self, suffix: impl ReversePattern) -> Option<Self> {
-        suffix
-            .strip_suffix(self.as_str())
-            .map(|s| unsafe { self.slice_ref_unchecked(s) })
+        suffix.strip_suffix(self.as_str()).map(|s| self.piece(s))
     }
 
     /// Splits a string by whitespace.
