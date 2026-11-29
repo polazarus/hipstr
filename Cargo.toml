@@ -22,7 +22,6 @@ exclude = [
     "/benches",
     "/cackle.toml",
     "/codecov.yml",
-    "/PLAN.md",
     "/release.toml",
     "/rustfmt.toml",
 ]
