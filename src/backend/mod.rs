@@ -13,7 +13,7 @@ mod seal {
 }
 
 #[cfg(test)]
-pub mod tests;
+pub(crate) mod tests;
 
 #[cfg(target_has_atomic = "ptr")]
 pub use arc::*;
@@ -22,11 +22,15 @@ pub use unique::One;
 
 use self::seal::Sealed;
 
+/// Thread-safe backend: atomic reference counting (like `std::sync::Arc`).
 #[cfg(target_has_atomic = "ptr")]
 pub type Arc = BackendImpl<AtomicCount, true>;
 
+/// Thread-local backend: non-atomic reference counting (like `std::rc::Rc`);
+/// its values are neither `Send` nor `Sync`.
 pub type Rc = BackendImpl<Count, true>;
 
+/// Unique backend: no sharing, clones copy (values are `Send` and `Sync`).
 pub type Unique = BackendImpl<One, false>;
 
 /// Sealed marker trait for allocated backend.
@@ -55,6 +59,7 @@ impl<C: Counter, const PANIC_ON_OVERFLOW: bool> Sealed for BackendImpl<C, PANIC_
 ///
 /// Deliberately not `const`: loom's atomics cannot be built in a const context.
 pub trait InitPrefix {
+    /// The initial value (for a counter: a single owner).
     fn init() -> Self;
 }
 

@@ -165,6 +165,7 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::pedantic, clippy::nursery, clippy::cargo)]
 #![warn(unsafe_op_in_unsafe_fn)]
+#![warn(missing_docs)]
 // Narrower feature sets leave internal helpers unused; the full set (the
 // default) keeps every warning.
 #![cfg_attr(

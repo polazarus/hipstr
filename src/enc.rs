@@ -32,6 +32,7 @@ pub unsafe trait Encoding: seal::Sealed + 'static {
     /// C strings), excluded from lengths and capacities.
     const TERMINATOR: usize = 0;
 
+    /// The stored bytes of a value (terminator included).
     fn as_bytes(slice: &Self::Slice) -> &[u8];
 
     /// # Safety
@@ -39,6 +40,7 @@ pub unsafe trait Encoding: seal::Sealed + 'static {
     /// The bytes must satisfy the encoding's invariant.
     unsafe fn from_bytes_unchecked(bytes: &[u8]) -> &Self::Slice;
 
+    /// The stored bytes of an owned value (terminator included).
     fn owned_into_bytes(owned: Self::Owned) -> Vec<u8>;
 
     /// # Safety
