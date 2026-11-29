@@ -16,13 +16,16 @@ Notable changes only.
   like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
   with 4)
 - `splice` no longer allocates for replacements up to 64 bytes
-- `HipPath::push` (and `SmallPath`, `TinyPath`) edits the path in place on
-  Unix instead of going through a `PathBuf`: building a path with repeated
-  `push` is no longer quadratic for the 2- and 1-word types (~9× faster for
-  200 components)
+- path editing happens in place on Unix (`push`, `extend`, `set_file_name`,
+  `set_extension`, `add_extension`) instead of going through a `PathBuf`:
+  repeated edits are no longer quadratic for the 2- and 1-word types
+  (`push` is ~9× faster for 200 components)
 
 ### Fixed
 
+- `set_extension`/`add_extension` validate the extension before looking for a
+  file name, like `PathBuf` (a separator in the extension of a path without a
+  file name returned `false` instead of panicking)
 - every public item is documented, including the `pattern` traits
 
 ## [0.9.0] - 2026-11-28
