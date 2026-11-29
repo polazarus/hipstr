@@ -3,89 +3,81 @@ name: analysis
 on:
   push:
     branches: ["main", "ng"]
+    paths-ignore: &paths-ignore
+      - "**.md"
+      - ".plans/**"
+      - "LICENSE*"
+      - "compat/**"
   # every pull request, stacked ones included
   pull_request:
+    paths-ignore: *paths-ignore
   schedule:
     - cron: "34 5 * * 1"
 
 env:
   CARGO_TERM_COLOR: always
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  clippy:
-    runs-on: ubuntu-latest
-
-    permissions:
-      security-events: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain with clippy
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Install clippy-sarif and sarif-fmt
-        uses: taiki-e/install-action@v2
-        with:
-          tool: clippy-sarif,sarif-fmt
-
-      - name: Run clippy
-        run: >
-          cargo clippy --all-target --all-features --message-format=json
-          | clippy-sarif
-          | tee rust-clippy-results.sarif
-          | sarif-fmt
-        continue-on-error: true
-
-      - name: Upload analysis results to GitHub
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: rust-clippy-results.sarif
-          category: clippy
-          wait-for-processing: true
-
+  # One target on every push: it catches essentially all undefined behaviour.
+  # The other targets (32-bit big and little endian, 64-bit big endian,
+  # Windows) and many seeds run weekly and before every release, in the same
+  # reusable workflow, so the flags cannot drift.
   miri:
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        platform:
-          - s390x-unknown-linux-gnu # 32-bit BE
-          - powerpc64-unknown-linux-gnu # 64-bit BE
-          - i686-unknown-linux-gnu
-          - x86_64-unknown-linux-gnu
-          - x86_64-pc-windows-msvc
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup toolchain with Miri
-        uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: miri, rust-src
-
-      - name: Run tests under Miri
-        env:
-          MIRIFLAGS: >-
-            -Zmiri-permissive-provenance
-            -Zmiri-many-seeds
-        run: cargo +nightly miri test --verbose --target ${{matrix.platform}} --all-features
+    uses: ./.github/workflows/miri.yml
+    with:
+      targets: >-
+        ${{ github.event_name == 'schedule'
+        && '["s390x-unknown-linux-gnu","powerpc64-unknown-linux-gnu","i686-unknown-linux-gnu","x86_64-unknown-linux-gnu","x86_64-pc-windows-msvc"]'
+        || '["x86_64-unknown-linux-gnu"]' }}
+      many-seeds: ${{ github.event_name == 'schedule' }}
 
   std-parity:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup nightly toolchain with std's rustdoc JSON
         uses: dtolnay/rust-toolchain@nightly
         with:
           components: rust-docs-json
 
+      - uses: Swatinem/rust-cache@v2
+
       - name: Build hipstr's rustdoc JSON
         run: cargo +nightly rustdoc --all-features --lib -- -Zunstable-options --output-format json
 
       - name: Check std method parity (compat/ledger.toml)
         run: python3 compat/ledger.py
+
+  # Dependency hygiene: it wants nightly and rewrites the lockfile, and a
+  # push that breaks it is rare enough for the weekly run to catch it.
+  minimal-versions:
+    if: github.event_name == 'schedule'
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@nightly
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-hack,cargo-minimal-versions
+
+      - name: Check with minimal versions
+        run: cargo minimal-versions check
+
+      - name: Check with minimal versions (all-features)
+        run: cargo minimal-versions check --all-features
+
+      - name: Check with minimal versions (serde only)
+        run: cargo minimal-versions check --no-default-features -F serde

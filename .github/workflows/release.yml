@@ -21,15 +21,23 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+# one release at a time: a re-cut tag must not race the previous run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
 
       - name: Check the tag
         id: tag
@@ -76,15 +84,29 @@ jobs:
         if: steps.tag.outputs.semver_exempt == 'true'
         run: echo "::warning::semver checks skipped ([semver-exempt] in the tag message)"
 
-  publish:
+  # Nothing is published unless the whole target sweep passes on this commit:
+  # `publish` needs both jobs. The weekly run in `analysis.yml` uses the same
+  # reusable workflow, so release and CI cannot test different sets.
+  miri:
     needs: verify
+    uses: ./.github/workflows/miri.yml
+    with:
+      targets: >-
+        ["s390x-unknown-linux-gnu","powerpc64-unknown-linux-gnu",
+        "i686-unknown-linux-gnu","x86_64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"]
+      many-seeds: true
+
+  publish:
+    needs: [verify, miri]
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: write # the GitHub release
       id-token: write # crates.io trusted publishing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

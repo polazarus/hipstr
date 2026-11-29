@@ -1,0 +1,53 @@
+name: miri
+
+# Called by `analysis.yml` (one target per push, the full sweep weekly) and by
+# `release.yml` (the full sweep before publishing), so that both always run the
+# same set of flags.
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: JSON array of targets to run Miri on
+        required: false
+        type: string
+        default: '["x86_64-unknown-linux-gnu"]'
+      many-seeds:
+        description: Also run `-Zmiri-many-seeds` (slower, wider)
+        required: false
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  miri:
+    # the scheduled and release sweeps run five targets with many seeds
+    timeout-minutes: 180
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.targets) }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup toolchain with Miri
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # the Miri sysroot is rebuilt per target after each nightly bump
+          key: miri-${{ matrix.platform }}
+
+      - name: Run tests under Miri
+        env:
+          MIRIFLAGS: >-
+            -Zmiri-permissive-provenance
+            ${{ inputs.many-seeds && '-Zmiri-many-seeds' || '' }}
+        run: cargo +nightly miri test --verbose --target ${{ matrix.platform }} --all-features
