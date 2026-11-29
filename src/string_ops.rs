@@ -225,12 +225,19 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
         // SAFETY: the guard restores the invariant, even on panic
         let bytes = unsafe { g.hip.bytes_mut() };
         while g.read < len {
-            // SAFETY: `read` is at a char boundary of the original string
-            let ch = unsafe { core::str::from_utf8_unchecked(&bytes[g.read..]) }
-                .chars()
-                .next()
-                .unwrap();
-            let n = ch.len_utf8();
+            // ASCII is the common case: the byte is the character, no `Chars`
+            // iterator to build and no UTF-8 decoding
+            let byte = bytes[g.read];
+            let (ch, n) = if byte < 0x80 {
+                (char::from(byte), 1)
+            } else {
+                // SAFETY: `read` is at a char boundary of the original string
+                let ch = unsafe { core::str::from_utf8_unchecked(&bytes[g.read..]) }
+                    .chars()
+                    .next()
+                    .unwrap();
+                (ch, ch.len_utf8())
+            };
             let keep = f(ch);
             if keep {
                 bytes.copy_within(g.read..g.read + n, g.write);
