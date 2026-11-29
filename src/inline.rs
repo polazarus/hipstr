@@ -1354,6 +1354,7 @@ mod tests {
     /// evaluation), with the traits.
     #[test]
     #[allow(clippy::clone_on_copy, reason = "tests `Clone`")]
+    #[expect(clippy::redundant_comparisons, reason = "both directions are asserted")]
     fn runtime_api() {
         let mut b = InlineByt::<6>::default();
         b.extend_from_slice(b"abc");
