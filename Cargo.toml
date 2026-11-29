@@ -11,6 +11,21 @@ license = "MIT OR Apache-2.0"
 edition = "2024"
 readme = "README.md"
 rust-version = "1.100.0"
+# Keep the published crate to the library, its tests and the user-facing
+# docs; the repository's CI, tool and bench configuration stays out.
+# `README.md`, `MIGRATION.md` and `compat/` stay: the README links to them.
+exclude = [
+    "/.config",
+    "/.github",
+    "/.gitignore",
+    "/.vscode",
+    "/benches",
+    "/cackle.toml",
+    "/codecov.yml",
+    "/PLAN.md",
+    "/release.toml",
+    "/rustfmt.toml",
+]
 
 [package.metadata.docs.rs]
 all-features = true
