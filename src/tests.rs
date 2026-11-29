@@ -779,6 +779,7 @@ mod glue {
     }
 
     #[test]
+    #[expect(clippy::redundant_comparisons, reason = "both directions are asserted")]
     fn into_std_owned_and_reverse_order() {
         let s = HipStr::from(LONG);
         assert!("a" < s && s > "a" && String::from("a") < s);

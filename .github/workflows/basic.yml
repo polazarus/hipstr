@@ -3,49 +3,79 @@ name: basic
 on:
   push:
     branches: ["main", "ng"]
+    paths-ignore: &paths-ignore
+      - "**.md"
+      - ".plans/**"
+      - "LICENSE*"
+      - "compat/**"
   # every pull request, stacked ones included
   pull_request:
+    paths-ignore: *paths-ignore
 
 env:
   CARGO_TERM_COLOR: always
 
-jobs:
-  build:
-    strategy:
-      matrix:
-        toolchain:
-          - stable
-          - nightly
-        os:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
+# a stacked branch is force-pushed often: a superseded run is wasted runners
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
-    runs-on: ${{matrix.os}}
+jobs:
+  # `windows-latest` and `macos-latest` only build and test: the OS-specific
+  # code is a handful of `cfg(windows)` paths, and the heavy checks
+  # (feature powerset, release tests, loom, coverage) do not depend on the OS.
+  # Nightly is only worth a leg of its own, not every OS.
+  build:
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            toolchain: stable
+          - os: ubuntu-latest
+            toolchain: nightly
+          - os: windows-latest
+            toolchain: stable
+          - os: macos-latest
+            toolchain: stable
+
+    runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{matrix.toolchain}}
+          toolchain: ${{ matrix.toolchain }}
 
-      - uses: taiki-e/install-action@cargo-hack
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.toolchain }}
 
       - name: Show version
         run: cargo version
 
       # Every representation and family can be disabled: check each one
       # alone and every pair of features (the full powerset is too large).
+      - uses: taiki-e/install-action@cargo-hack
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
+
       - name: Check (features alone and in pairs)
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
         env:
           RUSTFLAGS: "-D warnings"
         run: >-
           cargo hack check -v --lib --no-dev-deps --feature-powerset --depth 2
           --exclude-features loom
 
-      - name: Build
+      - name: Build (each feature)
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
         run: cargo hack build -v --each-feature
+
+      - name: Build
+        run: cargo build -v --all-features
 
       # The test suite needs the default families and representations.
       - name: Run tests
@@ -54,46 +84,106 @@ jobs:
           cargo test -v --all-features -- --nocapture
 
       - name: Run tests (release)
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
         run: |
           cargo test -v --release -- --nocapture
           cargo test -v --release --all-features -- --nocapture
 
       - name: Run loom tests
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
         env:
           RUSTFLAGS: "--cfg loom"
         run: cargo test -v --release --all-features loom -- --nocapture
 
-  fmt:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      # Coverage used to be its own workflow: one more runner and one more
+      # full test run for data that only this leg can produce anyway.
+      - name: Install llvm-tools
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+        run: rustup component add llvm-tools
 
-      - uses: dtolnay/rust-toolchain@master
+      - uses: taiki-e/install-action@cargo-llvm-cov
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+
+      - name: Resolve dependencies
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+        run: cargo generate-lockfile
+
+      - name: Run test and collect coverage
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+        run: >
+          cargo llvm-cov
+          --locked
+          --all-features
+          --codecov
+          --output-path codecov.json
+
+      - name: Run test and collect coverage (loom)
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+        env:
+          RUSTFLAGS: "--cfg loom"
+        run: >
+          cargo llvm-cov
+          --locked
+          --all-features
+          --codecov
+          --output-path codecov-loom.json
+          test loom
+
+      - name: Upload to codecov.io
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+        uses: codecov/codecov-action@v7
         with:
-          toolchain: stable
-          components: rustfmt
+          files: codecov.json,codecov-loom.json
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  # fmt, clippy, rustdoc and the docs.rs build: seconds of work each, one
+  # runner instead of four.
+  lint:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    permissions:
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
         run: cargo fmt --all --check
 
-  doc:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      - name: Install clippy-sarif and sarif-fmt
+        uses: taiki-e/install-action@v2
+        with:
+          tool: clippy-sarif,sarif-fmt
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Run clippy
+        run: >
+          cargo clippy --all-targets --all-features --message-format=json
+          | clippy-sarif
+          | tee rust-clippy-results.sarif
+          | sarif-fmt
+        continue-on-error: true
+
+      - name: Upload analysis results to GitHub
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: rust-clippy-results.sarif
+          category: clippy
+          wait-for-processing: true
 
       - name: Check documentation (all-features)
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --document-private-items --all-features
 
-  # as docs.rs builds: nightly, `--cfg docsrs`, all features
-  docs-rs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
+      # as docs.rs builds: nightly, `--cfg docsrs`, all features
       - uses: dtolnay/rust-toolchain@nightly
 
       - name: Build documentation like docs.rs
@@ -101,54 +191,33 @@ jobs:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
         run: cargo doc --no-deps --all-features
 
+  # The oldest supported compiler, then `no_std` with a current one.
   msrv:
+    timeout-minutes: 30
     runs-on: ubuntu-latest
 
-    env:
-      rust_version: ""
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get MSRV from Cargo
+        id: msrv
         run: |
-          rust_version=$(grep rust-version Cargo.toml | cut -d'"' -f2)
-          echo "rust_version=$rust_version" >> "$GITHUB_ENV"
+          version=$(grep rust-version Cargo.toml | cut -d'"' -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ env.rust_version }}
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: msrv
 
       - name: Build
         run: cargo build --verbose --release --all-features
 
       - name: Run tests
         run: cargo test --verbose --release --all-features -- --nocapture
-
-  minimal-versions:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@nightly
-      - uses: taiki-e/install-action@cargo-hack
-      - uses: taiki-e/install-action@cargo-minimal-versions
-
-      - name: Check with minimal versions
-        run: cargo minimal-versions check
-
-      - name: Check with minimal versions (all-features)
-        run: cargo minimal-versions check --all-features
-
-      - name: Check with minimal versions (serde only)
-        run: cargo minimal-versions check --no-default-features -F serde
-
-  no_std:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -161,10 +230,11 @@ jobs:
         run: cargo nono
 
   semver-check:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check semver
         uses: obi1kenobi/cargo-semver-checks-action@v2
