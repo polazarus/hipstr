@@ -492,3 +492,36 @@ fn shared_bytes_compare_equal_without_reading() {
         assert!(path == os && os == path);
     }
 }
+
+#[test]
+fn splice_replacement_lengths() {
+    let base: Vec<u8> = (0..100).collect();
+    for n in [0, 3, 63, 64, 65, 200] {
+        let with: Vec<u8> = (0..n).map(|i| i as u8 ^ 0xAA).collect();
+        let mut expected = base.clone();
+        let removed: Vec<u8> = expected.splice(10..20, with.iter().copied()).collect();
+        let mut h = W::from(&base[..]);
+        let got: Vec<u8> = h.splice(10..20, with.iter().copied()).collect();
+        assert_eq!(got, removed, "removed, n = {n}");
+        assert_eq!(h.as_slice(), &expected[..], "result, n = {n}");
+    }
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn splice_replacement_panics() {
+    let mut h = W::from(LONG);
+    let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+        let it = (0..100u8).map(|i| {
+            if i == 70 {
+                panic!("in the replacement")
+            } else {
+                i
+            }
+        });
+        drop(h.splice(0..4, it));
+    }));
+    assert!(result.is_err());
+    // the drained range is removed, the value stays valid
+    assert_eq!(h.as_slice(), &LONG[4..]);
+}
