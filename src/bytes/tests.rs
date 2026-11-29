@@ -1,3 +1,6 @@
+// Out-of-order ranges are what these tests check.
+#![expect(clippy::reversed_empty_ranges, reason = "invalid ranges are tested")]
+
 use alloc::borrow::ToOwned;
 use alloc::rc::Rc;
 use alloc::vec::Vec;
