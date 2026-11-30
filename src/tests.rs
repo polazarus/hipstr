@@ -374,6 +374,23 @@ fn slicing() {
     let word = &s[2..8];
     assert_eq!(s.slice_ref(word), "string");
     assert!(s.try_slice_ref("elsewhere").is_none());
+    // containment is by address, which is what `subslice_range` reports: a
+    // piece of the same allocation outside the slice is not inside, neither
+    // is something that encloses it, while an empty one at its end is
+    let inner = s.slice(2..8);
+    assert!(
+        inner.try_slice_ref(&s[0..4]).is_none(),
+        "same buffer, outside the slice"
+    );
+    assert!(
+        inner.try_slice_ref(&s[..]).is_none(),
+        "the slice is not inside something that encloses it"
+    );
+    assert_eq!(
+        inner.try_slice_ref(&inner[inner.len()..]),
+        Some(HipStr::default()),
+        "empty at the end"
+    );
     let b = HipBytes::from(LONG.as_bytes());
     assert_eq!(b.slice(..=1), b"a ".as_slice());
 }
