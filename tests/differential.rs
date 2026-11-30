@@ -328,6 +328,8 @@ enum StrOp {
     Remove(usize),
     Truncate(usize),
     Retain(u32),
+    Replace(char, String),
+    Replacen(char, String, usize),
     Drain(usize, usize, usize),
     ReplaceRange(usize, usize, String),
     SplitOff(usize),
@@ -352,6 +354,8 @@ fn str_op() -> impl Strategy<Value = StrOp> {
         n.prop_map(StrOp::Remove),
         n.prop_map(StrOp::Truncate),
         any::<u32>().prop_map(StrOp::Retain),
+        (any::<char>(), s()).prop_map(|(c, to)| StrOp::Replace(c, to)),
+        (any::<char>(), s(), 0..=4usize).prop_map(|(c, to, k)| StrOp::Replacen(c, to, k)),
         (n, n, n).prop_map(|(a, b, k)| StrOp::Drain(a, b, k)),
         (n, n, s()).prop_map(|(a, b, s)| StrOp::ReplaceRange(a, b, s)),
         n.prop_map(StrOp::SplitOff),
@@ -410,6 +414,12 @@ macro_rules! str_differential {
                         StrOp::Retain(m) => {
                             h.retain(|c| (c as u32) & m != 0);
                             v.retain(|c| (c as u32) & m != 0);
+                        }
+                        StrOp::Replace(c, to) => {
+                            prop_assert_eq!(h.replace(c, &to), v.replace(c, &to));
+                        }
+                        StrOp::Replacen(c, to, k) => {
+                            prop_assert_eq!(h.replacen(c, &to, k), v.replacen(c, &to, k));
                         }
                         StrOp::Drain(a, b, k) => {
                             let r = char_range(&v, a, b);

@@ -4,6 +4,13 @@ Notable changes only.
 
 ## [0.10.0] - 2026-11-29
 
+### Added
+
+- `HipStr::replace` and `HipStr::replacen`, taking the crate's own patterns:
+  for `HipStr`, `SmallStr` and `TinyStr` when the `hip` representation is
+  enabled (the pattern module needs it; without `hip` there is no `HipStr`,
+  and `Deref` still gives `str`'s `String`)
+
 ### Changed
 
 - **breaking**: the `pattern` traits (`Pattern`, `ReversePattern`,
@@ -16,6 +23,12 @@ Notable changes only.
   `is_unique` moved to a crate-internal `CounterOps`, which is its supertrait
   and therefore also its seal (no separate sealed trait). A `C: Counter` bound
   still exposes the methods; nothing but the marker appears in the API
+- **breaking**: `replace` and `replacen` are inherent now, so a call that used
+  to resolve through `Deref` to `str`'s and produce a `String` produces a
+  `HipStr` instead (an annotated `String` binding or return type needs
+  `.into()`)
+- `Pattern::MatchIndices` is now `Iterator<Item = (usize, &'a str)>` (additive:
+  the trait is sealed, so no implementor is affected)
 - faster clones of thread-safe values: the reference count is incremented
   like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
   with 4)

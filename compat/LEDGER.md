@@ -197,7 +197,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Strings (`HipStr`, `SmallStr`, `TinyStr`) vs `String` / `str`
 
-45 deref, 75 done, 3 n/a
+43 deref, 77 done, 3 n/a
 
 | std method | status |
 |---|---|
@@ -267,9 +267,9 @@ the end: they never allocate, so most of the std API is absent by design.
 | `String::push_str` | done |
 | `String::remove` | done |
 | `str::repeat` | done |
-| `str::replace` | deref |
+| `str::replace` | done |
 | `String::replace_range` | done |
-| `str::replacen` | deref |
+| `str::replacen` | done |
 | `String::reserve` | done |
 | `String::reserve_exact` | done |
 | `String::retain` | done |

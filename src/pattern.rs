@@ -186,7 +186,7 @@ pub trait Pattern: Sized + sealed::Pattern {
     fn matches(self, haystack: &str) -> Self::Matches<'_>;
 
     /// The iterator of [`match_indices`](Self::match_indices).
-    type MatchIndices<'a>;
+    type MatchIndices<'a>: Iterator<Item = (usize, &'a str)>;
     /// Like [`str::match_indices`].
     fn match_indices(self, haystack: &str) -> Self::MatchIndices<'_>;
 

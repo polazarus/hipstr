@@ -691,6 +691,68 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
         Self::from(self.as_inner().to_lowercase())
     }
 
+    /// Returns a new string with every non-overlapping match of a pattern
+    /// replaced by another string.
+    ///
+    /// Works like [`str::replace`], but returns a `HipStr` rather than a
+    /// `String` -- for every size, since the result is a new value rather than
+    /// a slice of this one.
+    ///
+    /// See [`str::replace`] for examples and possible patterns.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipStr;
+    /// let s = HipStr::from("this is old");
+    /// assert_eq!(s.replace("old", "new"), "this is new");
+    /// ```
+    #[cfg(all(feature = "str", feature = "hip"))]
+    #[must_use]
+    pub fn replace<P: Pattern>(&self, from: P, to: &str) -> Self {
+        self.replacen(from, to, usize::MAX)
+    }
+
+    /// Returns a new string with the first `count` non-overlapping matches of a
+    /// pattern replaced by another string.
+    ///
+    /// Works like [`str::replacen`], but returns a `HipStr` rather than a
+    /// `String`.
+    ///
+    /// See [`str::replacen`] for examples and possible patterns.
+    ///
+    /// With `count == 0` the value is cloned instead of copied into a new
+    /// buffer: std returns a fresh `String` there, while this keeps the
+    /// representation (and may keep sharing the buffer). The value is the same;
+    /// only the repr-inspection API can tell.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipStr;
+    /// let s = HipStr::from("this is old");
+    /// assert_eq!(s.replacen("is", "was", 1), "thwas is old");
+    /// ```
+    #[cfg(all(feature = "str", feature = "hip"))]
+    #[must_use]
+    pub fn replacen<P: Pattern>(&self, from: P, to: &str, count: usize) -> Self {
+        if count == 0 {
+            return self.clone();
+        }
+        let haystack: &str = self.as_inner();
+        // the matches are `str`'s own (non-overlapping, left to right), so the
+        // gaps and the replacements are copied once each
+        let mut out = String::with_capacity(haystack.len());
+        let mut last = 0;
+        for (at, matched) in from.match_indices(haystack).take(count) {
+            out.push_str(&haystack[last..at]);
+            out.push_str(to);
+            last = at + matched.len();
+        }
+        out.push_str(&haystack[last..]);
+        Self::from(out)
+    }
+
     /// Returns the uppercase equivalent of this string, as a new `HipStr`.
     ///
     /// 'Uppercase' is defined according to the terms of the Unicode Derived Core Property
