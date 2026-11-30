@@ -518,6 +518,44 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
         }
     }
 
+    #[inline]
+    unsafe fn push_in_place(&mut self, value: u8) -> bool {
+        match self.tag() {
+            Tag::Inline => {
+                let inline = self.inline_mut();
+                let len = inline.len();
+                if len >= Inline::CAPACITY {
+                    return false;
+                }
+                // SAFETY: room for one more byte, unique by construction
+                unsafe {
+                    inline.as_mut_ptr().add(len).write(value);
+                    inline.set_len(len + 1);
+                }
+                true
+            }
+            Tag::Heap => {
+                if !self.heap().w0.is_unique() {
+                    return false;
+                }
+                let len = self.len();
+                if len >= MAX_HEAP_LEN || len >= self.heap().w0.capacity() {
+                    return false;
+                }
+                // SAFETY: unique owner with room; the tag survives, as in
+                // `set_len`
+                unsafe {
+                    let heap = self.heap_mut();
+                    heap.w0.data().as_ptr().add(len).write(value);
+                    heap.w0.set_len(len + 1);
+                    heap.msw = HEAP_TAG | (len + 1);
+                }
+                true
+            }
+            Tag::Borrowed => false,
+        }
+    }
+
     unsafe fn as_mut_ptr(&mut self) -> *mut u8 {
         match self.tag() {
             Tag::Inline => self.inline_mut().as_mut_ptr(),
@@ -583,6 +621,34 @@ mod tests {
 
     /// A heap capacity beyond what the length word holds (geometric growth
     /// on 32-bit targets) is reported clamped.
+    /// With the length word at its maximum, `push_in_place` must decline:
+    /// `HEAP_TAG | (len + 1)` would set both tag bits and read as inline.
+    /// Unreachable by allocation on 64-bit, hence the fake header.
+    #[test]
+    fn push_in_place_declines_at_the_length_word_limit() {
+        #[repr(C)]
+        struct Fake {
+            header: crate::common::header::ThinHeader<crate::backend::Count>,
+            data: [u8; 8],
+        }
+        let mut fake = Fake {
+            header: crate::common::header::ThinHeader {
+                prefix: crate::backend::Count(core::cell::Cell::new(0)),
+                ptr: const_default::ConstDefault::DEFAULT,
+                // plenty of room: only the length guard can refuse
+                cap: usize::MAX >> 1,
+                len: MAX_HEAP_LEN,
+            },
+            data: [0; 8],
+        };
+        let owner = ThinOwner::<Rc>::from_header_for_tests(NonNull::from(&mut fake).cast());
+        let mut s = core::mem::ManuallyDrop::new(S::from_heap(owner, MAX_HEAP_LEN));
+        assert!(s.is_heap() && s.is_unique());
+        // SAFETY: bytes, no invariant
+        assert!(!unsafe { s.push_in_place(1) }, "the length word is full");
+        assert_eq!(s.len(), MAX_HEAP_LEN);
+    }
+
     #[test]
     fn huge_capacity_is_clamped() {
         // a fake thin header on the stack, followed by a few bytes; only the

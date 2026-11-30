@@ -174,7 +174,7 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
     #[inline]
     pub fn push(&mut self, byte: u8) {
         // SAFETY: no invariant on bytes
-        unsafe { self.push_bytes(&[byte]) }
+        unsafe { self.repr_mut().push(byte) }
     }
 
     /// Appends bytes (or a string, through `AsRef<[u8]>`).

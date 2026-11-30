@@ -146,6 +146,8 @@ mod sizes {
         fn drain_half(&mut self);
         fn dedup_pairs(&mut self);
         fn extend_bytes(&mut self, bytes: &[u8]);
+        fn with_room(n: usize) -> Self;
+        fn push_byte(&mut self, byte: u8);
     }
 
     macro_rules! vec_like {
@@ -163,6 +165,12 @@ mod sizes {
                 }
                 fn extend_bytes(&mut self, bytes: &[u8]) {
                     self.extend(bytes.iter().copied());
+                }
+                fn with_room(n: usize) -> Self {
+                    Self::with_capacity(n)
+                }
+                fn push_byte(&mut self, byte: u8) {
+                    self.push(byte);
                 }
             }
         )*};
@@ -185,6 +193,22 @@ mod sizes {
         b.with_inputs(|| T::from(Vec::new()))
             .bench_local_values(|mut v| {
                 v.extend_bytes(black_box(&source));
+                v
+            });
+    }
+
+    /// One-byte pushes into reserved room: the loop `push` is compared on.
+    #[divan::bench(
+        types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt],
+        args = [64, 512, 4096]
+    )]
+    fn push_bytes_loop<T: VecLike>(b: Bencher, n: usize) {
+        let input: Vec<u8> = (0..n).map(|i| i as u8).collect();
+        b.with_inputs(|| T::with_room(n))
+            .bench_local_values(|mut v| {
+                for &byte in black_box(&input) {
+                    v.push_byte(byte);
+                }
                 v
             });
     }

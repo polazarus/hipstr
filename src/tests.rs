@@ -1388,6 +1388,144 @@ mod perf {
         assert_eq!(&b[..6], b"A1Bc3d");
     }
 
+    /// `push` writes in place when the value is inline or uniquely owned, and
+    /// takes the general path (unsharing, or leaving the inline form) when it
+    /// is not: the results must be the same and the other handles untouched.
+    #[test]
+    fn push_in_place_matches_vec() {
+        let long = LONG.to_vec();
+
+        macro_rules! check_push {
+            ($ty:ident) => {{
+                let cap = <$ty>::inline_capacity();
+
+                // across the inline/heap boundary, one byte at a time
+                let mut want: Vec<u8> = Vec::new();
+                let mut got = <$ty>::new();
+                for len in 0..=cap + 2 {
+                    assert_eq!(
+                        got.as_slice(),
+                        want.as_slice(),
+                        "{} before {len}",
+                        stringify!($ty)
+                    );
+                    want.push(len as u8);
+                    got.push(len as u8);
+                }
+                assert_eq!(
+                    got.as_slice(),
+                    want.as_slice(),
+                    "{} boundary",
+                    stringify!($ty)
+                );
+
+                // a unique heap value with room
+                let mut want: Vec<u8> = Vec::with_capacity(64);
+                let mut got = <$ty>::with_capacity(64);
+                for i in 0..64u8 {
+                    want.push(i);
+                    got.push(i);
+                }
+                assert_eq!(
+                    got.as_slice(),
+                    want.as_slice(),
+                    "{} reserved",
+                    stringify!($ty)
+                );
+
+                // shared: unshares, the other handle is untouched
+                let shared = <$ty>::from(&long[..]);
+                let mut copy = shared.clone();
+                copy.push(0xAA);
+                assert_eq!(
+                    shared.as_slice(),
+                    long.as_slice(),
+                    "{} shared",
+                    stringify!($ty)
+                );
+                assert_eq!(copy.len(), long.len() + 1);
+                assert_eq!(*copy.last().unwrap(), 0xAA);
+            }};
+        }
+        check_push!(HipByt);
+        check_push!(SmallByt);
+        check_push!(TinyByt);
+
+        // an adopted vector, pushed with room left
+        let mut b = HipByt::from(long.clone());
+        b.push(0xAA);
+        assert_eq!(&b.as_slice()[..long.len()], long.as_slice());
+        assert_eq!(*b.last().unwrap(), 0xAA);
+
+        // a truncated heap value still owns a tail: pushing drops it. The
+        // length must stay above the inline capacity, or `truncate` moves the
+        // value inline and the heap arm is not reached at all.
+        let mut b = HipByt::from(long.clone());
+        b.truncate(30);
+        assert!(b.capacity() > b.len(), "still a heap view with room");
+        b.push(0xBB);
+        let mut want = long[..30].to_vec();
+        want.push(0xBB);
+        assert_eq!(b.as_slice(), want.as_slice(), "after truncate");
+
+        // unique, starting at a non-zero offset: the write lands mid-buffer
+        // and the slice fat pointer is rewritten
+        let whole = HipByt::from(&long[..]);
+        let mut mid = whole.slice(5..long.len());
+        drop(whole);
+        mid.push(0xEE);
+        assert_eq!(&mid.as_slice()[..long.len() - 5], &long[5..]);
+        assert_eq!(*mid.last().unwrap(), 0xEE);
+
+        // offset + len == capacity: no room after the view, so the fast path
+        // must decline and grow instead of writing past the buffer
+        let whole = HipByt::from(&long[..]);
+        let mut mid = whole.slice(5..long.len());
+        drop(whole);
+        let before = mid.as_slice().to_vec();
+        mid.push(0xFF);
+        let mut want = before;
+        want.push(0xFF);
+        assert_eq!(mid.as_slice(), want.as_slice(), "no room after the view");
+
+        // a split-off tail shares the buffer: pushing copies it
+        let mut head = HipByt::from(&long[..]);
+        let mut tail = head.split_off(5);
+        tail.push(0xCC);
+        assert_eq!(head.as_slice(), &long[..5]);
+        assert_eq!(tail.len(), long.len() - 5 + 1);
+        assert_eq!(*tail.last().unwrap(), 0xCC);
+
+        // borrowed: pushing copies
+        let mut borrowed = HipByt::borrowed(&long[..]);
+        borrowed.push(0xDD);
+        assert_eq!(&borrowed.as_slice()[..long.len()], long.as_slice());
+        assert_eq!(*borrowed.last().unwrap(), 0xDD);
+    }
+
+    /// The spare-capacity loop is the documented way to append without a
+    /// `push` per element, and must agree with `Vec`'s.
+    #[test]
+    fn spare_capacity_matches_vec() {
+        let source: Vec<u8> = (0..200u8).collect();
+        for chunk in [1usize, 7, 32, 200] {
+            let mut want: Vec<u8> = Vec::with_capacity(200);
+            let mut got = HipByt::with_capacity(200);
+            for part in source.chunks(chunk) {
+                let spare = got.spare_capacity_mut();
+                let n = part.len().min(spare.len());
+                assert_eq!(n, part.len(), "room for a {chunk}-byte chunk");
+                for (slot, &byte) in spare[..n].iter_mut().zip(&part[..n]) {
+                    slot.write(byte);
+                }
+                // SAFETY: the first `n` spare slots were just initialized
+                unsafe { got.set_len(got.len() + n) };
+                want.extend_from_slice(part);
+            }
+            assert_eq!(got.as_slice(), want.as_slice(), "chunk {chunk}");
+        }
+    }
+
     /// `extend` pushes element by element below a threshold and copies in
     /// bulk above it: both paths must agree with `Vec` at the boundary.
     #[test]

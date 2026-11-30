@@ -76,6 +76,14 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
 
     /// Appends a byte to this `HipByt`.
     ///
+    /// Pushes in place when the value is inline or uniquely owned; a shared or
+    /// borrowed value is copied first. Each call still reads the
+    /// representation, which `Vec::push` does not have to do, so a run of
+    /// bytes is better served by [`push_slice`](Self::push_slice) or by
+    /// extending from an iterator (both copy in bulk), or by writing chunks
+    /// into [`spare_capacity_mut`](Self::spare_capacity_mut) and then
+    /// [`set_len`](Self::set_len).
+    ///
     /// # Examples
     ///
     /// ```
@@ -89,7 +97,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     #[inline]
     pub fn push(&mut self, value: u8) {
         // SAFETY: no invariant on bytes
-        unsafe { self.push_bytes(&[value]) }
+        unsafe { self.repr_mut().push(value) }
     }
 
     /// Appends all bytes of the slice to this `HipByt`.
