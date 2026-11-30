@@ -321,6 +321,32 @@ impl<'a, R: Repr<'a>, const N: usize> From<&[u8; N]> for Hip<enc::BStr, R> {
     }
 }
 
+impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
+    /// The bytes, reusing the buffer (like `HipByt`'s conversion).
+    #[inline]
+    fn from(value: Hip<enc::BStr, R>) -> Self {
+        Vec::from(value.into_bstring()).into_boxed_slice()
+    }
+}
+
+impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::sync::Arc<[u8]> {
+    /// Copies the bytes into a shared slice (`HipBStr`'s own buffer cannot be
+    /// adopted by std's pointer).
+    #[inline]
+    fn from(value: Hip<enc::BStr, R>) -> Self {
+        Self::from(Vec::from(value.into_bstring()))
+    }
+}
+
+impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::rc::Rc<[u8]> {
+    /// Copies the bytes into a shared slice (`HipBStr`'s own buffer cannot be
+    /// adopted by std's pointer).
+    #[inline]
+    fn from(value: Hip<enc::BStr, R>) -> Self {
+        Self::from(Vec::from(value.into_bstring()))
+    }
+}
+
 impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]

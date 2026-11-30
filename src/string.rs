@@ -974,6 +974,35 @@ impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<Utf8, R> {
     }
 }
 
+impl<'a, R: Repr<'a>> From<Hip<Utf8, R>> for alloc::boxed::Box<[u8]> {
+    /// The bytes, reusing the buffer when the bytes family is enabled (see
+    /// `str::into_boxed_bytes`).
+    #[inline]
+    fn from(value: Hip<Utf8, R>) -> Self {
+        #[cfg(feature = "bytes")]
+        {
+            value.into_bytes().into_vec().into_boxed_slice()
+        }
+        #[cfg(not(feature = "bytes"))]
+        {
+            value.as_inner().as_bytes().to_vec().into_boxed_slice()
+        }
+    }
+}
+
+#[cfg(feature = "bytes")]
+impl<'a, R: Repr<'a>> TryFrom<Hip<Bytes, R>> for String {
+    type Error = Utf8Error;
+
+    /// Checks the bytes are UTF-8, then reuses the buffer (see
+    /// `TryFrom<Vec<u8>> for String`; the hipstr-to-hipstr form is
+    /// `TryFrom<HipByt> for HipStr`).
+    #[inline]
+    fn try_from(value: Hip<Bytes, R>) -> Result<Self, Self::Error> {
+        Self::from_utf8(value.into_vec()).map_err(|error| error.utf8_error())
+    }
+}
+
 impl<'a, R: Repr<'a>> From<Hip<Utf8, R>> for Vec<u8> {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]

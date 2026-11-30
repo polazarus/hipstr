@@ -2010,6 +2010,71 @@ mod perf {
     }
 }
 
+/// Conversions to std's owned types: they must reuse the buffer where std's
+/// type can adopt it, and validate where std validates.
+mod std_conversions {
+    use super::*;
+
+    #[test]
+    fn string_bytes_are_boxed_and_adopted() {
+        use alloc::string::String;
+
+        let long = "a string long enough for the heap, with padding";
+
+        // a thin heap has its bytes after a header: the conversion copies
+        let thin = HipStr::from(long);
+        let boxed: alloc::boxed::Box<[u8]> = thin.into();
+        assert_eq!(&*boxed, long.as_bytes());
+
+        // an adopted `String` buffer is handed over, not copied
+        let s = HipStr::from(String::from(long));
+        let ptr = s.as_ptr();
+        let boxed: alloc::boxed::Box<[u8]> = s.into();
+        assert_eq!(&*boxed, long.as_bytes());
+        assert_eq!(boxed.as_ptr(), ptr, "the adopted buffer is reused");
+    }
+
+    #[test]
+    fn string_from_bytes_validates_and_adopts() {
+        use alloc::string::String;
+
+        let long = "a string long enough for the heap, with padding";
+
+        // an adopted `Vec` buffer is handed over, not copied
+        let b = HipByt::from(Vec::from(long.as_bytes()));
+        let ptr = b.as_ptr();
+        let s = String::try_from(b).unwrap();
+        assert_eq!(s, long);
+        assert_eq!(s.as_ptr(), ptr, "the adopted buffer is reused");
+
+        // a thin heap is copied, and the result is still right
+        let thin = HipByt::from(long.as_bytes());
+        assert_eq!(String::try_from(thin).unwrap(), long);
+
+        let bad = HipByt::from(&b"ok\xff\xfe"[..]);
+        let err = String::try_from(bad).unwrap_err();
+        assert_eq!(err.valid_up_to(), 2);
+    }
+
+    #[cfg(feature = "bstr")]
+    #[test]
+    fn bstr_to_shared_and_boxed_slices() {
+        use crate::HipBStr;
+
+        let data: Vec<u8> = (0..64u8).collect();
+        let b = HipBStr::from(data.as_slice());
+
+        let boxed: alloc::boxed::Box<[u8]> = b.clone().into();
+        assert_eq!(&*boxed, data.as_slice());
+
+        let shared: alloc::sync::Arc<[u8]> = b.clone().into();
+        assert_eq!(&*shared, data.as_slice());
+
+        let local: alloc::rc::Rc<[u8]> = b.into();
+        assert_eq!(&*local, data.as_slice());
+    }
+}
+
 mod ordering {
     use super::*;
 
@@ -2226,7 +2291,6 @@ mod ordering {
 /// Inline bytes live in the value itself, so a pointer cached by an iterator
 /// is invalidated when the iterator (holding `&mut` to the value) is moved:
 /// Miri reports that as undefined behaviour. Run under Miri.
-
 mod moved_iterators {
     use alloc::borrow::ToOwned;
     use alloc::vec;
