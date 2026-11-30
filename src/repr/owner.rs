@@ -17,7 +17,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::marker::PhantomData;
-use core::mem::{ManuallyDrop, transmute};
+use core::mem::transmute;
 use core::ptr::NonNull;
 
 use super::HeapKind;
@@ -249,7 +249,7 @@ impl<B: Backend> Owner<B> {
                 let header = unsafe { Box::from_raw(self.header_ptr().as_ptr()) };
                 let ptr = header.ptr.unwrap();
                 // SAFETY: rebuilds the adopted vector, length 0 since `u8: Copy`
-                drop(unsafe { Vec::from_raw_parts(ptr.as_ptr(), 0, header.cap) });
+                drop(unsafe { Vec::from_parts(ptr, 0, header.cap) });
             }
         }
     }
@@ -262,9 +262,7 @@ impl<B: Backend> Owner<B> {
             // SAFETY: unique vec owner, the header was boxed by `Header::from_vec`
             let header = unsafe { Box::from_raw(self.header_ptr().as_ptr()) };
             // SAFETY: rebuilds the adopted vector with its current length
-            let mut vec = unsafe {
-                Vec::from_raw_parts(header.ptr.unwrap().as_ptr(), header.len, header.cap)
-            };
+            let mut vec = unsafe { Vec::from_parts(header.ptr.unwrap(), header.len, header.cap) };
             vec.truncate(len);
             vec
         } else {
@@ -303,12 +301,14 @@ impl<B: Backend> Owner<B> {
                 // SAFETY: unique access to a vec header
                 let header = unsafe { header.as_mut() };
                 // SAFETY: rebuilds the adopted vector temporarily
-                let mut vec = ManuallyDrop::new(unsafe {
-                    Vec::from_raw_parts(header.ptr.unwrap().as_ptr(), header.len, header.cap)
-                });
+                let mut vec =
+                    unsafe { Vec::from_parts(header.ptr.unwrap(), header.len, header.cap) };
                 vec.shrink_to(target);
-                header.ptr = NonNull::new(vec.as_mut_ptr());
-                header.cap = vec.capacity();
+                // `into_parts` hands the allocation back without dropping it
+                let (ptr, len, cap) = vec.into_parts();
+                header.ptr = Some(ptr);
+                header.len = len;
+                header.cap = cap;
                 Ok(())
             }
         }
@@ -353,17 +353,20 @@ impl<B: Backend> Owner<B> {
                 // SAFETY: unique access to a vec header
                 let header = unsafe { header.as_mut() };
                 // SAFETY: rebuilds the adopted vector temporarily
-                let mut vec = ManuallyDrop::new(unsafe {
-                    Vec::from_raw_parts(header.ptr.unwrap().as_ptr(), header.len, header.cap)
-                });
+                let mut vec =
+                    unsafe { Vec::from_parts(header.ptr.unwrap(), header.len, header.cap) };
                 let result = if exact {
                     vec.try_reserve_exact(additional)
                 } else {
                     vec.try_reserve(additional)
                 }
                 .map_err(|e| TryReserveError(TryReserveErrorKind::Std(e)));
-                header.ptr = NonNull::new(vec.as_mut_ptr());
-                header.cap = vec.capacity();
+                // `into_parts` hands the allocation back without dropping it,
+                // even when the reservation failed
+                let (ptr, len, cap) = vec.into_parts();
+                header.ptr = Some(ptr);
+                header.len = len;
+                header.cap = cap;
                 result
             }
         }
