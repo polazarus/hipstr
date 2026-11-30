@@ -2,7 +2,13 @@
 
 Notable changes only.
 
-## [0.10.0] - 2026-11-29
+## [0.10.0-alpha.1] - 2026-11-30
+
+The first pre-release of 0.10, published so its breaking changes can be
+tried before they are final: the sealed pattern traits, the renames
+(`enc::Str`, `*Bytes`, the `str` module) and the in-place path edits. The
+API may still change in a later alpha; the notes below are 0.10's as they
+stand now, and become `0.10.0` when it is cut.
 
 ### Added
 

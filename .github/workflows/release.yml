@@ -4,6 +4,11 @@ name: release
 # `release-*` branch) publishes that version to crates.io and creates the
 # GitHub release, with the notes from its CHANGELOG section.
 #
+# Pre-release tags (`0.10.0-alpha.1`, …) take the same path, except that the
+# semver checks are skipped (a pre-release is where breaking changes are
+# expected and the baseline is the last final release) and the GitHub release
+# is marked as a pre-release.
+#
 # Semver: `cargo-semver-checks` compares the API with the latest version on
 # crates.io and fails if the changes need a larger version bump. A deliberate
 # exception (e.g. a soundness fix in a patch release) is allowed by putting
@@ -16,7 +21,7 @@ name: release
 
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+", "[0-9]+.[0-9]+.[0-9]+-*"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -60,6 +65,12 @@ jobs:
           else
             echo "semver_exempt=false" >> "$GITHUB_OUTPUT"
           fi
+          # a pre-release (`x.y.z-…`) publishes, but is not compared with the
+          # last final release and is not marked latest
+          case "$v" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
 
       - name: Test
         run: |
@@ -77,12 +88,16 @@ jobs:
         run: cargo publish --dry-run
 
       - name: Semver checks against crates.io
-        if: steps.tag.outputs.semver_exempt != 'true'
+        if: steps.tag.outputs.semver_exempt != 'true' && steps.tag.outputs.prerelease != 'true'
         uses: obi1kenobi/cargo-semver-checks-action@v2
 
       - name: Semver checks skipped
         if: steps.tag.outputs.semver_exempt == 'true'
         run: echo "::warning::semver checks skipped ([semver-exempt] in the tag message)"
+
+      - name: Semver checks are not for a pre-release
+        if: steps.tag.outputs.prerelease == 'true' && steps.tag.outputs.semver_exempt != 'true'
+        run: echo "::notice::pre-release, so semver checks are skipped"
 
   # Nothing is published unless the whole target sweep passes on this commit:
   # `publish` needs both jobs. The weekly run in `analysis.yml` uses the same
@@ -133,9 +148,18 @@ jobs:
             f
           ' CHANGELOG.md > notes.md
           test -s notes.md
-          # only the highest version is marked latest (not maintenance releases)
-          highest="$(git tag --list '[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1)"
-          latest=false
-          if [ "$highest" = "$v" ]; then latest=true; fi
-          gh release create "$v" --verify-tag --title "$v" \
-            --notes-file notes.md --latest="$latest"
+          # only the highest final version is marked latest, and a pre-release
+          # never is
+          case "$v" in
+            *-*)
+              gh release create "$v" --verify-tag --title "$v" \
+                --notes-file notes.md --prerelease
+              ;;
+            *)
+              highest="$(git tag --list '[0-9]*.[0-9]*.[0-9]*' | grep -v -- - | sort -V | tail -n 1)"
+              latest=false
+              if [ "$highest" = "$v" ]; then latest=true; fi
+              gh release create "$v" --verify-tag --title "$v" \
+                --notes-file notes.md --latest="$latest"
+              ;;
+          esac
