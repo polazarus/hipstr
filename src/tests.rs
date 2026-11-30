@@ -1166,7 +1166,7 @@ mod parity_coverage {
 
     #[test]
     fn byte_methods() {
-        let mut b = TinyByt::from_fn(4, |i| i as u8);
+        let mut b = TinyByt::from_fn(4, |i| u8::try_from(i).expect("fits in four"));
         assert_eq!(b, [0, 1, 2, 3]);
         *b.insert_mut(0, 9) += 1;
         *b.push_mut(7) += 1;
@@ -1512,8 +1512,9 @@ mod perf {
                         "{} before {len}",
                         stringify!($ty)
                     );
-                    want.push(len as u8);
-                    got.push(len as u8);
+                    let byte = u8::try_from(len).expect("the boundary is below 256");
+                    want.push(byte);
+                    got.push(byte);
                 }
                 assert_eq!(
                     got.as_slice(),
@@ -2076,6 +2077,16 @@ mod std_conversions {
 }
 
 mod ordering {
+    // These tests compare hipstr's stable sorts against `Vec`'s stable ones:
+    // using `sort_unstable` (which the lint prefers for primitives) would
+    // defeat the point, and `sort_by` with an explicit comparator is itself
+    // one of the methods under test.
+    #![expect(
+        clippy::stable_sort_primitive,
+        clippy::unnecessary_sort_by,
+        reason = "the stability and the comparator are what these tests check"
+    )]
+
     use super::*;
 
     /// The "which of these equals survives" question: `dedup_by` keeps the
@@ -2174,7 +2185,7 @@ mod ordering {
         // the full sort has no ties: every byte compares
         let mut got = HipByt::from(data.clone());
         got.sort();
-        let mut want_all = data.clone();
+        let mut want_all = data;
         want_all.sort();
         assert_eq!(got, want_all.as_slice());
     }
@@ -2263,7 +2274,7 @@ mod ordering {
         for n in 0..data.len() {
             let mut got = HipByt::from(data.clone());
             let shared = got.clone();
-            let (lower, nth, upper) = got.select_nth_unstable_by(n, |a, b| a.cmp(b));
+            let (lower, nth, upper) = got.select_nth_unstable_by(n, u8::cmp);
             assert_eq!(*nth, sorted[n], "element at {n}");
             assert!(lower.iter().all(|&x| x <= sorted[n]), "lower at {n}");
             assert!(upper.iter().all(|&x| x >= sorted[n]), "upper at {n}");

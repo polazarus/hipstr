@@ -78,6 +78,11 @@ pub enum UpdateResult {
 /// Sealed by `CounterOps`, its crate-private supertrait, which holds the
 /// operations: nothing but the marker appears in the API, and the trait cannot
 /// be implemented outside this crate.
+///
+/// # Safety
+///
+/// The contract is the one on `CounterOps`: a counter that reports its state
+/// wrongly causes undefined behaviour in the smart pointers built on it.
 pub unsafe trait Counter: CounterOps + InitPrefix + 'static {}
 
 /// The operations of a [`Counter`] (crate-internal: the marker is what the
