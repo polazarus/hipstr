@@ -246,7 +246,7 @@ pub(crate) fn range_or_panic(range: impl RangeBounds<usize>, len: usize) -> Rang
 }
 
 #[cfg(feature = "hip")]
-impl<'a, E: Encoding, B: Backend> Hip<E, Wide<'a, B>> {
+impl<E: Encoding, B: Backend> Hip<E, Wide<'_, B>> {
     /// # Safety
     ///
     /// `range` must be in bounds and cut at valid boundaries for `E`.

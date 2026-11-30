@@ -188,6 +188,10 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// s.retain(|c| c != '_');
     /// assert_eq!(s, "foobar");
     /// ```
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "the `unwrap` cannot fail: the remainder starts on a char boundary and is non-empty"
+    )]
     pub fn retain(&mut self, mut f: impl FnMut(char) -> bool) {
         struct Guard<'g, 'a, R: Repr<'a>> {
             hip: &'g mut Hip<Str, R>,

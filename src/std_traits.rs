@@ -305,6 +305,10 @@ mod byte_strings {
         }
     }
 
+    #[expect(
+        clippy::into_iter_without_iter,
+        reason = "the byte slice is reached through `Deref` and `to_mut_slice()`; `iter` would be a third name"
+    )]
     impl<'h, 'a, E: Unconstrained, R: Repr<'a>> IntoIterator for &'h Hip<E, R> {
         type Item = &'h u8;
         type IntoIter = core::slice::Iter<'h, u8>;
@@ -315,6 +319,10 @@ mod byte_strings {
         }
     }
 
+    #[expect(
+        clippy::into_iter_without_iter,
+        reason = "the mutable byte slice is reached through `DerefMut` and `to_mut_slice()`; `iter_mut` would be a third name"
+    )]
     impl<'h, 'a, E: Unconstrained, R: Repr<'a>> IntoIterator for &'h mut Hip<E, R> {
         type Item = &'h mut u8;
         type IntoIter = core::slice::IterMut<'h, u8>;

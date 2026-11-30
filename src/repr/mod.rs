@@ -221,6 +221,10 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
 
     /// The out-of-line half of the `reserve` methods: unsharing, growing, or
     /// leaving the inline representation.
+    ///
+    /// # Errors
+    ///
+    /// On capacity overflow or allocation failure; the value is unchanged.
     #[cold]
     #[inline(never)]
     fn try_reserve_slow(&mut self, additional: usize, exact: bool) -> Result<(), TryReserveError> {

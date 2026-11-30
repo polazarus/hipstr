@@ -220,6 +220,10 @@ impl<E: Encoding, const N: usize> Inline<E, N> {
     }
 
     #[inline]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "`len <= N <= 254`, so `len as u8` cannot truncate"
+    )]
     const fn set_stored_len(&mut self, len: usize) {
         debug_assert!(len <= N);
         // SAFETY: `len <= N <= 254`, so `len + 1` is in `1..=255`
@@ -287,6 +291,10 @@ impl<E: Encoding, const N: usize> Inline<E, N> {
     /// ```
     #[inline]
     #[must_use]
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "the only panic is unreachable: `M >= N` is asserted at compile time"
+    )]
     pub const fn widen<const M: usize>(self) -> Inline<E, M> {
         const { assert!(M >= N, "`widen` cannot reduce the capacity") };
         // SAFETY: the bytes of a valid value, which fit (`M >= N`)
@@ -599,6 +607,10 @@ impl<E: Unconstrained, const N: usize> Inline<E, N> {
     #[inline]
     #[must_use]
     #[track_caller]
+    #[expect(
+        clippy::self_named_constructors,
+        reason = "`Inline::inline` reads as the verb, and `try_inline` names its fallible twin"
+    )]
     pub const fn inline(bytes: &[u8]) -> Self {
         Self::try_inline(bytes).expect("too long for the inline capacity")
     }
@@ -833,6 +845,10 @@ impl<const N: usize> Inline<Str, N> {
     #[inline]
     #[must_use]
     #[track_caller]
+    #[expect(
+        clippy::self_named_constructors,
+        reason = "`InlineStr::inline` reads as the verb, and `try_inline` names its fallible twin"
+    )]
     pub const fn inline(s: &str) -> Self {
         Self::try_inline(s).expect("too long for the inline capacity")
     }
@@ -1133,6 +1149,10 @@ impl<const N: usize> Inline<enc::CStr, N> {
     #[inline]
     #[must_use]
     #[track_caller]
+    #[expect(
+        clippy::self_named_constructors,
+        reason = "`InlineCStr::inline` reads as the verb, and `try_inline` names its fallible twin"
+    )]
     pub const fn inline(c: &core::ffi::CStr) -> Self {
         Self::try_inline(c).expect("too long for the inline capacity")
     }

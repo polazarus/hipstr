@@ -68,9 +68,9 @@ impl<B: Backend> Owner<B> {
         // SAFETY: same tagged-pointer representation; `ThinHeader` and
         // `VecHeader` share their layout, a thin header's `ptr` being zero,
         // i.e. `None`.
-        let this = unsafe { transmute::<ThinBase<B>, Self>(thin) };
-        debug_assert!(this.is_some(), "thin owner must be allocated");
-        this
+        let owner = unsafe { transmute::<ThinBase<B>, Self>(thin) };
+        debug_assert!(owner.is_some(), "thin owner must be allocated");
+        owner
     }
 
     /// The thin buffer of a thin owner: the same handle, holding the same
@@ -107,7 +107,7 @@ impl<B: Backend> Owner<B> {
 
     /// Allocates a thin owner holding a copy of `slice`.
     pub(crate) fn from_slice(slice: &[u8]) -> Self {
-        debug_assert!(!slice.is_empty());
+        debug_assert_ne!(slice.len(), 0);
         Self::from_thin(ThinBase::<B>::from_slice_copy(slice))
     }
 
