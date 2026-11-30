@@ -125,6 +125,109 @@ macro_rules! string_suite {
                 assert_eq!(lossy, "a\u{FFFD}");
             }
 
+            /// `replace`/`replacen` must agree with `str`'s for every pattern
+            /// kind, including the degenerate ones.
+            #[test]
+            fn replacing_matches_str() {
+                let samples = ["", "abc", "a-b-c", "--", "héllo", "aabbaabb", LONG];
+                for haystack in samples {
+                    for to in ["", "x", "yy", "é"] {
+                        // a `&str` pattern, the general case
+                        for from in ["", "a", "ab", "b", "-"] {
+                            assert_eq!(
+                                S::from(haystack).replace(from, to),
+                                haystack.replace(from, to),
+                                "{haystack:?}.replace({from:?}, {to:?})"
+                            );
+                            for count in [0, 1, 2, usize::MAX] {
+                                assert_eq!(
+                                    S::from(haystack).replacen(from, to, count),
+                                    haystack.replacen(from, to, count),
+                                    "{haystack:?}.replacen({from:?}, {to:?}, {count})"
+                                );
+                            }
+                        }
+                        // a `char` pattern, a `&[char]` pattern and a closure
+                        for from in ['a', '-', 'é'] {
+                            assert_eq!(
+                                S::from(haystack).replace(from, to),
+                                haystack.replace(from, to),
+                                "{haystack:?}.replace({from:?}, {to:?})"
+                            );
+                        }
+                        let set = ['a', 'b'];
+                        assert_eq!(
+                            S::from(haystack).replace(&set[..], to),
+                            haystack.replace(&set[..], to)
+                        );
+                        assert_eq!(
+                            S::from(haystack).replace(|c: char| c.is_ascii_punctuation(), to),
+                            haystack.replace(|c: char| c.is_ascii_punctuation(), to)
+                        );
+                    }
+                }
+
+                // `to` may contain the pattern: no re-scanning happens
+                for (src, from, to) in [("aaa", "a", "aa"), ("abab", "ab", "bab"), ("", "a", "aa")]
+                {
+                    assert_eq!(S::from(src).replace(from, to), src.replace(from, to));
+                }
+
+                // small counts with the other pattern kinds, where the
+                // differential only sees `char` patterns
+                let set = ['a', 'b'];
+                for count in 0..=3 {
+                    assert_eq!(
+                        S::from("aabbaa").replacen('a', "X", count),
+                        "aabbaa".replacen('a', "X", count)
+                    );
+                    assert_eq!(
+                        S::from("aabbaa").replacen(&set[..], "X", count),
+                        "aabbaa".replacen(&set[..], "X", count)
+                    );
+                    assert_eq!(
+                        S::from("aabbaa").replacen(|c: char| c == 'b', "X", count),
+                        "aabbaa".replacen(|c: char| c == 'b', "X", count)
+                    );
+                }
+
+                // the remaining pattern kinds
+                let owned = alloc::string::String::from("ab");
+                let by_ref: &&str = &"ab";
+                assert_eq!(
+                    S::from("ab_ab").replace(by_ref, "-"),
+                    "ab_ab".replace(by_ref, "-")
+                );
+                assert_eq!(
+                    S::from("ab_ab").replace(&owned, "-"),
+                    "ab_ab".replace(&owned, "-")
+                );
+                let array = ['a', 'b'];
+                assert_eq!(
+                    S::from("xaybz").replace(&array, "-"),
+                    "xaybz".replace(&array, "-")
+                );
+
+                // the predicate is called exactly as often as `str` calls it
+                let calls = core::cell::Cell::new(0usize);
+                let count = |c: char| {
+                    calls.set(calls.get() + 1);
+                    c == 'a'
+                };
+                let hip: S = S::from("banana").replace(count, "-");
+                let seen = calls.get();
+                calls.set(0);
+                let want = "banana".replace(count, "-");
+                assert_eq!(hip, want);
+                assert_eq!(seen, calls.get(), "same number of predicate calls");
+
+                // the result is a value of this type, not a `String`: a short
+                // result normalizes inline, as every other constructor does
+                let short = S::from(LONG).replace(LONG, "x");
+                assert_eq!(short, "x");
+                assert!(short.is_inline());
+            }
+
             #[test]
             fn builders() {
                 assert_eq!(S::from("ab").repeat(3), "ababab");
