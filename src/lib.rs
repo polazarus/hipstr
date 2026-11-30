@@ -164,6 +164,15 @@
 // `doc_auto_cfg`, removed in Rust 1.92)
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::pedantic, clippy::nursery, clippy::cargo)]
+// `pub(crate)` inside a private module is deliberate: the item is internal to
+// the crate, and `pub` would read as public API. Every internal helper is
+// marked with the narrowest visibility it compiles with, `#[cfg(test)]` where
+// only the tests use it, and `#[doc(hidden)]` only where a public trait forces
+// the item to be public (it is then callable, so it cannot be made private).
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
 #![warn(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 // Narrower feature sets leave internal helpers unused; the full set (the

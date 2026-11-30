@@ -43,9 +43,9 @@ const HEAP_TAG: usize = 0b10 << SHIFT;
 const LEN_MASK: usize = !TAG_MASK;
 
 /// Maximal heap length.
-pub const MAX_HEAP_LEN: usize = LEN_MASK;
+pub(crate) const MAX_HEAP_LEN: usize = LEN_MASK;
 /// Maximal borrowed length: the same as heap lengths (one mask for both).
-pub const MAX_BORROWED_LEN: usize = LEN_MASK;
+pub(crate) const MAX_BORROWED_LEN: usize = LEN_MASK;
 
 /// Raw 2 words; the length word is never zero.
 #[repr(C)]
@@ -136,7 +136,7 @@ impl<'a, B: Backend> Small<'a, B> {
     }
 
     #[inline]
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self::from_inline(Inline::new())
     }
 
@@ -147,7 +147,7 @@ impl<'a, B: Backend> Small<'a, B> {
     /// Panics if the slice is longer than [`MAX_BORROWED_LEN`] (only possible
     /// on 32-bit targets, from 1 GiB on).
     #[inline]
-    pub const fn borrowed(slice: &'a [u8]) -> Self {
+    pub(crate) const fn borrowed(slice: &'a [u8]) -> Self {
         if slice.is_empty() {
             return Self::new();
         }
@@ -178,29 +178,29 @@ impl<'a, B: Backend> Small<'a, B> {
     ///
     /// Panics if `slice` is longer than the inline capacity.
     #[inline]
-    pub const fn inline_copy(slice: &[u8]) -> Self {
+    pub(crate) const fn inline_copy(slice: &[u8]) -> Self {
         assert!(slice.len() <= Inline::CAPACITY, "too long to be inlined");
         Self::from_inline(Inline::from_slice_copy(slice))
     }
 
     #[inline]
-    pub const fn is_inline(&self) -> bool {
+    pub(crate) const fn is_inline(&self) -> bool {
         self.pivot.msw.get() >= TAG_MASK
     }
 
     #[inline]
-    pub const fn is_borrowed(&self) -> bool {
+    pub(crate) const fn is_borrowed(&self) -> bool {
         matches!(self.tag(), Tag::Borrowed)
     }
 
     #[inline]
-    pub const fn is_heap(&self) -> bool {
+    pub(crate) const fn is_heap(&self) -> bool {
         matches!(self.tag(), Tag::Heap)
     }
 
     /// The borrowed slice, with its full lifetime, if borrowed.
     #[inline]
-    pub const fn borrowed_slice(&self) -> Option<&'a [u8]> {
+    pub(crate) const fn borrowed_slice(&self) -> Option<&'a [u8]> {
         if self.is_borrowed() {
             let borrowed = self.borrowed_view();
             // SAFETY: borrowed case, valid for `'a`
@@ -242,7 +242,7 @@ impl<'a, B: Backend> Small<'a, B> {
     }
 
     #[inline]
-    pub const fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         if self.is_inline() {
             self.inline().len()
         } else {
@@ -252,12 +252,13 @@ impl<'a, B: Backend> Small<'a, B> {
     }
 
     #[inline]
-    pub const fn is_empty(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     #[inline]
-    pub const fn as_slice(&self) -> &[u8] {
+    pub(crate) const fn as_slice(&self) -> &[u8] {
         if self.is_inline() {
             self.inline().as_slice()
         } else {

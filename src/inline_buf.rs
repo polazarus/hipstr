@@ -18,17 +18,17 @@
 /// bytes.
 #[derive(Clone, Copy)]
 #[repr(transparent)]
-pub struct Inline<const WORDS: usize, const HIGH: bool>([usize; WORDS]);
+pub(crate) struct Inline<const WORDS: usize, const HIGH: bool>([usize; WORDS]);
 
 /// The 3-word buffer (23 bytes on 64-bit).
 #[cfg(feature = "hip")]
-pub type Basic = Inline<3, false>;
+pub(crate) type Basic = Inline<3, false>;
 /// The 2-word buffer, its tag in the top bits (15 bytes on 64-bit).
 #[cfg(feature = "small")]
-pub type Small = Inline<2, true>;
+pub(crate) type Small = Inline<2, true>;
 /// The 1-word buffer (7 bytes on 64-bit).
 #[cfg(feature = "tiny")]
-pub type Tiny = Inline<1, false>;
+pub(crate) type Tiny = Inline<1, false>;
 
 const W: usize = size_of::<usize>();
 
@@ -73,7 +73,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
     const SIZE: usize = WORDS * W;
 
     /// Maximal length.
-    pub const CAPACITY: usize = Self::SIZE - 1;
+    pub(crate) const CAPACITY: usize = Self::SIZE - 1;
 
     /// Whether the length byte is the first byte in memory (otherwise the
     /// last): the low byte of the first word on little endian, the high byte
@@ -104,7 +104,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
 
     /// The empty buffer.
     #[inline]
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self::from_slice_copy(&[])
     }
 
@@ -122,7 +122,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
     /// Panics if `bytes` is longer than [`CAPACITY`](Self::CAPACITY).
     #[inline]
     #[track_caller]
-    pub const fn from_slice_copy(bytes: &[u8]) -> Self {
+    pub(crate) const fn from_slice_copy(bytes: &[u8]) -> Self {
         let () = Self::CHECK;
         let len = bytes.len();
         assert!(len <= Self::CAPACITY, "too long to be inlined");
@@ -168,7 +168,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
 
     /// The length.
     #[inline]
-    pub const fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         // SAFETY: in bounds, initialized
         let tag = unsafe { self.byte_ptr().add(Self::LEN_OFFSET).read() };
         if HIGH {
@@ -184,7 +184,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
     ///
     /// `len <= CAPACITY` (every byte is initialized, so no other condition).
     #[inline]
-    pub const unsafe fn set_len(&mut self, len: usize) {
+    pub(crate) const unsafe fn set_len(&mut self, len: usize) {
         debug_assert!(len <= Self::CAPACITY);
         // SAFETY: in bounds
         unsafe {
@@ -197,21 +197,21 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
 
     /// Raw pointer to the bytes.
     #[inline]
-    pub const fn as_ptr(&self) -> *const u8 {
+    pub(crate) const fn as_ptr(&self) -> *const u8 {
         // SAFETY: in bounds
         unsafe { self.byte_ptr().add(Self::DATA_OFFSET) }
     }
 
     /// Raw mutable pointer to the bytes (`CAPACITY` of them, all initialized).
     #[inline]
-    pub const fn as_mut_ptr(&mut self) -> *mut u8 {
+    pub(crate) const fn as_mut_ptr(&mut self) -> *mut u8 {
         // SAFETY: in bounds
         unsafe { (&raw mut self.0).cast::<u8>().add(Self::DATA_OFFSET) }
     }
 
     /// The bytes.
     #[inline]
-    pub const fn as_slice(&self) -> &[u8] {
+    pub(crate) const fn as_slice(&self) -> &[u8] {
         // SAFETY: `len <= CAPACITY` initialized bytes
         unsafe { core::slice::from_raw_parts(self.as_ptr(), self.len()) }
     }

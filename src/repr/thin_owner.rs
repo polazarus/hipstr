@@ -26,7 +26,7 @@ type ThinBase<B> = crate::thin::Base<<B as Backend>::Counter>;
 ///
 /// `Copy` on purpose, like `Owner`: copying does not touch the counter.
 #[repr(transparent)]
-pub struct ThinOwner<B: Backend>(NonNull<u8>, PhantomData<B>);
+pub(crate) struct ThinOwner<B: Backend>(NonNull<u8>, PhantomData<B>);
 
 impl<B: Backend> Copy for ThinOwner<B> {}
 impl<B: Backend> Clone for ThinOwner<B> {
@@ -61,7 +61,7 @@ impl<B: Backend> ThinOwner<B> {
     /// # Errors
     ///
     /// On capacity overflow or allocation failure.
-    pub fn try_with_capacity(capacity: usize) -> Result<Self, TryReserveError> {
+    pub(crate) fn try_with_capacity(capacity: usize) -> Result<Self, TryReserveError> {
         debug_assert!(capacity != 0);
         ThinBase::<B>::try_with_capacity(capacity).map(|base| Self::from_base(&base))
     }
@@ -73,14 +73,14 @@ impl<B: Backend> ThinOwner<B> {
     /// `data` must come from [`data`](Self::data) of a live handle.
     #[inline]
     #[must_use]
-    pub const unsafe fn from_data(data: NonNull<u8>) -> Self {
+    pub(crate) const unsafe fn from_data(data: NonNull<u8>) -> Self {
         Self(data, PhantomData)
     }
 
     /// The data pointer (with the provenance of the whole allocation).
     #[inline]
     #[must_use]
-    pub const fn data(self) -> NonNull<u8> {
+    pub(crate) const fn data(self) -> NonNull<u8> {
         self.0
     }
 
@@ -99,27 +99,27 @@ impl<B: Backend> ThinOwner<B> {
 
     #[inline]
     #[must_use]
-    pub const fn len(self) -> usize {
+    pub(crate) const fn len(self) -> usize {
         self.header().len
     }
 
     #[inline]
     #[must_use]
-    pub const fn capacity(self) -> usize {
+    pub(crate) const fn capacity(self) -> usize {
         self.header().cap
     }
 
     /// The owned elements (the whole buffer, not a view of it).
     #[inline]
     #[must_use]
-    pub const fn as_slice<'a>(self) -> &'a [u8] {
+    pub(crate) const fn as_slice<'a>(self) -> &'a [u8] {
         // SAFETY: type invariant, the first `len` elements are initialized
         unsafe { core::slice::from_raw_parts(self.0.as_ptr(), self.len()) }
     }
 
     #[inline]
     #[must_use]
-    pub fn is_unique(self) -> bool {
+    pub(crate) fn is_unique(self) -> bool {
         self.header().prefix.is_unique()
     }
 
@@ -130,7 +130,7 @@ impl<B: Backend> ThinOwner<B> {
     /// The handle must be unique, `len <= capacity` and the elements
     /// initialized.
     #[inline]
-    pub const unsafe fn set_len(self, len: usize) {
+    pub(crate) const unsafe fn set_len(self, len: usize) {
         debug_assert!(len <= self.capacity());
         // SAFETY: precondition, unique access
         unsafe { (*self.header_ptr().as_ptr()).len = len };
@@ -144,7 +144,7 @@ impl<B: Backend> ThinOwner<B> {
     /// On counter overflow for backends that panic on overflow.
     #[inline]
     #[must_use]
-    pub fn try_clone(self) -> Option<Self> {
+    pub(crate) fn try_clone(self) -> Option<Self> {
         match self.header().prefix.incr() {
             UpdateResult::Done => Some(self),
             UpdateResult::Overflow if B::PANIC_ON_OVERFLOW => {
@@ -159,7 +159,7 @@ impl<B: Backend> ThinOwner<B> {
     /// # Safety
     ///
     /// The handle must not be used afterwards.
-    pub unsafe fn release(self) {
+    pub(crate) unsafe fn release(self) {
         if self.header().prefix.decr() == UpdateResult::Overflow {
             // SAFETY: last handle; elements are `Copy`, nothing to drop
             unsafe { self.into_base().drop_container() }
@@ -168,7 +168,7 @@ impl<B: Backend> ThinOwner<B> {
 
     /// A copy of the first `len` elements as a vector, releasing the handle.
     #[must_use]
-    pub fn into_vec_prefix(self, len: usize) -> Vec<u8> {
+    pub(crate) fn into_vec_prefix(self, len: usize) -> Vec<u8> {
         debug_assert!(len <= self.len());
         let vec = self.as_slice()[..len].to_vec();
         // SAFETY: the handle is consumed
@@ -186,7 +186,11 @@ impl<B: Backend> ThinOwner<B> {
     /// # Safety
     ///
     /// The handle must be unique; it may move, the caller stores it back.
-    pub unsafe fn try_grow(&mut self, required: usize, exact: bool) -> Result<(), TryReserveError> {
+    pub(crate) unsafe fn try_grow(
+        &mut self,
+        required: usize,
+        exact: bool,
+    ) -> Result<(), TryReserveError> {
         debug_assert!(required > self.capacity());
         let mut base = self.into_base();
         let result = if exact {
@@ -209,7 +213,7 @@ impl<B: Backend> ThinOwner<B> {
     /// # Safety
     ///
     /// The handle must be unique; it may move, the caller stores it back.
-    pub unsafe fn try_shrink(&mut self, target: usize) -> Result<(), TryReserveError> {
+    pub(crate) unsafe fn try_shrink(&mut self, target: usize) -> Result<(), TryReserveError> {
         debug_assert!(self.len() <= target && target != 0);
         let mut base = self.into_base();
         // SAFETY: `target >= len`
