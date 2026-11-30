@@ -201,7 +201,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     pub fn push_mut(&mut self, value: u8) -> &mut u8 {
         let len = self.bytes().len();
         // SAFETY: no invariant
-        unsafe { self.push_bytes(&[value]) };
+        unsafe { self.repr_mut().push(value) };
         &mut self.raw_mut()[len]
     }
 

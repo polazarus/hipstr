@@ -386,6 +386,36 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
         }
     }
 
+    #[inline]
+    unsafe fn push_in_place(&mut self, value: u8) -> bool {
+        if self.is_inline() {
+            let inline = self.inline_mut();
+            let len = inline.len();
+            if len >= Inline::CAPACITY {
+                return false;
+            }
+            // SAFETY: room for one more byte, unique by construction
+            unsafe {
+                inline.as_mut_ptr().add(len).write(value);
+                inline.set_len(len + 1);
+            }
+            return true;
+        }
+        if !self.owner().is_unique() {
+            return false;
+        }
+        let len = self.len();
+        if len >= self.owner().capacity() {
+            return false;
+        }
+        // SAFETY: unique owner with room right after the elements
+        unsafe {
+            self.owner().data().as_ptr().add(len).write(value);
+            self.owner().set_len(len + 1);
+        }
+        true
+    }
+
     unsafe fn as_mut_ptr(&mut self) -> *mut u8 {
         if self.is_inline() {
             self.inline_mut().as_mut_ptr()

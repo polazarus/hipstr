@@ -559,6 +559,42 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         true
     }
 
+    #[inline]
+    unsafe fn push_in_place(&mut self, value: u8) -> bool {
+        if self.is_inline() {
+            let inline = self.inline_mut();
+            let len = inline.len();
+            if len >= Inline::CAPACITY {
+                return false;
+            }
+            // SAFETY: room for one more byte, unique by construction
+            unsafe {
+                inline.as_mut_ptr().add(len).write(value);
+                inline.set_len(len + 1);
+            }
+            return true;
+        }
+        let sliced = self.sliced_mut();
+        let owner = sliced.owner;
+        if !owner.is_some() || !owner.is_unique() {
+            return false; // borrowed or shared
+        }
+        let offset = Self::offset(sliced);
+        let len = sliced.slice.len();
+        if offset + len >= owner.capacity() {
+            return false;
+        }
+        // SAFETY: unique owner with room right after the slice; the owner's
+        // length becomes the prefix plus the new byte, dropping any tail it
+        // still owned (bytes have no destructor)
+        unsafe {
+            owner.data().as_ptr().add(offset + len).write(value);
+            owner.set_len(offset + len + 1);
+            sliced.slice = NonNull::slice_from_raw_parts(sliced.slice.cast(), len + 1);
+        }
+        true
+    }
+
     unsafe fn as_mut_ptr(&mut self) -> *mut u8 {
         if self.is_inline() {
             self.inline_mut().as_mut_ptr()
@@ -583,6 +619,49 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
 
 #[cfg(test)]
 mod tests {
+    /// The fused `push` must actually take the fast path, and decline when the
+    /// storage is full, shared or borrowed: the byte-level tests cannot see
+    /// the difference between "took it" and "fell back".
+    #[test]
+    fn push_in_place_declines_and_accepts() {
+        type S = Wide<'static, Rc>;
+
+        // inline, with room
+        let mut s = S::from_slice(b"ab");
+        // SAFETY: bytes, no invariant
+        assert!(unsafe { s.push_in_place(b'c') });
+        assert_eq!(s.as_slice(), b"abc");
+
+        // inline, full
+        let full = [0u8; Inline::CAPACITY];
+        let mut s = S::from_slice(&full);
+        // SAFETY: bytes, no invariant
+        assert!(!unsafe { s.push_in_place(1) }, "inline is full");
+
+        // unique heap, with room
+        let mut s = S::try_from_slice(&[0u8; 32], 64).unwrap();
+        // SAFETY: bytes, no invariant
+        assert!(unsafe { s.push_in_place(1) });
+        assert_eq!(s.len(), 33);
+
+        // unique heap, full
+        let mut s = S::try_from_slice(&[0u8; 32], 32).unwrap();
+        // SAFETY: bytes, no invariant
+        assert!(!unsafe { s.push_in_place(1) }, "heap has no room");
+
+        // shared
+        let owned = S::try_from_slice(&[0u8; 32], 64).unwrap();
+        let mut shared = owned.clone();
+        // SAFETY: bytes, no invariant
+        assert!(!unsafe { shared.push_in_place(1) }, "shared");
+        assert_eq!(owned.len(), 32, "the other handle is untouched");
+
+        // borrowed
+        let mut borrowed: Wide<'_, Rc> = Wide::borrowed(&full);
+        // SAFETY: bytes, no invariant
+        assert!(!unsafe { borrowed.push_in_place(1) }, "borrowed");
+    }
+
     use alloc::vec;
 
     use super::*;

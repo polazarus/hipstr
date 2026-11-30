@@ -24,6 +24,13 @@ Notable changes only.
   specialises slice iterators), `dedup` with repeats is ~2.3× faster (1.05×
   `Vec`); `extend` of a large iterator now leaves the value unchanged if the
   iterator panics (the element-by-element path keeps the bytes pushed so far)
+- `push` writes in place when the value is inline or uniquely owned, reading
+  the discriminant once instead of once per step of the general path: 4096
+  one-byte pushes into reserved room went from 9.7 ns to ~2.8 ns per byte
+  (~3.7× slower than `Vec`, which needs no representation check at all). For a
+  run of bytes, `push_slice`/`extend` copy in bulk, and writing through
+  `spare_capacity_mut` in chunks avoids the per-byte check; both are
+  documented on `push`
 - path editing happens in place on Unix (`push`, `extend`, `set_file_name`,
   `set_extension`, `add_extension`) instead of going through a `PathBuf`:
   repeated edits are no longer quadratic for the 2- and 1-word types

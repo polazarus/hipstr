@@ -200,7 +200,31 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// On capacity overflow or allocation failure; the value is unchanged.
     #[inline]
     fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
-        self.try_reserve_with(additional, false)
+        if self.has_room(additional) {
+            return Ok(());
+        }
+        self.try_reserve_slow(additional, false)
+    }
+
+    /// Whether `additional` more elements fit in uniquely owned storage, which
+    /// is what the inlined fast path of [`push`](Repr::push) and of the
+    /// `reserve` methods needs.
+    ///
+    /// `capacity()` alone is not enough: it is the *owner's* capacity, shared
+    /// or not, hence `is_unique`.
+    #[inline]
+    fn has_room(&self, additional: usize) -> bool {
+        self.len()
+            .checked_add(additional)
+            .is_some_and(|required| required <= self.capacity() && self.is_unique())
+    }
+
+    /// The out-of-line half of the `reserve` methods: unsharing, growing, or
+    /// leaving the inline representation.
+    #[cold]
+    #[inline(never)]
+    fn try_reserve_slow(&mut self, additional: usize, exact: bool) -> Result<(), TryReserveError> {
+        self.try_reserve_with(additional, exact)
     }
 
     /// Makes the value uniquely owned with room for `additional` more
@@ -211,7 +235,10 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// On capacity overflow or allocation failure; the value is unchanged.
     #[inline]
     fn try_reserve_exact(&mut self, additional: usize) -> Result<(), TryReserveError> {
-        self.try_reserve_with(additional, true)
+        if self.has_room(additional) {
+            return Ok(());
+        }
+        self.try_reserve_slow(additional, true)
     }
 
     /// Capacity of the owned storage.
@@ -319,7 +346,27 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// Appends one element.
     #[inline]
     fn push(&mut self, value: u8) {
+        // SAFETY: appending one byte cannot break a byte encoding's invariant
+        if unsafe { self.push_in_place(value) } {
+            return;
+        }
         self.extend_from_slice(core::slice::from_ref(&value));
+    }
+
+    /// Appends one element when the value is inline or uniquely owned with
+    /// room, reading the representation's discriminant once (the `Wide` heap
+    /// arm still reads the owner header: uniqueness, capacity, offset, data).
+    /// Returns `false` (having changed nothing) when the caller must take the
+    /// general path.
+    ///
+    /// # Safety
+    ///
+    /// Appending one byte must not break `E`'s invariant.
+    #[doc(hidden)]
+    #[inline]
+    unsafe fn push_in_place(&mut self, value: u8) -> bool {
+        let _ = value;
+        false
     }
 
     /// Removes and returns the last element, if any.
