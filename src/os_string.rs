@@ -403,10 +403,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
     /// ```
     #[inline]
     pub fn into_borrowed(self) -> Result<&'a OsStr, Self> {
-        match self.borrowed_inner() {
-            Some(b) => Ok(b),
-            None => Err(self),
-        }
+        self.borrowed_inner().map_or_else(|| Err(self), Ok)
     }
 
     /// Converts a `HipOsStr` into a `HipByt`.

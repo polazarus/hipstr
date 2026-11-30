@@ -93,7 +93,14 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
     };
 
     /// The length byte for `len`.
+    ///
+    /// `len` is at most `WORDS * 8 - 1` (23 for the 3-word layout), so the cast
+    /// cannot truncate.
     #[inline]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the length is bounded by the word count"
+    )]
     const fn tag(len: usize) -> u8 {
         if HIGH {
             len as u8 | 0b1100_0000

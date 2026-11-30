@@ -91,6 +91,10 @@ impl<B: Backend> Tiny<B> {
 
     /// Always `false`: this representation never borrows.
     #[inline]
+    #[expect(
+        clippy::unused_self,
+        reason = "keeps the method callable on values, like the other reprs"
+    )]
     pub(crate) const fn is_borrowed(&self) -> bool {
         false
     }
@@ -102,6 +106,10 @@ impl<B: Backend> Tiny<B> {
 
     /// Always `None`: this representation never borrows.
     #[inline]
+    #[expect(
+        clippy::unused_self,
+        reason = "keeps the method callable on values, like the other reprs"
+    )]
     pub(crate) const fn borrowed_slice<'a>(&self) -> Option<&'a [u8]> {
         None
     }

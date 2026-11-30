@@ -1142,9 +1142,8 @@ where
     /// Borrowed values stay borrowed; others convert to the owned form.
     #[inline]
     fn from(value: Hip<E, R>) -> Self {
-        match value.borrowed_inner() {
-            Some(b) => Cow::Borrowed(b),
-            None => Cow::Owned(value.into_owned_std()),
-        }
+        value
+            .borrowed_inner()
+            .map_or_else(|| Cow::Owned(value.into_owned_std()), Cow::Borrowed)
     }
 }

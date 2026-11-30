@@ -155,6 +155,10 @@ impl<P> Base<P> {
     ///
     /// Note that the pointer is guaranteed to be non-null.
     #[inline]
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "mirrors the `as_mut_ptr` shape of the std containers"
+    )]
     pub(crate) const fn as_mut_ptr(&mut self) -> *mut u8 {
         if let Some(header) = self.0.as_non_null() {
             unsafe { Header::data(header).as_ptr() }

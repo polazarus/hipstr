@@ -434,10 +434,7 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     /// ```
     #[inline]
     pub fn into_borrowed(self) -> Result<&'a Path, Self> {
-        match self.borrowed_inner() {
-            Some(b) => Ok(b),
-            None => Err(self),
-        }
+        self.borrowed_inner().map_or_else(|| Err(self), Ok)
     }
 
     /// The string slice, if the path is valid UTF-8 (see [`Path::to_str`]).
