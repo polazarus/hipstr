@@ -122,7 +122,9 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         repr.reserve(0);
         let (len, cap) = (repr.len(), repr.capacity());
         // SAFETY: unique after `reserve`, `cap - len` slots after the elements
-        unsafe { core::slice::from_raw_parts_mut(repr.as_mut_ptr().add(len).cast(), cap - len) }
+        unsafe {
+            core::slice::from_raw_parts_mut(repr.as_mut_ptr().byte_add(len).cast(), cap - len)
+        }
     }
 
     /// Sets the length.
@@ -360,11 +362,11 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         unsafe {
             let base = bytes.as_mut_ptr();
             while g.read < len {
-                let mut b = base.add(g.read).read();
+                let mut b = base.byte_add(g.read).read();
                 let keep = keep(&mut b);
                 g.read += 1;
                 if keep {
-                    base.add(g.write).write(b);
+                    base.byte_add(g.write).write(b);
                     g.write += 1;
                 }
             }
@@ -398,11 +400,11 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         unsafe {
             let base = bytes.as_mut_ptr();
             while g.read < len {
-                let mut b = base.add(g.read).read();
-                let keep = !same_bucket(&mut b, &mut *base.add(g.write - 1));
+                let mut b = base.byte_add(g.read).read();
+                let keep = !same_bucket(&mut b, &mut *base.byte_add(g.write - 1));
                 g.read += 1;
                 if keep {
-                    base.add(g.write).write(b);
+                    base.byte_add(g.write).write(b);
                     g.write += 1;
                 }
             }
@@ -800,14 +802,14 @@ impl<'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> Iterator
         while self.read < self.end {
             // SAFETY: `write <= read < end <= len` bytes, unique
             unsafe {
-                let mut b = bytes.add(self.read).read();
+                let mut b = bytes.byte_add(self.read).read();
                 let take = (self.filter)(&mut b);
-                bytes.add(self.read).write(b);
+                bytes.byte_add(self.read).write(b);
                 self.read += 1;
                 if take {
                     return Some(b);
                 }
-                bytes.add(self.write).write(b);
+                bytes.byte_add(self.write).write(b);
             }
             self.write += 1;
         }

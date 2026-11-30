@@ -405,7 +405,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
             }
             // SAFETY: room for one more byte, unique by construction
             unsafe {
-                inline.as_mut_ptr().add(len).write(value);
+                inline.as_mut_ptr().byte_add(len).write(value);
                 inline.set_len(len + 1);
             }
             return true;
@@ -419,7 +419,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
         }
         // SAFETY: unique owner with room right after the elements
         unsafe {
-            self.owner().data().as_ptr().add(len).write(value);
+            self.owner().data().as_ptr().byte_add(len).write(value);
             self.owner().set_len(len + 1);
         }
         true

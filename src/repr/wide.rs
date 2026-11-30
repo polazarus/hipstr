@@ -222,7 +222,7 @@ impl<'a, B: Backend> Wide<'a, B> {
         // derived from the stored raw pointer, not from `sub`: a pointer made
         // from a shared reference must not be written through later
         // SAFETY: `start..start + sub.len()` is in bounds (checked by indexing)
-        let ptr = unsafe { self.sliced().slice.cast::<u8>().add(start) };
+        let ptr = unsafe { self.sliced().slice.cast::<u8>().byte_add(start) };
         Self::from_sliced(Sliced {
             owner,
             slice: NonNull::slice_from_raw_parts(ptr, sub.len()),
@@ -367,9 +367,9 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
                 view_ptr(view),
             ),
             // SAFETY: the view lies within the vector's buffer
-            Parts::Vec(view) if len > Inline::CAPACITY => {
-                (view.owner, unsafe { view.owner.data().add(view.start) })
-            }
+            Parts::Vec(view) if len > Inline::CAPACITY => (view.owner, unsafe {
+                view.owner.data().byte_add(view.start)
+            }),
             // inline, or a short heap view: copied inline (normalized), the
             // parts released
             _ => return Ok(Self::from_inline(Inline::from_slice_copy(parts.as_slice()))),
@@ -575,7 +575,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
             }
             // SAFETY: room for one more byte, unique by construction
             unsafe {
-                inline.as_mut_ptr().add(len).write(value);
+                inline.as_mut_ptr().byte_add(len).write(value);
                 inline.set_len(len + 1);
             }
             return true;
@@ -594,7 +594,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         // length becomes the prefix plus the new byte, dropping any tail it
         // still owned (bytes have no destructor)
         unsafe {
-            owner.data().as_ptr().add(offset + len).write(value);
+            owner.data().as_ptr().byte_add(offset + len).write(value);
             owner.set_len(offset + len + 1);
             sliced.slice = NonNull::slice_from_raw_parts(sliced.slice.cast(), len + 1);
         }

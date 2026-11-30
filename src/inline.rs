@@ -320,11 +320,11 @@ impl<E: Encoding, const N: usize> Inline<E, N> {
         // cannot alias `self` (it is uniquely borrowed)
         unsafe {
             core::ptr::copy(
-                data.add(index),
-                data.add(index + bytes.len()),
+                data.byte_add(index),
+                data.byte_add(index + bytes.len()),
                 stored - index,
             );
-            core::ptr::copy_nonoverlapping(bytes.as_ptr(), data.add(index), bytes.len());
+            core::ptr::copy_nonoverlapping(bytes.as_ptr(), data.byte_add(index), bytes.len());
         }
         self.set_stored_len(stored + bytes.len());
         Ok(())
@@ -340,9 +340,9 @@ impl<E: Encoding, const N: usize> Inline<E, N> {
         let data = self.data.as_mut_ptr();
         // SAFETY: in bounds (precondition)
         unsafe {
-            core::ptr::copy(data.add(end), data.add(start), stored - end);
+            core::ptr::copy(data.byte_add(end), data.byte_add(start), stored - end);
             // zero the freed tail: equal values have equal bytes
-            core::ptr::write_bytes(data.add(stored - (end - start)), 0, end - start);
+            core::ptr::write_bytes(data.byte_add(stored - (end - start)), 0, end - start);
         }
         self.set_stored_len(stored - (end - start));
     }

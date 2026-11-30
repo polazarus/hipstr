@@ -126,7 +126,9 @@ impl<'a, B: Backend> Parts<'a, B> {
             Parts::Borrowed(slice) => slice,
             Parts::Thin(view) => {
                 // SAFETY: the view lies within the initialized bytes
-                unsafe { core::slice::from_raw_parts(view.base.as_ptr().add(view.start), view.len) }
+                unsafe {
+                    core::slice::from_raw_parts(view.base.as_ptr().byte_add(view.start), view.len)
+                }
             }
             #[cfg(feature = "hip")]
             Parts::Vec(view) => &view.owner.as_slice()[view.start..view.start + view.len],
@@ -161,7 +163,7 @@ impl<'a, B: Backend> Parts<'a, B> {
         let data = view.base.as_mut_ptr();
         // SAFETY: unique buffer, the view lies within its initialized bytes
         unsafe {
-            data.copy_from(data.add(view.start), view.len);
+            data.copy_from(data.byte_add(view.start), view.len);
             view.base.set_len(view.len);
         }
         view.start = 0;
@@ -211,7 +213,7 @@ impl<'a, B: Backend> Parts<'a, B> {
 pub(crate) const fn view_ptr<B: Backend>(view: &ThinView<B>) -> NonNull<u8> {
     let mut base: ThinBase<B> = crate::thin::Base(view.base.0);
     // SAFETY: the start lies within the allocation
-    unsafe { NonNull::new_unchecked(base.as_mut_ptr().add(view.start)) }
+    unsafe { NonNull::new_unchecked(base.as_mut_ptr().byte_add(view.start)) }
 }
 
 /// Converts between representations and backends, without copying when the

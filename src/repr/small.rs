@@ -538,7 +538,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
                 }
                 // SAFETY: room for one more byte, unique by construction
                 unsafe {
-                    inline.as_mut_ptr().add(len).write(value);
+                    inline.as_mut_ptr().byte_add(len).write(value);
                     inline.set_len(len + 1);
                 }
                 true
@@ -555,7 +555,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
                 // `set_len`
                 unsafe {
                     let heap = self.heap_mut();
-                    heap.w0.data().as_ptr().add(len).write(value);
+                    heap.w0.data().as_ptr().byte_add(len).write(value);
                     heap.w0.set_len(len + 1);
                     heap.msw = HEAP_TAG | (len + 1);
                 }

@@ -322,7 +322,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         // cannot alias the owned storage, which is uniquely borrowed by `self`
         unsafe {
             self.as_mut_ptr()
-                .add(len)
+                .byte_add(len)
                 .copy_from_nonoverlapping(slice.as_ptr(), slice.len());
             self.set_len(len + slice.len());
         }
@@ -339,9 +339,9 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         // SAFETY: unique with room for `new_len` elements; the new ones are
         // written before the length covers them
         unsafe {
-            let tail = self.as_mut_ptr().add(len);
+            let tail = self.as_mut_ptr().byte_add(len);
             for i in 0..new_len - len {
-                tail.add(i).write(value);
+                tail.byte_add(i).write(value);
             }
             self.set_len(new_len);
         }

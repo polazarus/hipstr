@@ -47,7 +47,7 @@ const unsafe fn load_le(p: *const u8, m: usize) -> usize {
             let (lo, hi) = unsafe {
                 (
                     <$t>::from_le_bytes(p.cast::<[u8; N]>().read_unaligned()),
-                    <$t>::from_le_bytes(p.add(m - N).cast::<[u8; N]>().read_unaligned()),
+                    <$t>::from_le_bytes(p.byte_add(m - N).cast::<[u8; N]>().read_unaligned()),
                 )
             };
             // overlapping bytes have the same value in both halves
@@ -141,7 +141,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
         while k * W < len {
             let m = if len - k * W < W { len - k * W } else { W };
             // SAFETY: `k * W + m <= len` bytes readable
-            limbs[k] = unsafe { load_le(src.add(k * W), m) };
+            limbs[k] = unsafe { load_le(src.byte_add(k * W), m) };
             k += 1;
         }
         // shift by the data offset (0 or 1 byte)
@@ -177,7 +177,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
     #[inline]
     pub(crate) const fn len(&self) -> usize {
         // SAFETY: in bounds, initialized
-        let tag = unsafe { self.byte_ptr().add(Self::LEN_OFFSET).read() };
+        let tag = unsafe { self.byte_ptr().byte_add(Self::LEN_OFFSET).read() };
         if HIGH {
             (tag & 0b0011_1111) as usize
         } else {
@@ -197,7 +197,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
         unsafe {
             (&raw mut self.0)
                 .cast::<u8>()
-                .add(Self::LEN_OFFSET)
+                .byte_add(Self::LEN_OFFSET)
                 .write(Self::tag(len));
         };
     }
@@ -206,14 +206,14 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
     #[inline]
     pub(crate) const fn as_ptr(&self) -> *const u8 {
         // SAFETY: in bounds
-        unsafe { self.byte_ptr().add(Self::DATA_OFFSET) }
+        unsafe { self.byte_ptr().byte_add(Self::DATA_OFFSET) }
     }
 
     /// Raw mutable pointer to the bytes (`CAPACITY` of them, all initialized).
     #[inline]
     pub(crate) const fn as_mut_ptr(&mut self) -> *mut u8 {
         // SAFETY: in bounds
-        unsafe { (&raw mut self.0).cast::<u8>().add(Self::DATA_OFFSET) }
+        unsafe { (&raw mut self.0).cast::<u8>().byte_add(Self::DATA_OFFSET) }
     }
 
     /// The bytes.
