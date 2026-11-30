@@ -2,6 +2,30 @@
 
 Notable changes only.
 
+## [0.10.0-alpha.2] - 2026-11-30
+
+No API change. Two internal refactors, both using pointer APIs the crate's
+`rust-version` already allows, so they are in before the API freezes.
+
+### Changed
+
+- `slice_ref`'s containment test is `<[T]>::subslice_range`: the private
+  range computation, with its two `usize` casts, is gone, and
+  `slice_ref_unchecked` measures its offset with
+  `byte_offset_from_unsigned`. Tests pin the address-based semantics the old
+  code implied: a piece of the same allocation outside the slice is not
+  inside, an enclosing slice is not inside it, and an empty slice at its end
+  is.
+- vec-backed owners hand their allocation over with
+  `Vec::{from_parts, into_parts}` instead of `from_raw_parts` plus a
+  `ManuallyDrop` round trip, which also makes `Header::from_vec`'s "a vector
+  pointer is never null" invariant visible in the type.
+
+Reviewed against the 1.75 → 1.100 release notes; three further ideas were
+dropped — a `byte_add` rename that says nothing new for `u8` buffers, an
+`as_ref_unchecked` swap whose premise was wrong, and a branchless compaction
+that measured up to 6.4× slower.
+
 ## [0.10.0-alpha.1] - 2026-11-30
 
 The first pre-release of 0.10, published so its breaking changes can be
