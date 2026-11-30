@@ -128,7 +128,7 @@ mod sizes {
         s
     }
 
-    #[divan::bench(types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt], args = [16, 256])]
+    #[divan::bench(types = [Vec<u8>, hipstr::HipBytes<'static>, hipstr::SmallBytes<'static>, hipstr::TinyBytes], args = [16, 256])]
     fn retain_drain<T: From<Vec<u8>> + Extend<u8>>(b: Bencher, n: usize)
     where
         T: VecLike,
@@ -178,14 +178,14 @@ mod sizes {
 
     vec_like!(
         Vec<u8>,
-        hipstr::HipByt<'static>,
-        hipstr::SmallByt<'static>,
-        hipstr::TinyByt
+        hipstr::HipBytes<'static>,
+        hipstr::SmallBytes<'static>,
+        hipstr::TinyBytes
     );
 
     /// `extend` copies in bulk above a threshold, element by element below it.
     #[divan::bench(
-        types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt],
+        types = [Vec<u8>, hipstr::HipBytes<'static>, hipstr::SmallBytes<'static>, hipstr::TinyBytes],
         args = [16, 256, 4096]
     )]
     fn extend_bulk<T: From<Vec<u8>> + VecLike>(b: Bencher, n: usize) {
@@ -199,7 +199,7 @@ mod sizes {
 
     /// One-byte pushes into reserved room: the loop `push` is compared on.
     #[divan::bench(
-        types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt],
+        types = [Vec<u8>, hipstr::HipBytes<'static>, hipstr::SmallBytes<'static>, hipstr::TinyBytes],
         args = [64, 512, 4096]
     )]
     fn push_bytes_loop<T: VecLike>(b: Bencher, n: usize) {
@@ -216,7 +216,7 @@ mod sizes {
     /// `dedup` with every byte doubled: the compaction rewrites half the
     /// buffer.
     #[divan::bench(
-        types = [Vec<u8>, hipstr::HipByt<'static>, hipstr::SmallByt<'static>, hipstr::TinyByt],
+        types = [Vec<u8>, hipstr::HipBytes<'static>, hipstr::SmallBytes<'static>, hipstr::TinyBytes],
         args = [16, 256, 4096]
     )]
     fn dedup_runs<T: From<Vec<u8>> + VecLike>(b: Bencher, n: usize) {

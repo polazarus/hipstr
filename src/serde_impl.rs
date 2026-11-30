@@ -14,14 +14,14 @@ use core::marker::PhantomData;
 use serde::de::{Error, SeqAccess, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::enc::{Bytes, Utf8};
+use super::enc::{Bytes, Str};
 use super::hip::Hip;
 use super::repr::Repr;
 
 // ----- strings -----
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> Serialize for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> Serialize for Hip<Str, R> {
     #[inline]
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(self.as_inner())
@@ -62,12 +62,12 @@ macro_rules! str_visits {
 }
 
 impl<'de, 'a, R: Repr<'a>> Visitor<'de> for StrVisitor<R, false> {
-    type Value = Hip<Utf8, R>;
+    type Value = Hip<Str, R>;
     str_visits!();
 }
 
 impl<'de: 'a, 'a, R: Repr<'a>> Visitor<'de> for StrVisitor<(R, &'a ()), true> {
-    type Value = Hip<Utf8, R>;
+    type Value = Hip<Str, R>;
     str_visits!();
 
     #[inline]
@@ -83,7 +83,7 @@ impl<'de: 'a, 'a, R: Repr<'a>> Visitor<'de> for StrVisitor<(R, &'a ()), true> {
 }
 
 #[cfg(feature = "str")]
-impl<'de, 'a, R: Repr<'a>> Deserialize<'de> for Hip<Utf8, R> {
+impl<'de, 'a, R: Repr<'a>> Deserialize<'de> for Hip<Str, R> {
     #[inline]
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_str(StrVisitor::<R, false>(PhantomData))
@@ -101,7 +101,7 @@ pub mod string {
     /// Returns the deserializer's error, or an error if the input is not a
     /// string or not UTF-8.
     #[inline]
-    pub fn borrow_deserialize<'de: 'a, 'a, D, R>(deserializer: D) -> Result<Hip<Utf8, R>, D::Error>
+    pub fn borrow_deserialize<'de: 'a, 'a, D, R>(deserializer: D) -> Result<Hip<Str, R>, D::Error>
     where
         D: Deserializer<'de>,
         R: Repr<'a>,
@@ -335,7 +335,7 @@ mod inline {
         fn valid(bytes: &[u8]) -> bool;
     }
 
-    impl Check for Utf8 {
+    impl Check for Str {
         const WHAT: &'static str = "a string";
 
         fn valid(bytes: &[u8]) -> bool {
@@ -421,7 +421,7 @@ mod inline {
     }
 
     #[cfg(feature = "str")]
-    impl<const N: usize> Serialize for Inline<Utf8, N> {
+    impl<const N: usize> Serialize for Inline<Str, N> {
         #[inline]
         fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
             serializer.serialize_str(self.as_str())
@@ -429,10 +429,10 @@ mod inline {
     }
 
     #[cfg(feature = "str")]
-    impl<'de, const N: usize> Deserialize<'de> for Inline<Utf8, N> {
+    impl<'de, const N: usize> Deserialize<'de> for Inline<Str, N> {
         #[inline]
         fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-            deserializer.deserialize_str(InlineVisitor::<Utf8, N>(PhantomData))
+            deserializer.deserialize_str(InlineVisitor::<Str, N>(PhantomData))
         }
     }
 
@@ -522,7 +522,7 @@ mod inline {
         #[cfg(feature = "path")]
         impl<'de, const N: usize> Deserialize<'de> for Inline<enc::Path, N> {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let s = deserializer.deserialize_str(InlineVisitor::<Utf8, N>(PhantomData))?;
+                let s = deserializer.deserialize_str(InlineVisitor::<Str, N>(PhantomData))?;
                 // same bytes, so it fits
                 Ok(Self::try_from_inner(Path::new(s.as_str())).expect("same length"))
             }
@@ -535,7 +535,7 @@ mod tests {
     use alloc::string::ToString;
 
     use super::*;
-    use crate::{HipByt, HipStr, SmallStr, TinyByt, TinyStr};
+    use crate::{HipBytes, HipStr, SmallStr, TinyBytes, TinyStr};
 
     const LONG: &str = "a string that is definitely longer than any inline capacity";
 
@@ -558,10 +558,10 @@ mod tests {
         let s: TinyStr = serde_json::from_str(&json).unwrap();
         assert_eq!(s, LONG);
 
-        let b: TinyByt = serde_json::from_str("[1,2,3]").unwrap();
+        let b: TinyBytes = serde_json::from_str("[1,2,3]").unwrap();
         assert_eq!(b, [1, 2, 3].as_slice());
         assert_eq!(
-            serde_json::to_string(&HipByt::from(b"ab")).unwrap(),
+            serde_json::to_string(&HipBytes::from(b"ab")).unwrap(),
             "[97,98]"
         );
     }
@@ -610,8 +610,8 @@ mod tests {
 
     #[test]
     fn bad_elements() {
-        assert!(serde_json::from_str::<HipByt<'_>>(r#"[1,"x"]"#).is_err());
-        assert!(serde_json::from_str::<crate::InlineByt>(r#"[1,"x"]"#).is_err());
+        assert!(serde_json::from_str::<HipBytes<'_>>(r#"[1,"x"]"#).is_err());
+        assert!(serde_json::from_str::<crate::InlineBytes>(r#"[1,"x"]"#).is_err());
         #[cfg(feature = "std")]
         assert!(serde_json::from_str::<crate::InlineOsStr>("5").is_err());
     }
@@ -630,7 +630,7 @@ mod tests {
 
     #[test]
     fn inline_values() {
-        use crate::inline::{InlineByt, InlineCStr, InlineStr};
+        use crate::inline::{InlineBytes, InlineCStr, InlineStr};
 
         let s = InlineStr::<8>::inline("héllo");
         let json = serde_json::to_string(&s).unwrap();
@@ -646,12 +646,12 @@ mod tests {
         assert!(e.contains("at most 4 bytes"), "{e}");
 
         // bytes: JSON arrays go through `visit_seq`, without allocating
-        let b = InlineByt::<4>::inline(b"ab");
+        let b = InlineBytes::<4>::inline(b"ab");
         let json = serde_json::to_string(&b).unwrap();
         assert_eq!(json, "[97,98]");
-        assert_eq!(serde_json::from_str::<InlineByt<4>>(&json).unwrap(), b);
-        assert!(serde_json::from_str::<InlineByt<4>>("[1,2,3,4,5]").is_err());
-        assert_eq!(serde_json::from_str::<InlineByt<4>>("\"ab\"").unwrap(), b);
+        assert_eq!(serde_json::from_str::<InlineBytes<4>>(&json).unwrap(), b);
+        assert!(serde_json::from_str::<InlineBytes<4>>("[1,2,3,4,5]").is_err());
+        assert_eq!(serde_json::from_str::<InlineBytes<4>>("\"ab\"").unwrap(), b);
 
         let c = InlineCStr::<8>::inline(c"abc");
         let json = serde_json::to_string(&c).unwrap();

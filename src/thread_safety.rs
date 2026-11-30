@@ -37,32 +37,32 @@
 //!
 //! ```compile_fail,E0277
 //! fn check<T: Send>() {}
-//! check::<hipstr::LocalHipByt<'static>>();
+//! check::<hipstr::LocalHipBytes<'static>>();
 //! ```
 //!
 //! ```compile_fail,E0277
 //! fn check<T: Sync>() {}
-//! check::<hipstr::LocalHipByt<'static>>();
+//! check::<hipstr::LocalHipBytes<'static>>();
 //! ```
 //!
 //! ```compile_fail,E0277
 //! fn check<T: Send>() {}
-//! check::<hipstr::LocalSmallByt<'static>>();
+//! check::<hipstr::LocalSmallBytes<'static>>();
 //! ```
 //!
 //! ```compile_fail,E0277
 //! fn check<T: Sync>() {}
-//! check::<hipstr::LocalSmallByt<'static>>();
+//! check::<hipstr::LocalSmallBytes<'static>>();
 //! ```
 //!
 //! ```compile_fail,E0277
 //! fn check<T: Send>() {}
-//! check::<hipstr::LocalTinyByt>();
+//! check::<hipstr::LocalTinyBytes>();
 //! ```
 //!
 //! ```compile_fail,E0277
 //! fn check<T: Sync>() {}
-//! check::<hipstr::LocalTinyByt>();
+//! check::<hipstr::LocalTinyBytes>();
 //! ```
 //!
 //! The thread-safe (`Arc`) and unique backends are `Send` and `Sync` (see the
@@ -71,21 +71,21 @@
 #[cfg(test)]
 mod tests {
     use crate::backend::{Arc, Unique};
-    use crate::{bytes, string};
+    use crate::{bytes, str};
 
     const fn send_sync<T: Send + Sync>() {}
 
     #[test]
     fn shared_and_unique_backends_are_send_and_sync() {
-        send_sync::<string::HipStr<'static, Arc>>();
-        send_sync::<string::SmallStr<'static, Arc>>();
-        send_sync::<string::TinyStr<Arc>>();
-        send_sync::<bytes::HipByt<'static, Arc>>();
-        send_sync::<bytes::SmallByt<'static, Arc>>();
-        send_sync::<bytes::TinyByt<Arc>>();
-        send_sync::<string::HipStr<'static, Unique>>();
-        send_sync::<string::SmallStr<'static, Unique>>();
-        send_sync::<string::TinyStr<Unique>>();
-        send_sync::<bytes::TinyByt<Unique>>();
+        send_sync::<str::HipStr<'static, Arc>>();
+        send_sync::<str::SmallStr<'static, Arc>>();
+        send_sync::<str::TinyStr<Arc>>();
+        send_sync::<bytes::HipBytes<'static, Arc>>();
+        send_sync::<bytes::SmallBytes<'static, Arc>>();
+        send_sync::<bytes::TinyBytes<Arc>>();
+        send_sync::<str::HipStr<'static, Unique>>();
+        send_sync::<str::SmallStr<'static, Unique>>();
+        send_sync::<str::TinyStr<Unique>>();
+        send_sync::<bytes::TinyBytes<Unique>>();
     }
 }

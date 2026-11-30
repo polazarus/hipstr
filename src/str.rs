@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::str::Utf8Error;
 
-use super::enc::{Bytes, Utf8};
+use super::enc::{Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
@@ -36,13 +36,13 @@ mod borsh {
 #[cfg(test)]
 mod tests;
 
-super::generic_aliases!(Utf8, HipStr, SmallStr, TinyStr, "string");
+super::generic_aliases!(Str, HipStr, SmallStr, TinyStr, "string");
 
-impl_std_glue!(Utf8, str, String);
-impl_borrowed_ctors!(Utf8, str, |value| value.as_bytes());
+impl_std_glue!(Str, str, String);
+impl_borrowed_ctors!(Str, str, |value| value.as_bytes());
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> AsRef<std::ffi::OsStr> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> AsRef<std::ffi::OsStr> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &std::ffi::OsStr {
         std::ffi::OsStr::new(self.as_inner())
@@ -50,7 +50,7 @@ impl<'a, R: Repr<'a>> AsRef<std::ffi::OsStr> for Hip<Utf8, R> {
 }
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> AsRef<std::path::Path> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> AsRef<std::path::Path> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &std::path::Path {
         std::path::Path::new(self.as_inner())
@@ -58,16 +58,16 @@ impl<'a, R: Repr<'a>> AsRef<std::path::Path> for Hip<Utf8, R> {
 }
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> From<Hip<Utf8, R>> for std::ffi::OsString {
+impl<'a, R: Repr<'a>> From<Hip<Str, R>> for std::ffi::OsString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
-    fn from(value: Hip<Utf8, R>) -> Self {
+    fn from(value: Hip<Str, R>) -> Self {
         value.into_owned_std().into()
     }
 }
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> std::net::ToSocketAddrs for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> std::net::ToSocketAddrs for Hip<Str, R> {
     type Iter = std::vec::IntoIter<std::net::SocketAddr>;
 
     #[inline]
@@ -76,14 +76,14 @@ impl<'a, R: Repr<'a>> std::net::ToSocketAddrs for Hip<Utf8, R> {
     }
 }
 
-super::hip::impl_const_typed_accessors!(Utf8, str, |b| core::str::from_utf8_unchecked(b), |v| v
+super::hip::impl_const_typed_accessors!(Str, str, |b| core::str::from_utf8_unchecked(b), |v| v
     .as_bytes());
 
 /// `const` string accessors and UTF-8 conversions, per representation.
 macro_rules! impl_const_str {
     ($(#[$m:meta] [$($lt:lifetime)?] $repr:ty),* $(,)?) => {$(
         #[$m]
-        impl<$($lt,)? B: super::backend::Backend> Hip<Utf8, $repr> {
+        impl<$($lt,)? B: super::backend::Backend> Hip<Str, $repr> {
             /// Extracts a string slice of the entire `HipStr`.
             ///
             /// # Examples
@@ -109,9 +109,9 @@ macro_rules! impl_const_str {
             /// Basic usage:
             ///
             /// ```
-            /// # use hipstr::{HipStr, HipByt};
+            /// # use hipstr::{HipStr, HipBytes};
             /// // some invalid bytes, in a vector
-            /// let bytes = HipByt::from(vec![0, 159]);
+            /// let bytes = HipBytes::from(vec![0, 159]);
             ///
             /// let value = HipStr::from_utf8(bytes);
             ///
@@ -123,9 +123,9 @@ macro_rules! impl_const_str {
                 self.repr().as_slice()
             }
 
-            /// Converts a `HipByt` (a sequence of bytes) to a `HipStr`.
+            /// Converts a `HipBytes` (a sequence of bytes) to a `HipStr`.
             ///
-            /// Both `HipByt` and `HipStr` are made of bytes, so this function
+            /// Both `HipBytes` and `HipStr` are made of bytes, so this function
             /// converts between the two without any coping allocated data. However, not
             /// all byte sequence are valid strings: `HipStr` (like `std`'s [`String`])
             /// requires that it is valid UTF-8. `from_utf8()` checks to ensure that
@@ -148,9 +148,9 @@ macro_rules! impl_const_str {
             /// Basic usage:
             ///
             /// ```
-            /// # use hipstr::{HipByt, HipStr};
+            /// # use hipstr::{HipBytes, HipStr};
             /// // some bytes, in a vector
-            /// let sparkle_heart = HipByt::borrowed(&[240, 159, 146, 150]);
+            /// let sparkle_heart = HipBytes::borrowed(&[240, 159, 146, 150]);
             ///
             /// // We know these bytes are valid, so we'll use `unwrap()`.
             /// let sparkle_heart = HipStr::from_utf8(sparkle_heart).unwrap();
@@ -161,9 +161,9 @@ macro_rules! impl_const_str {
             /// Incorrect bytes:
             ///
             /// ```
-            /// # use hipstr::{HipByt, HipStr};
+            /// # use hipstr::{HipBytes, HipStr};
             /// // some invalid bytes, in a vector
-            /// let sparkle_heart = HipByt::borrowed(&[0, 159, 146, 150]);
+            /// let sparkle_heart = HipBytes::borrowed(&[0, 159, 146, 150]);
             ///
             /// assert!(HipStr::from_utf8(sparkle_heart).is_err());
             /// ```
@@ -181,7 +181,7 @@ macro_rules! impl_const_str {
                 }
             }
 
-            /// Converts a `HipByt` to a `HipStr` without checking that the
+            /// Converts a `HipBytes` to a `HipStr` without checking that the
             /// string contains valid UTF-8.
             ///
             /// See the safe version, [`from_utf8`](HipStr::from_utf8), for more details.
@@ -219,8 +219,8 @@ macro_rules! impl_const_str {
 
 crate::repr::for_each_repr!(impl_const_str);
 
-impl<'a, R: Repr<'a>> Hip<Utf8, R> {
-    /// Converts a `HipStr` into a `HipByt`.
+impl<'a, R: Repr<'a>> Hip<Str, R> {
+    /// Converts a `HipStr` into a `HipBytes`.
     ///
     /// It consumes the `HipStr` without copying the content
     /// (if shared or static).
@@ -386,7 +386,7 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
         }
     }
 
-    /// Converts a `HipByt` to a `HipStr`, including invalid characters.
+    /// Converts a `HipBytes` to a `HipStr`, including invalid characters.
     ///
     /// Strings are made of bytes ([`u8`]). However, not all byte sequences are
     /// valid strings: strings are required to be valid UTF-8. During this
@@ -413,9 +413,9 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::{HipByt, HipStr};
+    /// # use hipstr::{HipBytes, HipStr};
     /// // some bytes, in a vector
-    /// let sparkle_heart = HipByt::from(vec![240, 159, 146, 150]);
+    /// let sparkle_heart = HipBytes::from(vec![240, 159, 146, 150]);
     ///
     /// let sparkle_heart = HipStr::from_utf8_lossy(sparkle_heart);
     ///
@@ -425,9 +425,9 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
     /// Incorrect bytes:
     ///
     /// ```
-    /// # use hipstr::{HipByt, HipStr};
+    /// # use hipstr::{HipBytes, HipStr};
     /// // some invalid bytes
-    /// let input = HipByt::borrowed(b"Hello \xF0\x90\x80World");
+    /// let input = HipBytes::borrowed(b"Hello \xF0\x90\x80World");
     /// let output = HipStr::from_utf8_lossy(input);
     ///
     /// assert_eq!("Hello �World", output);
@@ -795,7 +795,7 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
         Self::from(self.as_inner().to_uppercase())
     }
 
-    /// Concatenates some byte slices into a single `HipByt`.
+    /// Concatenates some byte slices into a single `HipBytes`.
     ///
     /// The related constructor [`HipStr::concat`] is more general but may be
     /// less efficient due to the absence of specialization in Rust.
@@ -803,8 +803,8 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let c = HipByt::concat_slices(&[b"hello", b" world", b"!"]);
+    /// # use hipstr::HipBytes;
+    /// let c = HipBytes::concat_slices(&[b"hello", b" world", b"!"]);
     /// assert_eq!(c, b"hello world!");
     /// ```
     #[must_use]
@@ -855,7 +855,7 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
     }
 
     /// Joins some string slices with the given separator string slice into a
-    /// new `HipByt`, that is, concatenates the strings inserting the
+    /// new `HipBytes`, that is, concatenates the strings inserting the
     /// separator between each pair of adjacent strings.
     ///
     /// The related constructor [`HipStr::join`] is more general but may be less
@@ -927,14 +927,14 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Display for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> fmt::Display for Hip<Str, R> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.as_inner().fmt(f)
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Write for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> fmt::Write for Hip<Str, R> {
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push_str(s);
@@ -942,21 +942,21 @@ impl<'a, R: Repr<'a>> fmt::Write for Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> AsRef<[u8]> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> AsRef<[u8]> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &[u8] {
         self.bytes()
     }
 }
 
-impl<'a, R: Repr<'a>> From<char> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> From<char> for Hip<Str, R> {
     #[inline]
     fn from(ch: char) -> Self {
         Self::from_inner(ch.encode_utf8(&mut [0; 4]))
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<Str, R> {
     type Error = alloc::string::FromUtf8Error;
 
     #[inline]
@@ -965,7 +965,7 @@ impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<Str, R> {
     type Error = Utf8Error;
 
     #[inline]
@@ -974,11 +974,11 @@ impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<Utf8, R>> for alloc::boxed::Box<[u8]> {
+impl<'a, R: Repr<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u8]> {
     /// The bytes, reusing the buffer when the bytes family is enabled (see
     /// `str::into_boxed_bytes`).
     #[inline]
-    fn from(value: Hip<Utf8, R>) -> Self {
+    fn from(value: Hip<Str, R>) -> Self {
         #[cfg(feature = "bytes")]
         {
             value.into_bytes().into_vec().into_boxed_slice()
@@ -996,22 +996,22 @@ impl<'a, R: Repr<'a>> TryFrom<Hip<Bytes, R>> for String {
 
     /// Checks the bytes are UTF-8, then reuses the buffer (see
     /// `TryFrom<Vec<u8>> for String`; the hipstr-to-hipstr form is
-    /// `TryFrom<HipByt> for HipStr`).
+    /// `TryFrom<HipBytes> for HipStr`).
     #[inline]
     fn try_from(value: Hip<Bytes, R>) -> Result<Self, Self::Error> {
         Self::from_utf8(value.into_vec()).map_err(|error| error.utf8_error())
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<Utf8, R>> for Vec<u8> {
+impl<'a, R: Repr<'a>> From<Hip<Str, R>> for Vec<u8> {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
-    fn from(s: Hip<Utf8, R>) -> Self {
+    fn from(s: Hip<Str, R>) -> Self {
         s.into_owned_std().into_bytes()
     }
 }
 
-impl<'a, R: Repr<'a>> core::str::FromStr for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> core::str::FromStr for Hip<Str, R> {
     type Err = core::convert::Infallible;
 
     #[inline]
@@ -1020,7 +1020,7 @@ impl<'a, R: Repr<'a>> core::str::FromStr for Hip<Utf8, R> {
     }
 }
 
-impl<'a, 'b, R: Repr<'a>> Extend<&'b str> for Hip<Utf8, R> {
+impl<'a, 'b, R: Repr<'a>> Extend<&'b str> for Hip<Str, R> {
     fn extend<I: IntoIterator<Item = &'b str>>(&mut self, iter: I) {
         for s in iter {
             self.push_str(s);
@@ -1028,7 +1028,7 @@ impl<'a, 'b, R: Repr<'a>> Extend<&'b str> for Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> Extend<char> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> Extend<char> for Hip<Str, R> {
     fn extend<I: IntoIterator<Item = char>>(&mut self, iter: I) {
         let iter = iter.into_iter();
         // SAFETY: reserving does not change the content
@@ -1039,7 +1039,7 @@ impl<'a, R: Repr<'a>> Extend<char> for Hip<Utf8, R> {
     }
 }
 
-impl<'a, 'b, R: Repr<'a>> FromIterator<&'b str> for Hip<Utf8, R> {
+impl<'a, 'b, R: Repr<'a>> FromIterator<&'b str> for Hip<Str, R> {
     fn from_iter<I: IntoIterator<Item = &'b str>>(iter: I) -> Self {
         let mut result = Self::default();
         result.extend(iter);
@@ -1047,7 +1047,7 @@ impl<'a, 'b, R: Repr<'a>> FromIterator<&'b str> for Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> FromIterator<char> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> FromIterator<char> for Hip<Str, R> {
     fn from_iter<I: IntoIterator<Item = char>>(iter: I) -> Self {
         let mut result = Self::default();
         result.extend(iter);
@@ -1055,7 +1055,7 @@ impl<'a, R: Repr<'a>> FromIterator<char> for Hip<Utf8, R> {
     }
 }
 
-/// Error of [`Hip::<Utf8, _>::from_utf8`], giving the bytes back.
+/// Error of [`Hip::<Str, _>::from_utf8`], giving the bytes back.
 pub struct FromUtf8Error<R> {
     bytes: Hip<Bytes, R>,
     error: Utf8Error,
@@ -1069,9 +1069,9 @@ impl<'a, R: Repr<'a>> FromUtf8Error<R> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::{HipStr, HipByt};
+    /// # use hipstr::{HipStr, HipBytes};
     /// // some invalid bytes, in a vector
-    /// let bytes = HipByt::from(vec![0, 159]);
+    /// let bytes = HipBytes::from(vec![0, 159]);
     ///
     /// let value = HipStr::from_utf8(bytes);
     ///
@@ -1083,7 +1083,7 @@ impl<'a, R: Repr<'a>> FromUtf8Error<R> {
         self.bytes.as_inner()
     }
 
-    /// Converts a `HipStr` into a `HipByt`.
+    /// Converts a `HipStr` into a `HipBytes`.
     ///
     /// It consumes the `HipStr` without copying the content
     /// (if shared or static).
@@ -1120,9 +1120,9 @@ impl<'a, R: Repr<'a>> FromUtf8Error<R> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::{HipStr, HipByt};
+    /// # use hipstr::{HipStr, HipBytes};
     /// // some invalid bytes, in a vector
-    /// let bytes = HipByt::from(vec![0, 159]);
+    /// let bytes = HipBytes::from(vec![0, 159]);
     ///
     /// let error = HipStr::from_utf8(bytes).unwrap_err().utf8_error();
     ///

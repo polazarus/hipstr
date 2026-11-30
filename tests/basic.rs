@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::hint::black_box;
 
-use hipstr::{HipByt, HipStr};
+use hipstr::{HipBytes, HipStr};
 
 #[inline(never)]
 pub fn new(slice: &str) -> HipStr<'static> {
@@ -15,7 +15,7 @@ pub fn new_inline(slice: &str) -> HipStr<'static> {
 }
 
 #[inline(never)]
-pub fn klone<'a>(slice: &HipByt<'a>) -> HipByt<'a> {
+pub fn klone<'a>(slice: &HipBytes<'a>) -> HipBytes<'a> {
     slice.clone()
 }
 
@@ -46,6 +46,6 @@ fn test_borrow() {
 
 #[test]
 fn test_clone() {
-    let h: HipByt<'static> = b"a".into();
+    let h: HipBytes<'static> = b"a".into();
     let _ = black_box(klone(&h));
 }

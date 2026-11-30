@@ -1,4 +1,4 @@
-//! The `Vec<u8>` API of the byte string families ([`HipByt`](crate::HipByt)
+//! The `Vec<u8>` API of the byte string families ([`HipBytes`](crate::HipBytes)
 //! and, with the `bstr` feature, [`HipBStr`](crate::HipBStr), in every size).
 //!
 //! Mutating methods copy borrowed or shared values first (copy-on-write).
@@ -45,8 +45,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let b = HipByt::from_fn(4, |i| i as u8 * 2);
+    /// # use hipstr::HipBytes;
+    /// let b = HipBytes::from_fn(4, |i| i as u8 * 2);
     /// assert_eq!(b, [0, 2, 4, 6]);
     /// ```
     pub fn from_fn(length: usize, f: impl FnMut(usize) -> u8) -> Self {
@@ -57,15 +57,15 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         unsafe { Self::from_repr(repr) }
     }
 
-    /// Extracts a mutable slice of the entire `HipByt` if possible.
+    /// Extracts a mutable slice of the entire `HipBytes` if possible.
     ///
     /// # Examples
     ///
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut s = HipByt::from(b"foo");
+    /// # use hipstr::HipBytes;
+    /// let mut s = HipBytes::from(b"foo");
     /// let slice = s.as_mut_slice().unwrap();
     /// slice.copy_from_slice(b"bar");
     /// assert_eq!(b"bar", slice);
@@ -79,7 +79,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         }
     }
 
-    /// Extracts a mutable slice of the entire `HipByt` changing the
+    /// Extracts a mutable slice of the entire `HipBytes` changing the
     /// representation (and thus _potentially reallocating_) if the current
     /// representation cannot be mutated.
     ///
@@ -88,8 +88,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut s = HipByt::borrowed(b"foo");
+    /// # use hipstr::HipBytes;
+    /// let mut s = HipBytes::borrowed(b"foo");
     /// let slice = s.to_mut_slice(); // change the representation to inline
     /// slice.copy_from_slice(b"bar");
     /// assert_eq!(b"bar", slice);
@@ -171,8 +171,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"ac");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"ac");
     /// b.insert(1, b'b');
     /// assert_eq!(b, b"abc");
     /// ```
@@ -215,8 +215,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"abc");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abc");
     /// assert_eq!(b.remove(1), b'b');
     /// assert_eq!(b, b"ac");
     /// ```
@@ -277,8 +277,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"a1b2c3");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"a1b2c3");
     /// b.retain(|b| b.is_ascii_alphabetic());
     /// assert_eq!(b, b"abc");
     /// ```
@@ -306,8 +306,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"aabbbca");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"aabbbca");
     /// b.dedup();
     /// assert_eq!(b, b"abca");
     /// ```
@@ -414,8 +414,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"ab");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"ab");
     /// b.resize(4, b'!');
     /// assert_eq!(b, b"ab!!");
     /// b.resize(1, 0);
@@ -451,8 +451,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"abc");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abc");
     /// b.extend_from_within(..2);
     /// assert_eq!(b, b"abcab");
     /// ```
@@ -516,8 +516,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"abcdef");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abcdef");
     /// let drained: Vec<u8> = b.drain(1..3).collect();
     /// assert_eq!(drained, b"bc");
     /// assert_eq!(b, b"adef");
@@ -546,8 +546,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"abcdef");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abcdef");
     /// let removed: Vec<u8> = b.splice(1..3, *b"XYZ").collect();
     /// assert_eq!(removed, b"bc");
     /// assert_eq!(b, b"aXYZdef");
@@ -576,8 +576,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"a1b2c3");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"a1b2c3");
     /// let digits: Vec<u8> = b.extract_if(.., |b| b.is_ascii_digit()).collect();
     /// assert_eq!(digits, b"123");
     /// assert_eq!(b, b"abc");

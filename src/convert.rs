@@ -309,42 +309,42 @@ macro_rules! recode {
 
 recode! {
     "bytes" Bytes => "bytes" Bytes: same Infallible = always;
-    "bytes" Bytes => "str" Utf8: try Utf8Error = utf8;
+    "bytes" Bytes => "str" Str: try Utf8Error = utf8;
     "bytes" Bytes => "bstr" BStr: from Infallible = always;
     "bytes" Bytes => "cstr" CStr: try InteriorNulError = no_nul;
     "bytes" Bytes => "osstr" OsStr: try OsStrError = os;
     "bytes" Bytes => "path" Path: try OsStrError = os;
 
-    "str" Utf8 => "bytes" Bytes: from Infallible = always;
-    "str" Utf8 => "str" Utf8: same Infallible = always;
-    "str" Utf8 => "bstr" BStr: from Infallible = always;
-    "str" Utf8 => "cstr" CStr: try InteriorNulError = no_nul;
-    "str" Utf8 => "osstr" OsStr: from Infallible = always;
-    "str" Utf8 => "path" Path: from Infallible = always;
+    "str" Str => "bytes" Bytes: from Infallible = always;
+    "str" Str => "str" Str: same Infallible = always;
+    "str" Str => "bstr" BStr: from Infallible = always;
+    "str" Str => "cstr" CStr: try InteriorNulError = no_nul;
+    "str" Str => "osstr" OsStr: from Infallible = always;
+    "str" Str => "path" Path: from Infallible = always;
 
     "bstr" BStr => "bytes" Bytes: from Infallible = always;
-    "bstr" BStr => "str" Utf8: try Utf8Error = utf8;
+    "bstr" BStr => "str" Str: try Utf8Error = utf8;
     "bstr" BStr => "bstr" BStr: same Infallible = always;
     "bstr" BStr => "cstr" CStr: try InteriorNulError = no_nul;
     "bstr" BStr => "osstr" OsStr: try OsStrError = os;
     "bstr" BStr => "path" Path: try OsStrError = os;
 
     "cstr" CStr => "bytes" Bytes: from Infallible = always;
-    "cstr" CStr => "str" Utf8: try Utf8Error = utf8;
+    "cstr" CStr => "str" Str: try Utf8Error = utf8;
     "cstr" CStr => "bstr" BStr: from Infallible = always;
     "cstr" CStr => "cstr" CStr: same Infallible = always;
     "cstr" CStr => "osstr" OsStr: try OsStrError = os;
     "cstr" CStr => "path" Path: try OsStrError = os;
 
     "osstr" OsStr => "bytes" Bytes: from Infallible = always;
-    "osstr" OsStr => "str" Utf8: try Utf8Error = utf8;
+    "osstr" OsStr => "str" Str: try Utf8Error = utf8;
     "osstr" OsStr => "bstr" BStr: from Infallible = always;
     "osstr" OsStr => "cstr" CStr: try InteriorNulError = no_nul;
     "osstr" OsStr => "osstr" OsStr: same Infallible = always;
     "osstr" OsStr => "path" Path: from Infallible = always;
 
     "path" Path => "bytes" Bytes: from Infallible = always;
-    "path" Path => "str" Utf8: try Utf8Error = utf8;
+    "path" Path => "str" Str: try Utf8Error = utf8;
     "path" Path => "bstr" BStr: from Infallible = always;
     "path" Path => "cstr" CStr: try InteriorNulError = no_nul;
     "path" Path => "osstr" OsStr: from Infallible = always;
@@ -373,7 +373,7 @@ macro_rules! repr_from {
             }
         )*
         repr_from!(@ref "bytes" Bytes; $($f1 [$($l1)?] $r1 => $f2 [$($l2)?] $r2;)*);
-        repr_from!(@ref "str" Utf8; $($f1 [$($l1)?] $r1 => $f2 [$($l2)?] $r2;)*);
+        repr_from!(@ref "str" Str; $($f1 [$($l1)?] $r1 => $f2 [$($l2)?] $r2;)*);
         repr_from!(@ref "bstr" BStr; $($f1 [$($l1)?] $r1 => $f2 [$($l2)?] $r2;)*);
         repr_from!(@ref "cstr" CStr; $($f1 [$($l1)?] $r1 => $f2 [$($l2)?] $r2;)*);
         repr_from!(@ref "osstr" OsStr; $($f1 [$($l1)?] $r1 => $f2 [$($l2)?] $r2;)*);
@@ -439,9 +439,9 @@ impl<E: Encoding, const N: usize> crate::inline::Inline<E, N> {
     /// # Examples
     ///
     /// ```
-    /// use hipstr::inline::{InlineByt, InlineStr};
+    /// use hipstr::inline::{InlineBytes, InlineStr};
     ///
-    /// const B: InlineByt<8> = InlineStr::<8>::inline("abc").convert();
+    /// const B: InlineBytes<8> = InlineStr::<8>::inline("abc").convert();
     /// assert_eq!(B.as_slice(), b"abc");
     /// ```
     #[inline]
@@ -470,9 +470,9 @@ impl<E: Encoding, const N: usize> crate::inline::Inline<E, N> {
     ///
     /// ```
     /// use hipstr::convert::InlineConvertError;
-    /// use hipstr::inline::{InlineByt, InlineCStr, InlineStr};
+    /// use hipstr::inline::{InlineBytes, InlineCStr, InlineStr};
     ///
-    /// let s: InlineStr<4> = InlineByt::<4>::inline(b"abc").try_convert().unwrap();
+    /// let s: InlineStr<4> = InlineBytes::<4>::inline(b"abc").try_convert().unwrap();
     /// assert_eq!(s, "abc");
     /// let c: Result<InlineCStr<4>, _> = s.try_convert();
     /// assert_eq!(c.unwrap().as_bytes_with_nul(), b"abc\0");
@@ -521,7 +521,7 @@ mod methods {
         /// # Examples
         ///
         /// ```
-        /// use hipstr::{HipByt, HipStr, LocalSmallStr, TinyStr};
+        /// use hipstr::{HipBytes, HipStr, LocalSmallStr, TinyStr};
         ///
         /// let s = HipStr::from("a string long enough to be on the heap");
         /// let ptr = s.as_ptr();
@@ -535,7 +535,7 @@ mod methods {
         /// assert_eq!(local.as_ptr(), ptr);
         ///
         /// // family: same bytes
-        /// let bytes: HipByt = local.convert();
+        /// let bytes: HipBytes = local.convert();
         /// assert_eq!(bytes.as_ptr(), ptr);
         /// ```
         #[inline]
@@ -563,16 +563,16 @@ mod methods {
         /// # Examples
         ///
         /// ```
-        /// use hipstr::{HipByt, HipCStr, SmallStr};
+        /// use hipstr::{HipBytes, HipCStr, SmallStr};
         ///
-        /// let bytes = HipByt::borrowed(b"hello");
+        /// let bytes = HipBytes::borrowed(b"hello");
         /// let s: SmallStr = bytes.try_convert().unwrap();
         /// assert_eq!(s, "hello");
         ///
         /// let c: HipCStr = s.try_convert().unwrap();
         /// assert_eq!(c.to_bytes_with_nul(), b"hello\0");
         ///
-        /// let bad = HipByt::borrowed(b"\xff");
+        /// let bad = HipBytes::borrowed(b"\xff");
         /// let result: Result<SmallStr, _> = bad.try_convert();
         /// let error = result.unwrap_err();
         /// assert_eq!(error.reason().valid_up_to(), 0);

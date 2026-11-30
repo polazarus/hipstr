@@ -16,7 +16,7 @@ use std::collections::HashSet;
 use fastrand::Rng;
 
 use super::SliceErrorKind;
-use crate::HipByt as H;
+use crate::HipBytes as H;
 use crate::slice::simplify as simplify_range;
 
 type S<'a> = &'a [u8];

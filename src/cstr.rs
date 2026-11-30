@@ -25,7 +25,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::ffi::{CStr, FromBytesWithNulError};
 
-use super::enc::{self, Bytes, Utf8};
+use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
@@ -187,7 +187,7 @@ impl<'a, R: Repr<'a>> Hip<enc::CStr, R> {
     /// # Errors
     ///
     /// Returns `Err(self)` if the C string is not valid UTF-8.
-    pub fn into_str(self) -> Result<Hip<Utf8, R>, Self> {
+    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if self.as_inner().to_str().is_ok() {
             // SAFETY: checked UTF-8, terminator removed
             Ok(unsafe { Hip::from_repr(self.into_bytes().into_repr()) })
@@ -323,11 +323,11 @@ mod tests {
         let err = TinyCStr::try_from(b"a\0b".as_slice()).unwrap_err();
         assert_eq!(err.nul_position(), 1);
 
-        let bytes = crate::HipByt::from(LONG.to_bytes_with_nul());
+        let bytes = crate::HipBytes::from(LONG.to_bytes_with_nul());
         let ptr = bytes.as_ptr();
         let c = HipCStr::from_bytes_with_nul(bytes).unwrap();
         assert_eq!(c.as_ptr(), ptr, "no copy");
-        assert!(HipCStr::from_bytes_with_nul(crate::HipByt::from(b"no nul")).is_err());
+        assert!(HipCStr::from_bytes_with_nul(crate::HipBytes::from(b"no nul")).is_err());
 
         let b = c.clone().into_bytes();
         assert_eq!(b, LONG.to_bytes());

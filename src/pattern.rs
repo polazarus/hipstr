@@ -38,7 +38,7 @@
 use alloc::string::String;
 
 use super::backend::Backend;
-use super::string::HipStr;
+use super::str::HipStr;
 
 /// Turns a piece returned by a pattern (a `&str`, or an index and a `&str`)
 /// into a slice of the source `HipStr` (internal to the pattern iterators).

@@ -1,4 +1,4 @@
-//! Byte strings: [`HipByt`], [`SmallByt`], [`TinyByt`].
+//! Byte strings: [`HipBytes`], [`SmallBytes`], [`TinyBytes`].
 
 use alloc::vec::Vec;
 
@@ -30,7 +30,7 @@ mod borsh {
 #[cfg(test)]
 mod tests;
 
-super::generic_aliases!(Bytes, HipByt, SmallByt, TinyByt, "byte string");
+super::generic_aliases!(Bytes, HipBytes, SmallBytes, TinyBytes, "byte string");
 
 impl_std_glue!(Bytes, [u8], Vec<u8>);
 impl_borrowed_ctors!(Bytes, [u8], |value| value);
@@ -42,15 +42,15 @@ macro_rules! impl_const_bytes {
     ($(#[$m:meta] [$($lt:lifetime)?] $repr:ty),* $(,)?) => {$(
         #[$m]
         impl<$($lt,)? B: super::backend::Backend> Hip<Bytes, $repr> {
-            /// Extracts a slice of the entire `HipByt`.
+            /// Extracts a slice of the entire `HipBytes`.
             ///
             /// # Examples
             ///
             /// Basic usage:
             ///
             /// ```
-            /// # use hipstr::HipByt;
-            /// let s = HipByt::from(b"foobar");
+            /// # use hipstr::HipBytes;
+            /// let s = HipBytes::from(b"foobar");
             ///
             /// assert_eq!(b"foobar", s.as_slice());
             /// ```
@@ -74,7 +74,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         self.into_owned_std()
     }
 
-    /// Appends a byte to this `HipByt`.
+    /// Appends a byte to this `HipBytes`.
     ///
     /// Pushes in place when the value is inline or uniquely owned; a shared or
     /// borrowed value is copied first. Each call still reads the
@@ -87,8 +87,8 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut bytes = HipByt::from(b"abc");
+    /// # use hipstr::HipBytes;
+    /// let mut bytes = HipBytes::from(b"abc");
     /// bytes.push(b'1');
     /// bytes.push(b'2');
     /// bytes.push(b'3');
@@ -100,13 +100,13 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         unsafe { self.repr_mut().push(value) }
     }
 
-    /// Appends all bytes of the slice to this `HipByt`.
+    /// Appends all bytes of the slice to this `HipBytes`.
     ///
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut bytes = HipByt::from(b"abc");
+    /// # use hipstr::HipBytes;
+    /// let mut bytes = HipBytes::from(b"abc");
     /// bytes.push_slice(b"123");
     /// assert_eq!(bytes, b"abc123");
     /// ```
@@ -116,15 +116,15 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         unsafe { self.push_bytes(addition) }
     }
 
-    /// Removes the last element from this `HipByt` and returns it, or [`None`]
+    /// Removes the last element from this `HipBytes` and returns it, or [`None`]
     /// if it is empty.
     ///
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
+    /// # use hipstr::HipBytes;
     ///
-    /// let mut h = HipByt::from(&[1, 2, 3]);
+    /// let mut h = HipBytes::from(&[1, 2, 3]);
     /// assert_eq!(h.pop(), Some(3));
     /// assert_eq!(h, [1, 2]);
     /// ```
@@ -134,7 +134,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         unsafe { self.repr_mut() }.pop()
     }
 
-    /// Shortens this `HipByt` to the specified length.
+    /// Shortens this `HipBytes` to the specified length.
     ///
     /// If the new length is greater than the current length, this has no effect.
     ///
@@ -143,8 +143,8 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut a = HipByt::from(b"abc");
+    /// # use hipstr::HipBytes;
+    /// let mut a = HipBytes::from(b"abc");
     /// a.truncate(1);
     /// assert_eq!(a, b"a");
     /// ```
@@ -154,7 +154,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         unsafe { self.truncate_bytes(new_len) }
     }
 
-    /// Creates a new `HipByt` by copying this one `n` times.
+    /// Creates a new `HipBytes` by copying this one `n` times.
     ///
     /// This function **will not allocate** if the new length is less than or
     /// equal to the maximum inline capacity.
@@ -168,16 +168,16 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// assert_eq!(HipByt::from(&[1, 2]).repeat(3), HipByt::from(&[1, 2, 1, 2, 1, 2]));
+    /// # use hipstr::HipBytes;
+    /// assert_eq!(HipBytes::from(&[1, 2]).repeat(3), HipBytes::from(&[1, 2, 1, 2, 1, 2]));
     /// ```
     ///
     /// A panic upon overflow:
     ///
     /// ```should_panic
     /// // this will panic at runtime
-    /// # use hipstr::HipByt;
-    /// HipByt::from(b"0123456789abcdef").repeat(usize::MAX);
+    /// # use hipstr::HipBytes;
+    /// HipBytes::from(b"0123456789abcdef").repeat(usize::MAX);
     /// ```
     #[must_use]
     pub fn repeat(&self, n: usize) -> Self {
@@ -198,7 +198,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         result
     }
 
-    /// Returns a new `HipByt` containing a copy of this slice where each byte
+    /// Returns a new `HipBytes` containing a copy of this slice where each byte
     /// is mapped to its ASCII lower case equivalent.
     ///
     /// ASCII letters 'A' to 'Z' are mapped to 'a' to 'z',
@@ -209,8 +209,8 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let h = HipByt::from(b"!abc\0OK\x80");
+    /// # use hipstr::HipBytes;
+    /// let h = HipBytes::from(b"!abc\0OK\x80");
     /// let h2 = h.to_ascii_lowercase();
     /// assert_eq!(h2, b"!abc\0ok\x80");
     /// ```
@@ -223,7 +223,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         result
     }
 
-    /// Returns a new `HipByt` containing a copy of this slice where each byte
+    /// Returns a new `HipBytes` containing a copy of this slice where each byte
     /// is mapped to its ASCII lower case equivalent.
     ///
     /// ASCII letters 'A' to 'Z' are mapped to 'a' to 'z',
@@ -234,9 +234,9 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let h = HipByt::from(b"!abc\0OK\x80");
-    /// let h2: HipByt = h.to_ascii_uppercase();
+    /// # use hipstr::HipBytes;
+    /// let h = HipBytes::from(b"!abc\0OK\x80");
+    /// let h2: HipBytes = h.to_ascii_uppercase();
     /// assert_eq!(h2, b"!ABC\0OK\x80");
     /// ```
     ///
@@ -259,8 +259,8 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let mut h = HipByt::from(b"!abc\0OK\x80");
+    /// # use hipstr::HipBytes;
+    /// let mut h = HipBytes::from(b"!abc\0OK\x80");
     /// h.make_ascii_lowercase();
     /// assert_eq!(h, b"!abc\0ok\x80");
     /// ```
@@ -283,8 +283,8 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let mut h = HipByt::from(b"!abc\0OK\x80");
+    /// # use hipstr::HipBytes;
+    /// let mut h = HipBytes::from(b"!abc\0OK\x80");
     /// h.make_ascii_uppercase();
     /// assert_eq!(h, b"!ABC\0OK\x80");
     /// ```
@@ -296,16 +296,16 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         }
     }
 
-    /// Concatenates some byte slices into a single `HipByt`.
+    /// Concatenates some byte slices into a single `HipBytes`.
     ///
-    /// The related constructor [`HipByt::concat`] is more general but may be
+    /// The related constructor [`HipBytes::concat`] is more general but may be
     /// less efficient due to the absence of specialization in Rust.
     ///
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let c = HipByt::concat_slices(&[b"hello", b" world", b"!"]);
+    /// # use hipstr::HipBytes;
+    /// let c = HipBytes::concat_slices(&[b"hello", b" world", b"!"]);
     /// assert_eq!(c, b"hello world!");
     /// ```
     #[must_use]
@@ -313,7 +313,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         Self::concat(slices)
     }
 
-    /// Concatenates some byte slices (or things than can be seen as byte slice) into a new `HipByt`.
+    /// Concatenates some byte slices (or things than can be seen as byte slice) into a new `HipBytes`.
     ///
     /// # Panics
     ///
@@ -329,14 +329,14 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
-    /// let c  = HipByt::concat(&[b"hello".as_slice(), b" world", b"!"]);
+    /// # use hipstr::HipBytes;
+    /// let c  = HipBytes::concat(&[b"hello".as_slice(), b" world", b"!"]);
     /// assert_eq!(c, b"hello world!");
     ///
-    /// let c2 = HipByt::concat([b"hello".to_vec(), b" world".to_vec(), b"!".to_vec()]);
+    /// let c2 = HipBytes::concat([b"hello".to_vec(), b" world".to_vec(), b"!".to_vec()]);
     /// assert_eq!(c2, b"hello world!");
     ///
-    /// let c3 = HipByt::concat(vec![b"hello".as_slice(), b" world", b"!"].iter());
+    /// let c3 = HipBytes::concat(vec![b"hello".as_slice(), b" world", b"!"].iter());
     /// assert_eq!(c3, b"hello world!");
     /// ```
     #[must_use]
@@ -354,20 +354,20 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
         result
     }
 
-    /// Joins some byte slices with the given separator into a new `HipByt`, i.e.
+    /// Joins some byte slices with the given separator into a new `HipBytes`, i.e.
     /// concatenates some byte slices, with a separator byte inserted between
     /// each pair of byte slices.
     ///
-    /// The related constructor [`HipByt::join`] is more general but may be less
+    /// The related constructor [`HipBytes::join`] is more general but may be less
     /// efficient due to the absence of specialization in Rust.
     ///
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
+    /// # use hipstr::HipBytes;
     /// let slices: &[&[u8]] = &[b"hello", b"world", b"rust"];
     /// let sep = b", ";
-    /// let joined = HipByt::join_slices(slices, sep);
+    /// let joined = HipBytes::join_slices(slices, sep);
     /// assert_eq!(joined, b"hello, world, rust");
     /// ```
     #[must_use]
@@ -376,7 +376,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     }
 
     /// Joins some byte slices (or things than can be seen as byte slice) with
-    /// the given separator into a new `HipByt`.
+    /// the given separator into a new `HipBytes`.
     ///
     ///
     /// # Panics
@@ -392,16 +392,16 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipByt;
+    /// # use hipstr::HipBytes;
     /// let slices: &[&[u8]] = &[b"hello", b"world", b"rust"];
     /// let sep = b", ";
-    /// let joined = HipByt::join(slices, sep);
+    /// let joined = HipBytes::join(slices, sep);
     /// assert_eq!(joined, b"hello, world, rust");
     ///
-    /// let joined = HipByt::join([b"hello".to_vec(), b"world".to_vec(), b"rust".to_vec()], sep.to_vec());
+    /// let joined = HipBytes::join([b"hello".to_vec(), b"world".to_vec(), b"rust".to_vec()], sep.to_vec());
     /// assert_eq!(joined, b"hello, world, rust");
     ///
-    /// let joined = HipByt::join(slices.to_vec().iter(), sep);
+    /// let joined = HipBytes::join(slices.to_vec().iter(), sep);
     /// assert_eq!(joined, b"hello, world, rust");
     /// ```
     #[must_use]

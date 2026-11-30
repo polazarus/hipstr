@@ -2,7 +2,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::*;
-use crate::{HipByt, HipStr as H};
+use crate::{HipBytes, HipStr as H};
 
 #[test]
 fn test_borsh() {
@@ -56,7 +56,7 @@ fn test_bad_borsh() {
     let v: &[u8] = b"abc\xFFc";
     let mut buf = Vec::new();
     v.serialize(&mut buf).unwrap();
-    let s = HipByt::deserialize(&mut buf.as_slice()).unwrap();
+    let s = HipBytes::deserialize(&mut buf.as_slice()).unwrap();
     assert_eq!(s, v);
 
     let s = H::deserialize(&mut buf.as_slice());

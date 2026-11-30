@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 
-use super::enc::{self, Bytes, Utf8};
+use super::enc::{self, Bytes, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
 use super::repr::Repr;
@@ -406,7 +406,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
         self.borrowed_inner().map_or_else(|| Err(self), Ok)
     }
 
-    /// Converts a `HipOsStr` into a `HipByt`.
+    /// Converts a `HipOsStr` into a `HipBytes`.
     ///
     /// It consumes the `HipOsStr` without copying the content
     /// (if [shared][Self::is_allocated] or [borrowed][Self::is_borrowed]).
@@ -477,7 +477,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
     /// }
     /// ```
     #[must_use]
-    pub fn to_str_lossy(&self) -> Hip<Utf8, R> {
+    pub fn to_str_lossy(&self) -> Hip<Str, R> {
         match self.as_os_str().to_string_lossy() {
             // SAFETY: valid UTF-8
             Cow::Borrowed(_) => unsafe { Hip::from_repr(self.repr().clone()) },
@@ -501,7 +501,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
     /// let s = os.into_str();
     /// assert_eq!(s, Ok(HipStr::from("foo")));
     /// ```
-    pub fn into_str(self) -> Result<Hip<Utf8, R>, Self> {
+    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if self.to_str().is_some() {
             // SAFETY: checked UTF-8
             Ok(unsafe { Hip::from_repr(self.into_repr()) })

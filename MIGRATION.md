@@ -1,6 +1,6 @@
 # Migrating from hipstr 0.8
 
-The new version keeps the type names (`HipStr`, `HipByt`, `HipOsStr`,
+The new version keeps the type names (`HipStr`, `HipBytes`, `HipOsStr`,
 `HipPath`, `LocalHipStr`, …) and most of their API. They are now aliases of
 one generic type, `hipstr::Hip<E, R>` (encoding × representation), which also
 provides smaller sizes and std's full API.
@@ -17,6 +17,18 @@ slices *without checks*, which only the crate's own patterns guarantee.
 | `impl ReversePattern` / `impl DoubleEndedPattern` | same |
 | `hipstr::pattern::Adopt` | internal (sealed, `#[doc(hidden)]`) |
 
+Three renames, for consistency with the family names (`str`, `bytes`): the
+`Utf8` encoding is `enc::Str`, the byte-string aliases end in `Bytes` rather
+than `Byt`, and the `string` module is `str`.
+
+| 0.9 | Now |
+|---|---|
+| `enc::Utf8` | `enc::Str` |
+| `HipByt`, `SmallByt`, `TinyByt` | `HipBytes`, `SmallBytes`, `TinyBytes` |
+| `LocalHipByt`, `LocalSmallByt`, `LocalTinyByt` | `LocalHipBytes`, `LocalSmallBytes`, `LocalTinyBytes` |
+| `InlineByt` | `InlineBytes` |
+| `hipstr::string` | `hipstr::str` |
+
 Nothing else changes: the rest of this page covers 0.8 → 0.9, and it still
 applies.
 
@@ -29,17 +41,17 @@ applies.
 | `os.to_str()` → `Option<HipStr>` | `os.to_str()` → `Option<&str>` (std's); `os.into_str()` → `Result<HipStr, Self>` keeps the storage |
 | `hipstr::vecs`, `hipstr::smart`, `hipstr::common` | removed (internal) |
 | `hipstr::Local`, `hipstr::ThreadSafe` | `hipstr::Rc`, `hipstr::Arc` |
-| `HipByt` deref to `BStr` (`bstr` feature) | `HipBStr` (derefs to `BStr`), or `bytes.as_ref()` as `&BStr` |
+| `HipBytes` deref to `BStr` (`bstr` feature) | `HipBStr` (derefs to `BStr`), or `bytes.as_ref()` as `&BStr` |
 | `HipStr: Borrow<BStr>` | `AsRef<BStr>`, comparisons with `BStr` (the `Borrow` impl broke hashing) |
 | `HipPath: Borrow<OsStr>` | `AsRef<OsStr>`, comparisons (same reason) |
-| backend-generic `string::HipStr<'a, B>` | unchanged; also `string::SmallStr<'a, B>`, `string::TinyStr<B>` |
+| backend-generic `str::HipStr<'a, B>` | unchanged; also `str::SmallStr<'a, B>`, `str::TinyStr<B>` |
 | `try_reserve` on the old internal vectors | `try_reserve` on every type, returning std's `TryReserveError` |
-| `HipStr::try_from(bytes)` error: `FromUtf8Error` (bytes back with `into_bytes`) | `ConvertError<HipByt, Utf8Error>` (`into_source()`, `reason()`); same for every `TryFrom` between families. `HipStr::from_utf8` keeps `FromUtf8Error` |
+| `HipStr::try_from(bytes)` error: `FromUtf8Error` (bytes back with `into_bytes`) | `ConvertError<HipBytes, Utf8Error>` (`into_source()`, `reason()`); same for every `TryFrom` between families. `HipStr::from_utf8` keeps `FromUtf8Error` |
 
 Writing generic code over the old types: name the generic type
 `Hip<E, R>` with `E: hipstr::enc::Encoding` and `R: hipstr::Repr<'a>`. The
 representations themselves are not public: name them through the aliases
-(`string::HipStr<'a, B>`, `string::SmallStr<'a, B>`, …), and `Repr` is sealed.
+(`str::HipStr<'a, B>`, `str::SmallStr<'a, B>`, …), and `Repr` is sealed.
 
 With `default-features = false`, enable the representations (`hip`, `small`,
 `tiny`) and families (`bytes`, `str`, `cstr`, `osstr`, `path`) you use: in

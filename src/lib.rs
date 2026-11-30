@@ -32,14 +32,14 @@
 //!
 //! | Size    | Types                              | Inline (64-bit) | Borrowed | O(1) slicing | Adopts `String`/`Vec` |
 //! |---------|------------------------------------|-----------------|----------|--------------|-----------------------|
-//! | 3 words | [`HipStr`], [`HipByt`], …          | 23 bytes        | yes      | yes          | yes                   |
-//! | 2 words | [`SmallStr`], [`SmallByt`], …      | 15 bytes        | yes      | no           | no (copies)           |
-//! | 1 word  | [`TinyStr`], [`TinyByt`], …        | 7 bytes         | no       | no           | no (copies)           |
+//! | 3 words | [`HipStr`], [`HipBytes`], …          | 23 bytes        | yes      | yes          | yes                   |
+//! | 2 words | [`SmallStr`], [`SmallBytes`], …      | 15 bytes        | yes      | no           | no (copies)           |
+//! | 1 word  | [`TinyStr`], [`TinyBytes`], …        | 7 bytes         | no       | no           | no (copies)           |
 //!
 //! Every size has the same niche: `Option<T>` is as large as `T`.
 //!
 //! For values that never allocate, the [`inline`] module has fixed-capacity
-//! types — [`InlineStr`], [`InlineByt`], [`InlineCStr`], … — with a mostly
+//! types — [`InlineStr`], [`InlineBytes`], [`InlineCStr`], … — with a mostly
 //! `const` API and any capacity up to 254 bytes (`inline::InlineStr<N>`).
 //!
 //! # Representations
@@ -70,12 +70,12 @@
 //! for the rules.
 //!
 //! ```rust
-//! use hipstr::{HipByt, HipStr, TinyStr};
+//! use hipstr::{HipBytes, HipStr, TinyStr};
 //!
 //! let s = HipStr::from("a string long enough to live on the heap");
 //! let tiny = TinyStr::from(s.clone()); // shares the buffer
 //! assert_eq!(tiny.as_ptr(), s.as_ptr());
-//! let bytes: HipByt = s.into(); // same bytes, same buffer
+//! let bytes: HipBytes = s.into(); // same bytes, same buffer
 //! assert_eq!(bytes.as_ptr(), tiny.as_ptr());
 //! ```
 //!
@@ -93,7 +93,7 @@
 //! - `hipstr::LocalHipStr`, `hipstr::LocalSmallStr`, … with `Rc`.
 //!
 //! Each family module also has backend-generic aliases, e.g.
-//! [`string::HipStr<'a, B>`](string::HipStr).
+//! [`str::HipStr<'a, B>`](str::HipStr).
 //!
 //! # Std Compatibility
 //!
@@ -130,10 +130,10 @@
 //!
 //! | Feature | Enables | Implies |
 //! |---------|---------|---------|
-//! | `hip`   | 3-word types (`HipStr`, `HipByt`, …) and O(1) slicing | |
+//! | `hip`   | 3-word types (`HipStr`, `HipBytes`, …) and O(1) slicing | |
 //! | `small` | 2-word types (`SmallStr`, …) | |
 //! | `tiny`  | 1-word types (`TinyStr`, …) | |
-//! | `bytes` | byte strings (`HipByt`, `InlineByt`, …) | |
+//! | `bytes` | byte strings (`HipBytes`, `InlineBytes`, …) | |
 //! | `str`   | strings (`HipStr`, `InlineStr`, …) | |
 //! | `cstr`  | C strings (`HipCStr`, `InlineCStr`, …) | |
 //! | `osstr` | OS strings (`HipOsStr`, `InlineOsStr`, …) | `std` |
@@ -225,7 +225,7 @@ mod repr;
 #[cfg(any(feature = "bytes", feature = "str", feature = "bstr"))]
 pub mod slice;
 #[cfg(feature = "str")]
-pub mod string;
+pub mod str;
 
 #[cfg(feature = "borsh")]
 mod borsh_impl;
@@ -284,8 +284,8 @@ pub use repr::Repr;
 #[cfg(feature = "str")]
 pub type InlineStr = inline::InlineStr;
 #[cfg(feature = "bytes")]
-/// Inline byte string of up to 23 bytes; see [`inline::InlineByt<N>`](inline::InlineByt).
-pub type InlineByt = inline::InlineByt;
+/// Inline byte string of up to 23 bytes; see [`inline::InlineBytes<N>`](inline::InlineBytes).
+pub type InlineBytes = inline::InlineBytes;
 #[cfg(feature = "cstr")]
 /// Inline C string of up to 22 bytes and its NUL; see [`inline::InlineCStr<N>`](inline::InlineCStr).
 pub type InlineCStr = inline::InlineCStr;
@@ -345,7 +345,7 @@ pub(crate) use generic_aliases;
 
 #[cfg(feature = "str")]
 aliases!(
-    string,
+    str,
     HipStr,
     SmallStr,
     TinyStr,
@@ -356,12 +356,12 @@ aliases!(
 #[cfg(feature = "bytes")]
 aliases!(
     bytes,
-    HipByt,
-    SmallByt,
-    TinyByt,
-    LocalHipByt,
-    LocalSmallByt,
-    LocalTinyByt
+    HipBytes,
+    SmallBytes,
+    TinyBytes,
+    LocalHipBytes,
+    LocalSmallBytes,
+    LocalTinyBytes
 );
 #[cfg(feature = "bstr")]
 aliases!(

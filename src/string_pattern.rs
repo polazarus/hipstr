@@ -5,7 +5,7 @@ use core::str::{Lines, SplitAsciiWhitespace, SplitWhitespace};
 
 use super::backend::Backend;
 use super::pattern::{DoubleEndedPattern, IterWrapper, Pattern, ReversePattern};
-use super::string::HipStr;
+use super::str::HipStr;
 
 impl<'a, B: Backend> HipStr<'a, B> {
     /// A piece returned by a [`Pattern`], as a slice of `self`.

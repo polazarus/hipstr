@@ -5,7 +5,7 @@ use core::ops::{Bound, Range, RangeBounds};
 
 #[cfg(feature = "hip")]
 use super::backend::Backend;
-use super::enc::{Bytes, Encoding, Utf8};
+use super::enc::{Bytes, Encoding, Str};
 use super::hip::Hip;
 use super::repr::Repr;
 #[cfg(feature = "hip")]
@@ -103,7 +103,7 @@ impl<'s, E: Encoding, R> SliceError<'s, E, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Utf8, R> {
+impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Str, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SliceError")
             .field("kind", &self.kind)
@@ -115,7 +115,7 @@ impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Utf8, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Utf8, R> {
+impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Str, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (start, end, string) = (self.range.start, self.range.end, self.source.as_inner());
         match self.kind {
@@ -193,7 +193,7 @@ impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Bytes, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> core::error::Error for SliceError<'_, Utf8, R> {}
+impl<'a, R: Repr<'a>> core::error::Error for SliceError<'_, Str, R> {}
 #[cfg(feature = "bytes")]
 impl<'a, R: Repr<'a>> core::error::Error for SliceError<'_, Bytes, R> {}
 
@@ -333,7 +333,7 @@ impl<'a, E: Encoding, B: Backend> Hip<E, Wide<'a, B>> {
 
 #[cfg(all(feature = "hip", feature = "bytes"))]
 impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
-    /// Extracts a slice as its own `HipByt`.
+    /// Extracts a slice as its own `HipBytes`.
     ///
     /// # Panics
     ///
@@ -344,9 +344,9 @@ impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let a = HipByt::from(b"abc");
-    /// assert_eq!(a.slice(0..2), HipByt::from(b"ab"));
+    /// # use hipstr::HipBytes;
+    /// let a = HipBytes::from(b"abc");
+    /// assert_eq!(a.slice(0..2), HipBytes::from(b"ab"));
     /// ```
     #[must_use]
     pub fn slice(&self, range: impl RangeBounds<usize>) -> Self {
@@ -356,7 +356,7 @@ impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
         }
     }
 
-    /// Returns a `HipByt` of a range of bytes in this `HipByt`, if the range is
+    /// Returns a `HipBytes` of a range of bytes in this `HipBytes`, if the range is
     /// valid.
     ///
     /// # Errors
@@ -368,9 +368,9 @@ impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
     /// Basic usage:
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let a = HipByt::from(b"abc");
-    /// assert_eq!(a.try_slice(0..2), Ok(HipByt::from(b"ab")));
+    /// # use hipstr::HipBytes;
+    /// let a = HipBytes::from(b"abc");
+    /// assert_eq!(a.try_slice(0..2), Ok(HipBytes::from(b"ab")));
     /// assert!(a.try_slice(0..4).is_err());
     /// ```
     pub fn try_slice(
@@ -404,7 +404,7 @@ impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
 }
 
 #[cfg(all(feature = "hip", feature = "str"))]
-impl<'a, B: Backend> Hip<Utf8, Wide<'a, B>> {
+impl<'a, B: Backend> Hip<Str, Wide<'a, B>> {
     /// Extracts a slice as its own `HipStr`.
     ///
     /// # Panics
@@ -449,7 +449,7 @@ impl<'a, B: Backend> Hip<Utf8, Wide<'a, B>> {
     pub fn try_slice(
         &self,
         range: impl RangeBounds<usize>,
-    ) -> Result<Self, SliceError<'_, Utf8, Wide<'a, B>>> {
+    ) -> Result<Self, SliceError<'_, Str, Wide<'a, B>>> {
         let error = |kind, range| SliceError {
             kind,
             range,
@@ -497,7 +497,7 @@ mod tests {
     #[test]
     fn bytes_error_with_char_kind() {
         // not produced for bytes, displayed anyway
-        let source = crate::HipByt::from(&b"abc"[..]);
+        let source = crate::HipBytes::from(&b"abc"[..]);
         let e = SliceError {
             kind: SliceErrorKind::StartNotACharBoundary,
             range: 1..2,

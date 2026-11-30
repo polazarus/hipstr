@@ -894,8 +894,8 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
     /// # Examples
     ///
     /// ```
-    /// # use hipstr::HipByt;
-    /// let mut b = HipByt::from(b"abc");
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abc");
     /// assert!(b.try_reserve(10).is_ok());
     /// assert!(b.try_reserve(usize::MAX).is_err());
     /// assert_eq!(b, b"abc");

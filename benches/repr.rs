@@ -164,7 +164,7 @@ mod from_string {
 
 /// Conversions that keep the buffer, against the copy they replace.
 mod convert {
-    use hipstr::{HipByt, HipCStr, LocalHipStr};
+    use hipstr::{HipBytes, HipCStr, LocalHipStr};
 
     use super::*;
 
@@ -200,13 +200,13 @@ mod convert {
     fn cstr_to_bytes(bencher: Bencher) {
         bencher
             .with_inputs(|| HipCStr::try_from(LONG).unwrap())
-            .bench_values(|c| -> HipByt { c.convert() });
+            .bench_values(|c| -> HipBytes { c.convert() });
     }
 
     #[divan::bench]
     fn cstr_to_bytes_copy(bencher: Bencher) {
         bencher
             .with_inputs(|| HipCStr::try_from(LONG).unwrap())
-            .bench_values(|c| HipByt::from(c.to_bytes()));
+            .bench_values(|c| HipBytes::from(c.to_bytes()));
     }
 }

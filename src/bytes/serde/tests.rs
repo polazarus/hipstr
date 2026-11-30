@@ -4,17 +4,17 @@ use serde_test::{
 };
 
 use super::borrow_deserialize;
-use crate::HipByt;
+use crate::HipBytes;
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 struct MyStruct<'a> {
     #[serde(borrow, deserialize_with = "borrow_deserialize")]
-    field: HipByt<'a>,
+    field: HipBytes<'a>,
 }
 
 #[test]
 fn test_serde() {
-    let empty = &HipByt::new();
+    let empty = &HipBytes::new();
     assert_ser_tokens(empty, &[Token::Bytes(b"")]);
     assert_de_tokens(empty, &[Token::Bytes(b"")]);
     assert_de_tokens(empty, &[Token::ByteBuf(b"")]);
@@ -24,7 +24,7 @@ fn test_serde() {
     assert_de_tokens(empty, &[Token::String("")]);
     assert_de_tokens(empty, &[Token::BorrowedStr("")]);
 
-    let small = &HipByt::from(&[1, 2, 3]);
+    let small = &HipBytes::from(&[1, 2, 3]);
     assert_tokens(small, &[Token::Bytes(b"\x01\x02\x03")]);
     assert_de_tokens(small, &[Token::ByteBuf(b"\x01\x02\x03")]);
     assert_de_tokens(small, &[Token::BorrowedBytes(b"\x01\x02\x03")]);
@@ -45,7 +45,7 @@ fn test_serde() {
 
 #[test]
 fn test_de_error() {
-    assert_de_tokens_error::<HipByt>(
+    assert_de_tokens_error::<HipBytes>(
         &[Token::Bool(true)],
         "invalid type: boolean `true`, expected a byte array",
     );
@@ -55,12 +55,12 @@ fn test_de_error() {
 fn test_serde_borrow() {
     use serde_json::Value;
 
-    use super::super::HipByt;
+    use super::super::HipBytes;
     use crate::Rc;
 
     let v = Value::from("abcdefghijklmnopqrstuvwxyz");
-    let h1: HipByt<'_, Rc> = borrow_deserialize(&v).unwrap();
-    let h2: HipByt<'_, Rc> = Deserialize::deserialize(&v).unwrap();
+    let h1: HipBytes<'_, Rc> = borrow_deserialize(&v).unwrap();
+    let h2: HipBytes<'_, Rc> = Deserialize::deserialize(&v).unwrap();
     assert!(h1.is_borrowed());
     assert!(!h2.is_borrowed());
 
@@ -69,7 +69,7 @@ fn test_serde_borrow() {
 
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {
@@ -84,7 +84,7 @@ fn test_serde_borrow() {
 
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {
@@ -99,7 +99,7 @@ fn test_serde_borrow() {
 
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {
@@ -114,7 +114,7 @@ fn test_serde_borrow() {
 
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {
@@ -131,7 +131,7 @@ fn test_serde_borrow() {
 
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {
@@ -146,7 +146,7 @@ fn test_serde_borrow() {
 
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {
@@ -160,7 +160,7 @@ fn test_serde_borrow() {
     );
     assert_de_tokens(
         &MyStruct {
-            field: HipByt::from(b"a"),
+            field: HipBytes::from(b"a"),
         },
         &[
             Token::Struct {

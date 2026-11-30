@@ -7,7 +7,7 @@ Notable changes only.
 ### Added
 
 - conversions to std's owned types that were missing: `From<HipStr>` for
-  `Box<[u8]>` (`str::into_boxed_bytes`'s analogue), `TryFrom<HipByt>` for
+  `Box<[u8]>` (`str::into_boxed_bytes`'s analogue), `TryFrom<HipBytes>` for
   `String` (std's `TryFrom<Vec<u8>> for String`, reusing an adopted buffer),
   and, for `bstr` byte strings, `From<HipBStr>` for `Box<[u8]>`, `Arc<[u8]>`
   and `Rc<[u8]>`, which only the plain byte family had
@@ -26,6 +26,12 @@ Notable changes only.
 
 ### Changed
 
+- **breaking**: three renames for consistency: the `Utf8` encoding is
+  `enc::Str` (the string aliases are `HipStr`, …, not `HipUtf8`), the
+  byte-string aliases end in `Bytes` (`HipByt` → `HipBytes`, `SmallByt` →
+  `SmallBytes`, `TinyByt` → `TinyBytes`, their `Local*` variants, and
+  `InlineByt` → `InlineBytes`), and the `string` module is `str`, so the
+  backend-generic aliases are `hipstr::str::HipStr<'a, B>`
 - **breaking**: the `pattern` traits (`Pattern`, `ReversePattern`,
   `DoubleEndedPattern`) are sealed: their pieces are adopted as slices without
   checks, which only the crate's patterns can guarantee (a custom pattern
@@ -101,9 +107,9 @@ representation), with the old names kept as aliases. See
 - one Cargo feature per representation (`hip`, `small`, `tiny`) and per
   family (`bytes`, `str`, `cstr`, `osstr`, `path`, and the existing `bstr`),
   all enabled by default except `bstr`
-- 2-word (`SmallStr`, `SmallByt`, …) and 1-word (`TinyStr`, `TinyByt`, …)
-  types for every family, beside the 3-word `HipStr`, `HipByt`, …
-- fixed-capacity inline types: `InlineStr`, `InlineByt`, `InlineCStr`,
+- 2-word (`SmallStr`, `SmallBytes`, …) and 1-word (`TinyStr`, `TinyBytes`, …)
+  types for every family, beside the 3-word `HipStr`, `HipBytes`, …
+- fixed-capacity inline types: `InlineStr`, `InlineBytes`, `InlineCStr`,
   `InlineBStr`, `InlineOsStr`, `InlinePath` (`inline::InlineStr<N>` for any
   capacity up to 254 bytes): `Copy`, never allocating, with a `const` API
   (construction, accessors, `push`, `push_str`, `pop`, `insert`, `remove`,
@@ -140,7 +146,7 @@ representation), with the old names kept as aliases. See
   conversion is `into_str`)
 - **breaking**: `capacity()` of a shared value is its length; heap capacities
   may be rounded up
-- **breaking**: with the `bstr` feature, `HipByt` no longer dereferences to
+- **breaking**: with the `bstr` feature, `HipBytes` no longer dereferences to
   `BStr` (feature-dependent `Deref` was not additive): use `HipBStr`, or
   `AsRef<BStr>`
 - **breaking**: public modules `vecs`, `smart`, `common` and the deprecated
@@ -349,7 +355,7 @@ Most of those addition are breaking because they shadows `str`'s methods.
 
 ### Added
 
-- Add mutable accessor (may clone data) `to_mut_slice` for `HipByt`,
+- Add mutable accessor (may clone data) `to_mut_slice` for `HipBytes`,
   `to_mut_str` for `HipStr`
 - Add forced inlining (`inline` method)
 - More docs
