@@ -15,7 +15,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Byte strings (`HipByt`, `SmallByt`, `TinyByt`) vs `Vec<u8>` / `[u8]`
 
-114 deref, 49 done, 12 n/a
+114 deref, 51 done, 12 n/a
 
 | std method | status |
 |---|---|
@@ -181,6 +181,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::swap` | deref |
 | `Vec::swap_remove` | done |
 | `[u8]::swap_with_slice` | deref |
+| `[u8]::to_ascii_lowercase` | done |
+| `[u8]::to_ascii_uppercase` | done |
 | `[u8]::to_vec` | deref |
 | `[u8]::trim_ascii` | deref |
 | `[u8]::trim_ascii_end` | deref |
@@ -357,7 +359,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## OS strings (`HipOsStr`, `SmallOsStr`, `TinyOsStr`) vs `OsString` / `OsStr`
 
-6 deref, 25 done
+4 deref, 27 done
 
 | std method | status |
 |---|---|
@@ -384,8 +386,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `OsString::reserve_exact` | done |
 | `OsString::shrink_to` | done |
 | `OsString::shrink_to_fit` | done |
-| `OsStr::to_ascii_lowercase` | deref |
-| `OsStr::to_ascii_uppercase` | deref |
+| `OsStr::to_ascii_lowercase` | done |
+| `OsStr::to_ascii_uppercase` | done |
 | `OsStr::to_os_string` | deref |
 | `OsStr::to_str` | done |
 | `OsStr::to_string_lossy` | done |
@@ -460,7 +462,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## bstr byte strings (`HipBStr`, …) vs `BString` (= `Vec<u8>`) / `[u8]`
 
-119 deref, 44 done, 12 n/a
+117 deref, 48 done, 12 n/a
 
 | std method | status |
 |---|---|
@@ -549,8 +551,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::last_mut` | deref |
 | `Vec::leak` | done |
 | `Vec::len` | done |
-| `[u8]::make_ascii_lowercase` | deref |
-| `[u8]::make_ascii_uppercase` | deref |
+| `[u8]::make_ascii_lowercase` | done |
+| `[u8]::make_ascii_uppercase` | done |
 | `Vec::new` | done |
 | `Vec::new_in` | n/a: no allocator parameter |
 | `[u8]::partition_point` | deref |
@@ -626,6 +628,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::swap` | deref |
 | `Vec::swap_remove` | done |
 | `[u8]::swap_with_slice` | deref |
+| `[u8]::to_ascii_lowercase` | done |
+| `[u8]::to_ascii_uppercase` | done |
 | `[u8]::to_vec` | deref |
 | `[u8]::trim_ascii` | deref |
 | `[u8]::trim_ascii_end` | deref |
@@ -655,12 +659,12 @@ missing method here is a design consequence, not a gap.
 
 | family | done | deref | n/a |
 |---|---|---|---|
-| `InlineByt` vs `Vec<u8>` / `[u8]` | 15 | 119 | 41 |
+| `InlineByt` vs `Vec<u8>` / `[u8]` | 15 | 121 | 41 |
 | `InlineStr` vs `String` / `str` | 21 | 77 | 25 |
 | `InlineCStr` vs `CString` / `CStr` | 6 | 8 | 9 |
 | `InlineOsStr` vs `OsString` / `OsStr` | 8 | 9 | 14 |
 | `InlinePath` vs `PathBuf` / `Path` | 7 | 35 | 16 |
-| `InlineBStr` vs `BString` / `[u8]` | 15 | 119 | 41 |
+| `InlineBStr` vs `BString` / `[u8]` | 15 | 121 | 41 |
 
 ### `InlineByt` vs `Vec<u8>` / `[u8]`
 
