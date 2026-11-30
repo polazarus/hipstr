@@ -440,6 +440,41 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
         }
     }
 
+    /// The string slice, if the path is valid UTF-8 (see [`Path::to_str`]).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipPath;
+    /// let p = HipPath::from("abc/d");
+    /// assert_eq!(p.to_str(), Some("abc/d"));
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn to_str(&self) -> Option<&str> {
+        self.as_path().to_str()
+    }
+
+    /// The path as a string, with invalid UTF-8 replaced by `U+FFFD` (see
+    /// [`Path::to_string_lossy`]).
+    ///
+    /// Borrows the path when it is valid UTF-8: no copy, no allocation.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipPath;
+    /// use std::borrow::Cow;
+    ///
+    /// let p = HipPath::from("abc/d");
+    /// assert!(matches!(p.to_string_lossy(), Cow::Borrowed("abc/d")));
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn to_string_lossy(&self) -> Cow<'_, str> {
+        self.as_path().to_string_lossy()
+    }
+
     /// Converts the `HipPath` into a `HipStr` if it contains valid Unicode data.
     ///
     /// # Errors

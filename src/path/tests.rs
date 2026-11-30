@@ -420,6 +420,56 @@ fn push_like_path_buf() {
     }
 }
 
+/// `to_str` and `to_string_lossy` must agree with `Path`'s, and borrow when
+/// they can (no copy, no allocation for valid UTF-8).
+#[test]
+fn lossy_strings_match_path() {
+    use std::borrow::Cow;
+    use std::path::Path;
+
+    use crate::{HipPath, SmallPath, TinyPath};
+
+    let long = "a/path/long/enough/for/the/heap/of/every/size/é";
+    let invalid: &[u8] = b"a/\xff\xfe/b";
+    let samples: [&str; 5] = ["", "abc", "a/b/../c", "/", long];
+
+    macro_rules! check {
+        ($ty:ty) => {
+            for base in samples {
+                let path = Path::new(base);
+                let expected = path.to_string_lossy();
+                let got = <$ty>::from(base);
+                assert_eq!(got.to_str(), path.to_str(), "{}", stringify!($ty));
+                assert_eq!(got.to_string_lossy(), expected, "{}", stringify!($ty));
+                assert_eq!(
+                    matches!(got.to_string_lossy(), Cow::Borrowed(_)),
+                    matches!(expected, Cow::Borrowed(_)),
+                    "{} on {base:?}",
+                    stringify!($ty)
+                );
+            }
+        };
+    }
+    check!(HipPath);
+    check!(SmallPath);
+    check!(TinyPath);
+
+    // invalid bytes are replaced, and reported as such (`Path` does the same,
+    // so this is the `Cow::Owned` case). Only on Unix: elsewhere arbitrary
+    // bytes are not valid `OsStr` content (WTF-8 on Windows).
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let source = std::ffi::OsStr::from_bytes(invalid);
+        let path = Path::new(source);
+        let got = HipPath::from(source);
+        assert_eq!(got.to_string_lossy(), path.to_string_lossy());
+        assert!(matches!(got.to_string_lossy(), Cow::Owned(_)));
+        assert!(got.to_string_lossy().contains('\u{FFFD}'));
+        assert_eq!(got.to_str(), None);
+    }
+}
+
 /// `set_file_name`, `set_extension` and `add_extension` edit the bytes in
 /// place on Unix: they must agree with `PathBuf`.
 #[test]

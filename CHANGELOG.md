@@ -10,6 +10,8 @@ Notable changes only.
   for `HipStr`, `SmallStr` and `TinyStr` when the `hip` representation is
   enabled (the pattern module needs it; without `hip` there is no `HipStr`,
   and `Deref` still gives `str`'s `String`)
+- `HipPath::to_string_lossy` and `HipPath::to_str`, borrowing the path when it
+  is valid UTF-8 (they only came from `Path` through `Deref` before)
 
 ### Changed
 
