@@ -10,9 +10,12 @@ mirrors, and how hipstr provides it:
   `&mut self` methods, the copy-on-write `DerefMut` of bytes, `str` and `BStr`);
 - **n/a**: deliberately not provided (reasons in `compat/ledger.toml`).
 
+The fixed-capacity `Inline*` types are covered by a reference section at
+the end: they never allocate, so most of the std API is absent by design.
+
 ## Byte strings (`HipByt`, `SmallByt`, `TinyByt`) vs `Vec<u8>` / `[u8]`
 
-109 deref, 46 done, 12 n/a
+114 deref, 49 done, 12 n/a
 
 | std method | status |
 |---|---|
@@ -47,6 +50,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::chunks_mut` | deref |
 | `Vec::clear` | done |
 | `[u8]::clone_from_slice` | deref |
+| `[u8]::concat` | done |
 | `[u8]::contains` | deref |
 | `[u8]::copy_from_slice` | deref |
 | `[u8]::copy_within` | deref |
@@ -93,6 +97,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::is_sorted_by_key` | deref |
 | `[u8]::iter` | deref |
 | `[u8]::iter_mut` | deref |
+| `[u8]::join` | done |
 | `[u8]::last` | deref |
 | `[u8]::last_chunk` | deref |
 | `[u8]::last_chunk_mut` | deref |
@@ -113,6 +118,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::rchunks_exact_mut` | deref |
 | `[u8]::rchunks_mut` | deref |
 | `Vec::remove` | done |
+| `[u8]::repeat` | done |
 | `Vec::reserve` | done |
 | `Vec::reserve_exact` | done |
 | `Vec::resize` | done |
@@ -132,6 +138,10 @@ mirrors, and how hipstr provides it:
 | `Vec::set_len` | done |
 | `Vec::shrink_to` | done |
 | `Vec::shrink_to_fit` | done |
+| `[u8]::sort` | deref |
+| `[u8]::sort_by` | deref |
+| `[u8]::sort_by_cached_key` | deref |
+| `[u8]::sort_by_key` | deref |
 | `[u8]::sort_unstable` | deref |
 | `[u8]::sort_unstable_by` | deref |
 | `[u8]::sort_unstable_by_key` | deref |
@@ -171,6 +181,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::swap` | deref |
 | `Vec::swap_remove` | done |
 | `[u8]::swap_with_slice` | deref |
+| `[u8]::to_vec` | deref |
 | `[u8]::trim_ascii` | deref |
 | `[u8]::trim_ascii_end` | deref |
 | `[u8]::trim_ascii_start` | deref |
@@ -186,7 +197,7 @@ mirrors, and how hipstr provides it:
 
 ## Strings (`HipStr`, `SmallStr`, `TinyStr`) vs `String` / `str`
 
-42 deref, 69 done, 3 n/a
+45 deref, 75 done, 3 n/a
 
 | std method | status |
 |---|---|
@@ -233,9 +244,11 @@ mirrors, and how hipstr provides it:
 | `str::get_unchecked_mut` | deref |
 | `String::insert` | done |
 | `String::insert_str` | done |
+| `str::into_boxed_bytes` | deref |
 | `String::into_boxed_str` | done |
 | `String::into_bytes` | done |
 | `String::into_raw_parts` | n/a: the storage may be inline, borrowed or shared; use `into_string` (O(1) when possible) |
+| `str::into_string` | done |
 | `str::is_ascii` | deref |
 | `str::is_char_boundary` | deref |
 | `String::is_empty` | done |
@@ -253,7 +266,10 @@ mirrors, and how hipstr provides it:
 | `String::push` | done |
 | `String::push_str` | done |
 | `String::remove` | done |
+| `str::repeat` | done |
+| `str::replace` | deref |
 | `String::replace_range` | done |
+| `str::replacen` | deref |
 | `String::reserve` | done |
 | `String::reserve_exact` | done |
 | `String::retain` | done |
@@ -285,6 +301,10 @@ mirrors, and how hipstr provides it:
 | `str::strip_prefix` | done |
 | `str::strip_suffix` | done |
 | `str::substr_range` | deref |
+| `str::to_ascii_lowercase` | done |
+| `str::to_ascii_uppercase` | done |
+| `str::to_lowercase` | done |
+| `str::to_uppercase` | done |
 | `str::trim` | done |
 | `str::trim_ascii` | deref |
 | `str::trim_ascii_end` | deref |
@@ -440,7 +460,7 @@ mirrors, and how hipstr provides it:
 
 ## bstr byte strings (`HipBStr`, …) vs `BString` (= `Vec<u8>`) / `[u8]`
 
-111 deref, 44 done, 12 n/a
+119 deref, 44 done, 12 n/a
 
 | std method | status |
 |---|---|
@@ -475,6 +495,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::chunks_mut` | deref |
 | `Vec::clear` | done |
 | `[u8]::clone_from_slice` | deref |
+| `[u8]::concat` | deref |
 | `[u8]::contains` | deref |
 | `[u8]::copy_from_slice` | deref |
 | `[u8]::copy_within` | deref |
@@ -521,6 +542,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::is_sorted_by_key` | deref |
 | `[u8]::iter` | deref |
 | `[u8]::iter_mut` | deref |
+| `[u8]::join` | deref |
 | `[u8]::last` | deref |
 | `[u8]::last_chunk` | deref |
 | `[u8]::last_chunk_mut` | deref |
@@ -541,6 +563,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::rchunks_exact_mut` | deref |
 | `[u8]::rchunks_mut` | deref |
 | `Vec::remove` | done |
+| `[u8]::repeat` | deref |
 | `Vec::reserve` | done |
 | `Vec::reserve_exact` | done |
 | `Vec::resize` | done |
@@ -560,6 +583,10 @@ mirrors, and how hipstr provides it:
 | `Vec::set_len` | done |
 | `Vec::shrink_to` | done |
 | `Vec::shrink_to_fit` | done |
+| `[u8]::sort` | deref |
+| `[u8]::sort_by` | deref |
+| `[u8]::sort_by_cached_key` | deref |
+| `[u8]::sort_by_key` | deref |
 | `[u8]::sort_unstable` | deref |
 | `[u8]::sort_unstable_by` | deref |
 | `[u8]::sort_unstable_by_key` | deref |
@@ -599,6 +626,7 @@ mirrors, and how hipstr provides it:
 | `[u8]::swap` | deref |
 | `Vec::swap_remove` | done |
 | `[u8]::swap_with_slice` | deref |
+| `[u8]::to_vec` | deref |
 | `[u8]::trim_ascii` | deref |
 | `[u8]::trim_ascii_end` | deref |
 | `[u8]::trim_ascii_start` | deref |
@@ -611,3 +639,128 @@ mirrors, and how hipstr provides it:
 | `[u8]::windows` | deref |
 | `Vec::with_capacity` | done |
 | `Vec::with_capacity_in` | n/a: no allocator parameter |
+
+## Inline types (fixed capacity)
+
+`InlineStr`, `InlineByt`, `InlineCStr`, `InlineBStr`, `InlineOsStr` and
+`InlinePath` (and the capacity-generic `inline::Inline<E, N>`): `Copy`,
+never allocating, so they mirror only what fits in a fixed buffer.
+
+- **done**: an inherent (mostly `const`) method of the same name;
+- **deref**: inherited from the borrowed type through `Deref`;
+- **n/a**: not provided, always for the same reason: fixed capacity: the inline types are `Copy` and never allocate.
+
+Unlike the sections above, this one is a reference, not a check: a
+missing method here is a design consequence, not a gap.
+
+| family | done | deref | n/a |
+|---|---|---|---|
+| `InlineByt` vs `Vec<u8>` / `[u8]` | 15 | 119 | 41 |
+| `InlineStr` vs `String` / `str` | 21 | 77 | 25 |
+| `InlineCStr` vs `CString` / `CStr` | 6 | 8 | 9 |
+| `InlineOsStr` vs `OsString` / `OsStr` | 8 | 9 | 14 |
+| `InlinePath` vs `PathBuf` / `Path` | 7 | 35 | 16 |
+| `InlineBStr` vs `BString` / `[u8]` | 15 | 119 | 41 |
+
+### `InlineByt` vs `Vec<u8>` / `[u8]`
+
+| inherent method |
+|---|
+| `Vec::as_mut_slice` |
+| `Vec::as_ptr` |
+| `Vec::as_slice` |
+| `Vec::capacity` |
+| `Vec::clear` |
+| `Vec::extend_from_slice` |
+| `Vec::insert` |
+| `Vec::is_empty` |
+| `Vec::len` |
+| `Vec::new` |
+| `Vec::pop` |
+| `Vec::push` |
+| `Vec::remove` |
+| `Vec::swap_remove` |
+| `Vec::truncate` |
+
+### `InlineStr` vs `String` / `str`
+
+| inherent method |
+|---|
+| `String::as_bytes` |
+| `String::as_mut_str` |
+| `str::as_ptr` |
+| `String::as_str` |
+| `String::capacity` |
+| `String::clear` |
+| `String::from_utf8` |
+| `String::insert` |
+| `String::insert_str` |
+| `String::into_bytes` |
+| `String::is_empty` |
+| `String::len` |
+| `str::make_ascii_lowercase` |
+| `str::make_ascii_uppercase` |
+| `String::new` |
+| `String::pop` |
+| `String::push` |
+| `String::push_str` |
+| `String::remove` |
+| `String::retain` |
+| `String::truncate` |
+
+### `InlineCStr` vs `CString` / `CStr`
+
+| inherent method |
+|---|
+| `CString::as_bytes` |
+| `CString::as_bytes_with_nul` |
+| `CString::as_c_str` |
+| `CStr::as_ptr` |
+| `CStr::is_empty` |
+| `CString::new` |
+
+### `InlineOsStr` vs `OsString` / `OsStr`
+
+| inherent method |
+|---|
+| `OsStr::as_encoded_bytes` |
+| `OsString::as_os_str` |
+| `OsString::capacity` |
+| `OsString::clear` |
+| `OsStr::is_empty` |
+| `OsStr::len` |
+| `OsString::new` |
+| `OsString::push` |
+
+### `InlinePath` vs `PathBuf` / `Path`
+
+| inherent method |
+|---|
+| `PathBuf::as_path` |
+| `PathBuf::capacity` |
+| `PathBuf::clear` |
+| `Path::is_empty` |
+| `PathBuf::new` |
+| `PathBuf::pop` |
+| `PathBuf::push` |
+
+### `InlineBStr` vs `BString` / `[u8]`
+
+| inherent method |
+|---|
+| `Vec::as_mut_slice` |
+| `Vec::as_ptr` |
+| `Vec::as_slice` |
+| `Vec::capacity` |
+| `Vec::clear` |
+| `Vec::extend_from_slice` |
+| `Vec::insert` |
+| `Vec::is_empty` |
+| `Vec::len` |
+| `Vec::new` |
+| `Vec::pop` |
+| `Vec::push` |
+| `Vec::remove` |
+| `Vec::swap_remove` |
+| `Vec::truncate` |
+
