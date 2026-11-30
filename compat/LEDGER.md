@@ -395,7 +395,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Paths (`HipPath`, `SmallPath`, `TinyPath`) vs `PathBuf` / `Path`
 
-33 deref, 23 done, 2 n/a
+31 deref, 25 done, 2 n/a
 
 | std method | status |
 |---|---|
@@ -447,8 +447,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `Path::strip_prefix` | deref |
 | `Path::symlink_metadata` | deref |
 | `Path::to_path_buf` | deref |
-| `Path::to_str` | deref |
-| `Path::to_string_lossy` | deref |
+| `Path::to_str` | done |
+| `Path::to_string_lossy` | done |
 | `Path::trim_prefix` | deref |
 | `Path::try_exists` | deref |
 | `PathBuf::try_reserve` | done |
