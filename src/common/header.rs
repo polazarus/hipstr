@@ -69,10 +69,10 @@ impl<Prefix> ThinHeader<Prefix> {
 
 impl<P: InitPrefix> Header<P, Option<NonNull<u8>>> {
     pub(crate) fn from_vec(vec: Vec<u8>) -> Box<Self> {
-        let (ptr, len, cap) = vec.into_raw_parts();
+        let (ptr, len, cap) = vec.into_parts();
         Box::new(Self {
             prefix: P::init(),
-            ptr: NonNull::new(ptr),
+            ptr: Some(ptr),
             cap,
             len,
         })
