@@ -61,14 +61,14 @@ pub struct Bytes;
 
 /// UTF-8 text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
-pub struct Utf8;
+pub struct Str;
 
 /// NUL-terminated C string ([`core::ffi::CStr`]), stored with its terminator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct CStr;
 
 impl seal::Sealed for Bytes {}
-impl seal::Sealed for Utf8 {}
+impl seal::Sealed for Str {}
 impl seal::Sealed for CStr {}
 
 // SAFETY: bytes end with the only NUL (precondition)
@@ -129,7 +129,7 @@ unsafe impl Encoding for Bytes {
 }
 
 // SAFETY: UTF-8 is preserved by the callers (precondition)
-unsafe impl Encoding for Utf8 {
+unsafe impl Encoding for Str {
     type Slice = str;
     type Owned = String;
 

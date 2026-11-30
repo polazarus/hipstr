@@ -12,7 +12,7 @@ with small strings stored inline, and the std API (copy-on-write).
 | Family | 3 words | 2 words | 1 word | Mirrors |
 |---|---|---|---|---|
 | strings | `HipStr` | `SmallStr` | `TinyStr` | `String` |
-| byte strings | `HipByt` | `SmallByt` | `TinyByt` | `Vec<u8>` |
+| byte strings | `HipBytes` | `SmallBytes` | `TinyBytes` | `Vec<u8>` |
 | C strings | `HipCStr` | `SmallCStr` | `TinyCStr` | `CString` |
 | OS strings | `HipOsStr` | `SmallOsStr` | `TinyOsStr` | `OsString` |
 | paths | `HipPath` | `SmallPath` | `TinyPath` | `PathBuf` |
@@ -30,7 +30,7 @@ A value is inline, borrowed or a shared heap buffer, depending on its size:
 
 `Option<T>` is as large as `T`. Heap buffers are reference counted: atomically
 by default (`Arc`), or not with the `Local*` aliases (`Rc`). Fixed-capacity,
-never-allocating `InlineStr`, `InlineByt`, … (up to 254 bytes, mostly `const`)
+never-allocating `InlineStr`, `InlineBytes`, … (up to 254 bytes, mostly `const`)
 complete the set. Conversions between families, sizes and backends keep the
 buffer whenever the target can hold it.
 

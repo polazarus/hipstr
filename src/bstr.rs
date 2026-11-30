@@ -3,7 +3,7 @@
 //! Requires the `bstr` feature. These types dereference to [`BStr`], so they
 //! get `bstr`'s string-like API (`find`, `lines`, `to_str_lossy`, …) and its
 //! `Debug`/`Display`, which show the bytes as text. Conversions with the other
-//! byte families ([`HipByt`](crate::HipByt), [`HipStr`](crate::HipStr), …)
+//! byte families ([`HipBytes`](crate::HipBytes), [`HipStr`](crate::HipStr), …)
 //! keep the storage.
 //!
 //! # Examples
@@ -24,7 +24,7 @@ use core::fmt;
 
 use ::bstr::{BStr, BString};
 
-use super::enc::{self, Bytes, Utf8};
+use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
@@ -140,7 +140,7 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
     /// # Errors
     ///
     /// Returns `Err(self)` if the bytes are not valid UTF-8.
-    pub fn into_str(self) -> Result<Hip<Utf8, R>, Self> {
+    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if core::str::from_utf8(self.bytes()).is_ok() {
             // SAFETY: checked UTF-8
             Ok(unsafe { Hip::from_repr(self.into_repr()) })
@@ -294,7 +294,7 @@ impl<'a, R: Repr<'a>> core::borrow::Borrow<[u8]> for Hip<enc::BStr, R> {
 }
 
 /// Conversions from plain bytes and strings, copying or adopting like
-/// [`HipByt`](crate::HipByt).
+/// [`HipBytes`](crate::HipBytes).
 macro_rules! impl_from_plain {
     ($($t:ty => |$v:ident| $e:expr),* $(,)?) => {$(
         impl<'a, R: Repr<'a>> From<$t> for Hip<enc::BStr, R> {
@@ -322,7 +322,7 @@ impl<'a, R: Repr<'a>, const N: usize> From<&[u8; N]> for Hip<enc::BStr, R> {
 }
 
 impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
-    /// The bytes, reusing the buffer (like `HipByt`'s conversion).
+    /// The bytes, reusing the buffer (like `HipBytes`'s conversion).
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {
         Vec::from(value.into_bstring()).into_boxed_slice()
@@ -419,7 +419,7 @@ mod tests {
 
     use ::bstr::{BString, ByteSlice};
 
-    use crate::{HipBStr, HipByt, HipStr, SmallBStr, TinyBStr};
+    use crate::{HipBStr, HipBytes, HipStr, SmallBStr, TinyBStr};
 
     const LONG: &[u8] = b"a byte string that is definitely longer than any inline capacity";
 
@@ -454,7 +454,7 @@ mod tests {
         let ptr = v.as_ptr();
         let b = HipBStr::from(v);
         assert_eq!(b.as_ptr(), ptr);
-        let byt: HipByt<'_> = b.clone().into_bytes();
+        let byt: HipBytes<'_> = b.clone().into_bytes();
         assert_eq!(byt.as_ptr(), ptr);
         let s: HipStr<'_> = b.clone().into_str().unwrap();
         assert_eq!(s.as_ptr(), ptr);

@@ -12,7 +12,7 @@ use core::ptr;
 use std::collections::HashSet;
 
 use super::SliceErrorKind;
-use crate::{HipByt, HipStr as H};
+use crate::{HipBytes, HipStr as H};
 
 type S<'a> = &'a str;
 type Owned = String;
@@ -604,7 +604,7 @@ fn test_try_slice_ok() {
 
 #[test]
 fn test_from_utf8() {
-    let bytes = HipByt::borrowed(b"abc\x80");
+    let bytes = HipBytes::borrowed(b"abc\x80");
     let err = H::from_utf8(bytes.clone()).unwrap_err();
     assert!(ptr::eq(err.as_bytes(), bytes.as_slice()));
     assert_eq!(err.utf8_error().valid_up_to(), 3);
@@ -621,19 +621,19 @@ fn test_from_utf8() {
     assert_eq!(bytes_clone.as_ptr(), bytes.as_ptr());
     assert_eq!(bytes_clone.len(), bytes.len());
 
-    let bytes = HipByt::from(b"ABC".repeat(10));
+    let bytes = HipBytes::from(b"ABC".repeat(10));
     let string = H::from_utf8(bytes.clone()).unwrap();
     assert_eq!(bytes.as_ptr(), string.as_ptr());
 }
 
 #[test]
 fn test_from_utf8_lossy() {
-    let bytes = HipByt::borrowed(b"abc\x80");
+    let bytes = HipBytes::borrowed(b"abc\x80");
     let string = H::from_utf8_lossy(bytes.clone());
     assert!(string.len() > bytes.len());
     assert_eq!(string, "abc\u{FFFD}");
 
-    let bytes = HipByt::from(b"ABC".repeat(10));
+    let bytes = HipBytes::from(b"ABC".repeat(10));
     let string = H::from_utf8_lossy(bytes.clone());
     assert_eq!(bytes.as_ptr(), string.as_ptr());
 }

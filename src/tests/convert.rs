@@ -5,14 +5,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::backend::{Arc, Rc, Unique};
-use crate::bytes::{HipByt, SmallByt, TinyByt};
+use crate::bytes::{HipBytes, SmallBytes, TinyBytes};
 use crate::{HipCStr, HipStr, SmallStr, TinyCStr, TinyStr};
 
 const LONG: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGH"; // 44 bytes
 
-type W = HipByt<'static, Arc>;
-type S = SmallByt<'static, Arc>;
-type T = TinyByt<Arc>;
+type W = HipBytes<'static, Arc>;
+type S = SmallBytes<'static, Arc>;
+type T = TinyBytes<Arc>;
 
 /// Converts to the three representations of the same backend, checking the
 /// contents; returns the data pointers of the results.
@@ -20,8 +20,8 @@ fn to_all<'a, R: crate::repr::Repr<'a, Backend = Arc>>(
     make: impl Fn() -> crate::Hip<crate::enc::Bytes, R>,
 ) -> [*const u8; 3] {
     let expected = make().bytes().to_vec();
-    let w: HipByt<'a, Arc> = make().convert();
-    let s: SmallByt<'a, Arc> = make().convert();
+    let w: HipBytes<'a, Arc> = make().convert();
+    let s: SmallBytes<'a, Arc> = make().convert();
     let t: T = make().convert();
     assert_eq!(w.as_slice(), expected);
     assert_eq!(s.as_slice(), expected);
@@ -152,18 +152,18 @@ fn backends() {
     // unique buffers change backend in place
     let w = W::from(LONG);
     let p = w.as_ptr();
-    let local: HipByt<'static, Rc> = w.convert();
+    let local: HipBytes<'static, Rc> = w.convert();
     assert_eq!(local.as_ptr(), p);
-    let unique: TinyByt<Unique> = local.convert();
+    let unique: TinyBytes<Unique> = local.convert();
     assert_eq!(unique.as_ptr(), p);
-    let back: SmallByt<'static, Arc> = unique.convert();
+    let back: SmallBytes<'static, Arc> = unique.convert();
     assert_eq!(back.as_ptr(), p);
     assert_eq!(back.as_slice(), LONG);
 
     // shared buffers are copied, both values stay valid
     let w = W::from(LONG);
     let keep = w.clone();
-    let local: HipByt<'static, Rc> = w.convert();
+    let local: HipBytes<'static, Rc> = w.convert();
     assert_ne!(local.as_ptr(), keep.as_ptr());
     assert_eq!(local.as_slice(), keep.as_slice());
     drop(keep);
@@ -171,15 +171,15 @@ fn backends() {
     // adopted vectors too
     let w = W::from(LONG.to_vec());
     let p = w.as_ptr();
-    let local: HipByt<'static, Rc> = w.convert();
+    let local: HipBytes<'static, Rc> = w.convert();
     assert_eq!(local.as_ptr(), p);
     let vec = local.into_vec();
     assert_eq!(vec.as_ptr(), p, "still the adopted vector");
 
     // borrowed and inline values
-    let b: SmallByt<'static, Rc> = W::borrowed(LONG).convert();
+    let b: SmallBytes<'static, Rc> = W::borrowed(LONG).convert();
     assert!(b.is_borrowed());
-    let i: TinyByt<Rc> = W::from(&b"ab"[..]).convert();
+    let i: TinyBytes<Rc> = W::from(&b"ab"[..]).convert();
     assert!(i.is_inline());
 }
 
@@ -188,7 +188,7 @@ fn families() {
     // same bytes, same buffer
     let s = HipStr::from(String::from_utf8(LONG.to_vec()).unwrap());
     let p = s.as_ptr();
-    let b: HipByt<'static, Arc> = s.convert();
+    let b: HipBytes<'static, Arc> = s.convert();
     assert_eq!(b.as_ptr(), p);
     let s: SmallStr = b.try_convert().unwrap();
     assert_ne!(s.as_ptr(), p, "a 2-word value does not adopt the vector");
@@ -198,7 +198,7 @@ fn families() {
 
     // validation gives the value back
     let bad = W::from(&b"ok\xff"[..]);
-    let error = bad.try_convert::<crate::enc::Utf8, crate::repr::Small<'static, Arc>>();
+    let error = bad.try_convert::<crate::enc::Str, crate::repr::Small<'static, Arc>>();
     let error = error.unwrap_err();
     assert_eq!(error.reason().valid_up_to(), 2);
     assert_eq!(error.into_source().as_slice(), b"ok\xff");
@@ -209,7 +209,7 @@ fn c_strings() {
     // dropping the NUL: a shorter view, no copy
     let c = HipCStr::try_from(LONG).unwrap();
     let p = c.as_ptr();
-    let b: HipByt<'static, Arc> = c.convert();
+    let b: HipBytes<'static, Arc> = c.convert();
     assert_eq!((b.as_ptr(), b.as_slice()), (p, LONG));
 
     // 1 word: truncated in place when unique, copied when shared
@@ -244,7 +244,7 @@ fn c_strings() {
     assert_eq!(s, "café");
     let bad = HipCStr::try_from(&b"\xff"[..]).unwrap();
     assert!(
-        bad.try_convert::<crate::enc::Utf8, crate::repr::Tiny<Arc>>()
+        bad.try_convert::<crate::enc::Str, crate::repr::Tiny<Arc>>()
             .is_err()
     );
 }
@@ -311,7 +311,7 @@ fn generated_repr_impls() {
 fn generated_family_impls() {
     let s = HipStr::from(String::from_utf8(LONG.to_vec()).unwrap());
     // by reference: shares
-    let b = HipByt::<'static, Arc>::from(&s);
+    let b = HipBytes::<'static, Arc>::from(&s);
     assert_eq!(b.as_ptr(), s.as_ptr());
     let back = HipStr::try_from(&b).unwrap();
     assert_eq!(back.as_ptr(), s.as_ptr());
@@ -319,7 +319,7 @@ fn generated_family_impls() {
     assert_eq!(c.to_bytes(), LONG);
     let e = HipCStr::try_from(&W::from(&b"a\0"[..])).unwrap_err();
     assert_eq!(e.reason().nul_position(), 1);
-    let from_c = HipByt::<'static, Arc>::from(&c);
+    let from_c = HipBytes::<'static, Arc>::from(&c);
     assert_eq!(from_c.as_slice(), LONG);
     let s2 = HipStr::try_from(c).unwrap();
     assert_eq!(s2.as_bytes(), LONG);
@@ -347,19 +347,19 @@ fn std_types() {
 
 #[test]
 fn inline_bridges() {
-    use crate::inline::{CapacityError, InlineByt, InlineCStr, InlineStr};
+    use crate::inline::{CapacityError, InlineBytes, InlineCStr, InlineStr};
 
     let i = InlineStr::<8>::inline("abc");
     assert_eq!(i.try_resize::<3>().unwrap(), "abc");
     assert_eq!(i.try_resize::<2>(), Err(CapacityError));
     assert_eq!(i.widen::<16>(), "abc");
 
-    let b: InlineByt<8> = i.convert();
+    let b: InlineBytes<8> = i.convert();
     assert_eq!(b.as_slice(), b"abc");
     let s: InlineStr<8> = b.try_convert().unwrap();
     assert_eq!(s, "abc");
-    let bad = InlineByt::<8>::inline(b"\xff");
-    let e = bad.try_convert::<crate::enc::Utf8>().unwrap_err();
+    let bad = InlineBytes::<8>::inline(b"\xff");
+    let e = bad.try_convert::<crate::enc::Str>().unwrap_err();
     assert!(matches!(
         e.reason(),
         crate::convert::InlineConvertError::Invalid(_)
@@ -367,9 +367,9 @@ fn inline_bridges() {
     assert_eq!(e.into_source().as_slice(), b"\xff");
     let c: InlineCStr<8> = s.try_convert().unwrap();
     assert_eq!(c.as_bytes_with_nul(), b"abc\0");
-    let back: InlineByt<8> = c.convert();
+    let back: InlineBytes<8> = c.convert();
     assert_eq!(back.as_slice(), b"abc");
-    let nul = InlineByt::<8>::inline(b"a\0");
+    let nul = InlineBytes::<8>::inline(b"a\0");
     assert!(matches!(
         nul.try_convert::<crate::enc::CStr>().unwrap_err().reason(),
         crate::convert::InlineConvertError::Invalid(_)

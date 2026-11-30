@@ -13,7 +13,7 @@ mirrors, and how hipstr provides it:
 The fixed-capacity `Inline*` types are covered by a reference section at
 the end: they never allocate, so most of the std API is absent by design.
 
-## Byte strings (`HipByt`, `SmallByt`, `TinyByt`) vs `Vec<u8>` / `[u8]`
+## Byte strings (`HipBytes`, `SmallBytes`, `TinyBytes`) vs `Vec<u8>` / `[u8]`
 
 114 deref, 51 done, 12 n/a
 
@@ -646,7 +646,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Inline types (fixed capacity)
 
-`InlineStr`, `InlineByt`, `InlineCStr`, `InlineBStr`, `InlineOsStr` and
+`InlineStr`, `InlineBytes`, `InlineCStr`, `InlineBStr`, `InlineOsStr` and
 `InlinePath` (and the capacity-generic `inline::Inline<E, N>`): `Copy`,
 never allocating, so they mirror only what fits in a fixed buffer.
 
@@ -659,14 +659,14 @@ missing method here is a design consequence, not a gap.
 
 | family | done | deref | n/a |
 |---|---|---|---|
-| `InlineByt` vs `Vec<u8>` / `[u8]` | 15 | 121 | 41 |
+| `InlineBytes` vs `Vec<u8>` / `[u8]` | 15 | 121 | 41 |
 | `InlineStr` vs `String` / `str` | 21 | 77 | 25 |
-| `InlineCStr` vs `CString` / `CStr` | 6 | 8 | 9 |
-| `InlineOsStr` vs `OsString` / `OsStr` | 8 | 9 | 14 |
+| `InlineCStr` vs `CString` / `CStr` | 3 | 8 | 12 |
+| `InlineOsStr` vs `OsString` / `OsStr` | 6 | 10 | 15 |
 | `InlinePath` vs `PathBuf` / `Path` | 7 | 35 | 16 |
 | `InlineBStr` vs `BString` / `[u8]` | 15 | 121 | 41 |
 
-### `InlineByt` vs `Vec<u8>` / `[u8]`
+### `InlineBytes` vs `Vec<u8>` / `[u8]`
 
 | inherent method |
 |---|
@@ -716,9 +716,6 @@ missing method here is a design consequence, not a gap.
 
 | inherent method |
 |---|
-| `CString::as_bytes` |
-| `CString::as_bytes_with_nul` |
-| `CString::as_c_str` |
 | `CStr::as_ptr` |
 | `CStr::is_empty` |
 | `CString::new` |
@@ -727,8 +724,6 @@ missing method here is a design consequence, not a gap.
 
 | inherent method |
 |---|
-| `OsStr::as_encoded_bytes` |
-| `OsString::as_os_str` |
 | `OsString::capacity` |
 | `OsString::clear` |
 | `OsStr::is_empty` |

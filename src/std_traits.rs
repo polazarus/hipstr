@@ -43,7 +43,7 @@ macro_rules! into_smart {
 #[cfg(feature = "bytes")]
 into_smart!(crate::enc::Bytes => [u8]);
 #[cfg(feature = "str")]
-into_smart!(crate::enc::Utf8 => str);
+into_smart!(crate::enc::Str => str);
 #[cfg(feature = "cstr")]
 into_smart!(crate::enc::CStr => core::ffi::CStr);
 #[cfg(feature = "osstr")]
@@ -339,11 +339,11 @@ mod strings {
     use core::borrow::BorrowMut;
     use core::ops::{Add, AddAssign, DerefMut};
 
-    use crate::enc::Utf8;
+    use crate::enc::Str;
     use crate::hip::Hip;
     use crate::repr::Repr;
 
-    impl<'a, R: Repr<'a>> DerefMut for Hip<Utf8, R> {
+    impl<'a, R: Repr<'a>> DerefMut for Hip<Str, R> {
         /// Copy-on-write: copies a borrowed or shared value first.
         #[inline]
         fn deref_mut(&mut self) -> &mut str {
@@ -351,21 +351,21 @@ mod strings {
         }
     }
 
-    impl<'a, R: Repr<'a>> AsMut<str> for Hip<Utf8, R> {
+    impl<'a, R: Repr<'a>> AsMut<str> for Hip<Str, R> {
         #[inline]
         fn as_mut(&mut self) -> &mut str {
             self.to_mut_str()
         }
     }
 
-    impl<'a, R: Repr<'a>> BorrowMut<str> for Hip<Utf8, R> {
+    impl<'a, R: Repr<'a>> BorrowMut<str> for Hip<Str, R> {
         #[inline]
         fn borrow_mut(&mut self) -> &mut str {
             self.to_mut_str()
         }
     }
 
-    impl<'a, R: Repr<'a>> Add<&str> for Hip<Utf8, R> {
+    impl<'a, R: Repr<'a>> Add<&str> for Hip<Str, R> {
         type Output = Self;
 
         /// Appends `other` (see `String + &str`).
@@ -376,14 +376,14 @@ mod strings {
         }
     }
 
-    impl<'a, R: Repr<'a>> AddAssign<&str> for Hip<Utf8, R> {
+    impl<'a, R: Repr<'a>> AddAssign<&str> for Hip<Str, R> {
         #[inline]
         fn add_assign(&mut self, other: &str) {
             self.push_str(other);
         }
     }
 
-    impl<'a, R: Repr<'a>> TryFrom<CString> for Hip<Utf8, R> {
+    impl<'a, R: Repr<'a>> TryFrom<CString> for Hip<Str, R> {
         type Error = alloc::ffi::IntoStringError;
 
         /// Reuses the buffer (without the NUL) when valid UTF-8.
@@ -396,7 +396,7 @@ mod strings {
     /// `Extend` and `FromIterator` from the string types `String` accepts.
     macro_rules! str_extend {
         ($([$($g:tt)*] $t:ty => |$s:ident, $v:ident| $e:expr;)*) => {$(
-            impl<'a, $($g)*> Extend<$t> for Hip<Utf8, R> {
+            impl<'a, $($g)*> Extend<$t> for Hip<Str, R> {
                 fn extend<I: IntoIterator<Item = $t>>(&mut self, iter: I) {
                     iter.into_iter().for_each(|$v| {
                         let $s = &mut *self;
@@ -405,7 +405,7 @@ mod strings {
                 }
             }
 
-            impl<'a, $($g)*> FromIterator<$t> for Hip<Utf8, R> {
+            impl<'a, $($g)*> FromIterator<$t> for Hip<Str, R> {
                 fn from_iter<I: IntoIterator<Item = $t>>(iter: I) -> Self {
                     let mut result = Self::default();
                     result.extend(iter);
@@ -420,7 +420,7 @@ mod strings {
         [R: Repr<'a>] String => |s, v| s.push_str(&v);
         [R: Repr<'a>] Box<str> => |s, v| s.push_str(&v);
         ['c, R: Repr<'a>] Cow<'c, str> => |s, v| s.push_str(&v);
-        ['b, R: Repr<'a>, R2: Repr<'b>] Hip<Utf8, R2> => |s, v| s.push_str(v.as_inner());
+        ['b, R: Repr<'a>, R2: Repr<'b>] Hip<Str, R2> => |s, v| s.push_str(v.as_inner());
     }
 }
 

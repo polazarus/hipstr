@@ -11,7 +11,7 @@ use core::borrow::Borrow;
 
 use ::bstr::{BStr, BString, ByteSlice, ByteVec};
 
-use super::enc::{Bytes, Utf8};
+use super::enc::{Bytes, Str};
 use super::hip::Hip;
 use super::repr::Repr;
 
@@ -22,7 +22,7 @@ impl<'a, R: Repr<'a>> AsRef<BStr> for Hip<Bytes, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> AsRef<BStr> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> AsRef<BStr> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &BStr {
         self.bytes().as_bstr()
@@ -70,7 +70,7 @@ impl<'a, R: Repr<'a>> From<Hip<Bytes, R>> for BString {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<&'a BStr> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> TryFrom<&'a BStr> for Hip<Str, R> {
     type Error = ::bstr::Utf8Error;
 
     /// Borrows when the representation supports it, copies otherwise.
@@ -80,7 +80,7 @@ impl<'a, R: Repr<'a>> TryFrom<&'a BStr> for Hip<Utf8, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<BString> for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> TryFrom<BString> for Hip<Str, R> {
     type Error = ::bstr::FromUtf8Error;
 
     /// Adopts the buffer when it does not fit inline (no copy).
@@ -93,13 +93,13 @@ impl<'a, R: Repr<'a>> TryFrom<BString> for Hip<Utf8, R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{HipStr, SmallByt, TinyStr};
+    use crate::{HipStr, SmallBytes, TinyStr};
 
     const LONG: &str = "a string that is definitely longer than any inline capacity";
 
     #[test]
     fn conversions() {
-        let b = SmallByt::from(LONG.as_bytes().as_bstr());
+        let b = SmallBytes::from(LONG.as_bytes().as_bstr());
         assert!(b.is_borrowed());
         assert_eq!(b, LONG.as_bytes().as_bstr());
         assert_eq!(BString::from(b.clone()), LONG.as_bytes().as_bstr());
@@ -116,7 +116,7 @@ mod tests {
     #[cfg(feature = "std")]
     fn borrow_bstr_hash_consistency() {
         let mut set = std::collections::HashSet::new();
-        set.insert(crate::HipByt::from(LONG.as_bytes()));
+        set.insert(crate::HipBytes::from(LONG.as_bytes()));
         assert!(set.contains(LONG.as_bytes().as_bstr()));
     }
 }

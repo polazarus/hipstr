@@ -38,7 +38,7 @@ FAMILIES = {
 }
 HIP = {
     "bytes": "Bytes",
-    "str": "Utf8",
+    "str": "Str",
     "cstr": "CStr",
     "os_str": "OsStr",
     "path": "Path",
@@ -51,7 +51,7 @@ HIP = {
 # borrowed type, and the rest is deliberately absent for one reason.
 INLINE_TITLES = {
     "str": "`InlineStr` vs `String` / `str`",
-    "bytes": "`InlineByt` vs `Vec<u8>` / `[u8]`",
+    "bytes": "`InlineBytes` vs `Vec<u8>` / `[u8]`",
     "cstr": "`InlineCStr` vs `CString` / `CStr`",
     "os_str": "`InlineOsStr` vs `OsString` / `OsStr`",
     "path": "`InlinePath` vs `PathBuf` / `Path`",
@@ -327,7 +327,7 @@ def hip_items():
         im = v["inner"].get("impl")
         if im and im["trait"] and v.get("crate_id") == 0 and "Hip<" in ty({"resolved_path": im["trait"]}):
             traits.append(f"impl {ty({'resolved_path': im['trait']})} for {ty(im['for'])}")
-    deref = {"Bytes": "[u8]", "Utf8": "str", "CStr": "CStr", "OsStr": "OsStr", "Path": "Path"}
+    deref = {"Bytes": "[u8]", "Str": "str", "CStr": "CStr", "OsStr": "OsStr", "Path": "Path"}
     return methods, traits, deref
 
 
@@ -406,7 +406,7 @@ def statuses():
 
 
 TITLES = {
-    "bytes": "Byte strings (`HipByt`, `SmallByt`, `TinyByt`) vs `Vec<u8>` / `[u8]`",
+    "bytes": "Byte strings (`HipBytes`, `SmallBytes`, `TinyBytes`) vs `Vec<u8>` / `[u8]`",
     "str": "Strings (`HipStr`, `SmallStr`, `TinyStr`) vs `String` / `str`",
     "cstr": "C strings (`HipCStr`, `SmallCStr`, `TinyCStr`) vs `CString` / `CStr`",
     "os_str": "OS strings (`HipOsStr`, `SmallOsStr`, `TinyOsStr`) vs `OsString` / `OsStr`",
@@ -454,7 +454,7 @@ def render_inline():
     out = [
         "## Inline types (fixed capacity)",
         "",
-        "`InlineStr`, `InlineByt`, `InlineCStr`, `InlineBStr`, `InlineOsStr` and",
+        "`InlineStr`, `InlineBytes`, `InlineCStr`, `InlineBStr`, `InlineOsStr` and",
         "`InlinePath` (and the capacity-generic `inline::Inline<E, N>`): `Copy`,",
         "never allocating, so they mirror only what fits in a fixed buffer.",
         "",

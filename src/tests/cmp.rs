@@ -17,13 +17,13 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
-use crate::inline::{InlineByt, InlineStr};
-use crate::{HipByt, HipStr, SmallStr, TinyStr};
+use crate::inline::{InlineBytes, InlineStr};
+use crate::{HipBytes, HipStr, SmallStr, TinyStr};
 
 #[test]
 fn bytes_with_std_types() {
-    let h = HipByt::from(b"abc");
-    let i = InlineByt::<8>::inline(b"abc");
+    let h = HipBytes::from(b"abc");
+    let i = InlineBytes::<8>::inline(b"abc");
     // arrays, boxes and cows, for inline values too
     assert!(h == b"abc" && b"abc" == h && i == b"abc" && *b"abc" == i);
     assert!(i == Box::<[u8]>::from(&b"abc"[..]) && Cow::Borrowed(&b"abc"[..]) == i);
@@ -116,11 +116,13 @@ fn bstr_with_bytes_and_strings() {
     use crate::HipBStr;
 
     let b = HipBStr::from(&b"abc"[..]);
-    assert!(b == HipByt::from(b"abc") && HipByt::from(b"abc") == b);
+    assert!(b == HipBytes::from(b"abc") && HipBytes::from(b"abc") == b);
     assert!(b == HipStr::from("abc") && TinyStr::from("abd") > b);
     assert!(b == "abc" && b == *b"abc");
-    assert!(HipByt::from(b"abc") == BStr::new("abc") && BString::from("abd") > HipStr::from("abc"));
-    let i = InlineByt::<4>::inline(b"abc");
+    assert!(
+        HipBytes::from(b"abc") == BStr::new("abc") && BString::from("abd") > HipStr::from("abc")
+    );
+    let i = InlineBytes::<4>::inline(b"abc");
     assert!(i == BStr::new("abc") && b == i);
 }
 

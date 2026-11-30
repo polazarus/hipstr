@@ -17,7 +17,7 @@ use alloc::vec::Vec;
 use borsh::io::{self, Error, ErrorKind};
 use borsh::{BorshDeserialize, BorshSerialize};
 
-use super::enc::{Bytes, Utf8};
+use super::enc::{Bytes, Str};
 use super::hip::Hip;
 use super::repr::Repr;
 
@@ -38,7 +38,7 @@ impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Bytes, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> BorshSerialize for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> BorshSerialize for Hip<Str, R> {
     #[inline]
     fn serialize<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
         self.bytes().serialize(writer)
@@ -46,7 +46,7 @@ impl<'a, R: Repr<'a>> BorshSerialize for Hip<Utf8, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Str, R> {
     fn deserialize_reader<Rd: io::Read>(reader: &mut Rd) -> io::Result<Self> {
         let bytes = Vec::<u8>::deserialize_reader(reader)?;
         String::from_utf8(bytes)
@@ -116,7 +116,7 @@ mod inline {
         }
     }
 
-    impl Check for Utf8 {
+    impl Check for Str {
         fn check(bytes: &[u8]) -> io::Result<()> {
             core::str::from_utf8(bytes)
                 .map(|_| ())
@@ -163,7 +163,7 @@ mod inline {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{HipByt, HipStr, SmallByt, TinyStr};
+    use crate::{HipBytes, HipStr, SmallBytes, TinyStr};
 
     const LONG: &str = "a string that is definitely longer than any inline capacity";
 
@@ -172,9 +172,9 @@ mod tests {
         use borsh::BorshDeserialize;
         // no length prefix
         assert!(crate::HipCStr::try_from_slice(&[]).is_err());
-        assert!(crate::InlineByt::try_from_slice(&[]).is_err());
+        assert!(crate::InlineBytes::try_from_slice(&[]).is_err());
         // a length prefix of 3, one byte
-        assert!(crate::InlineByt::try_from_slice(&[3, 0, 0, 0, b'a']).is_err());
+        assert!(crate::InlineBytes::try_from_slice(&[3, 0, 0, 0, b'a']).is_err());
     }
 
     #[test]
@@ -184,8 +184,8 @@ mod tests {
         let s: TinyStr = borsh::from_slice(&encoded).unwrap();
         assert_eq!(s, LONG);
 
-        let encoded = borsh::to_vec(&SmallByt::from(b"abc")).unwrap();
-        let b: HipByt<'_> = borsh::from_slice(&encoded).unwrap();
+        let encoded = borsh::to_vec(&SmallBytes::from(b"abc")).unwrap();
+        let b: HipBytes<'_> = borsh::from_slice(&encoded).unwrap();
         assert_eq!(b, b"abc".as_slice());
     }
 
@@ -210,7 +210,7 @@ mod tests {
     fn huge_length_prefix_does_not_allocate_upfront() {
         // announces 4 GiB but carries 3 bytes
         let input = [0xff, 0xff, 0xff, 0xff, 1, 2, 3];
-        assert!(borsh::from_slice::<HipByt<'_>>(&input).is_err());
+        assert!(borsh::from_slice::<HipBytes<'_>>(&input).is_err());
     }
 
     #[test]
@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn inline_values() {
-        use crate::inline::{InlineByt, InlineCStr, InlineStr};
+        use crate::inline::{InlineBytes, InlineCStr, InlineStr};
 
         let s = InlineStr::<8>::inline("héllo");
         let encoded = borsh::to_vec(&s).unwrap();
@@ -250,10 +250,10 @@ mod tests {
             "not UTF-8"
         );
 
-        let b = InlineByt::<4>::inline(b"ab");
+        let b = InlineBytes::<4>::inline(b"ab");
         let encoded = borsh::to_vec(&b).unwrap();
-        assert_eq!(encoded, borsh::to_vec(&HipByt::from(b"ab")).unwrap());
-        assert_eq!(borsh::from_slice::<InlineByt<4>>(&encoded).unwrap(), b);
+        assert_eq!(encoded, borsh::to_vec(&HipBytes::from(b"ab")).unwrap());
+        assert_eq!(borsh::from_slice::<InlineBytes<4>>(&encoded).unwrap(), b);
 
         let c = InlineCStr::<8>::inline(c"abc");
         let encoded = borsh::to_vec(&c).unwrap();

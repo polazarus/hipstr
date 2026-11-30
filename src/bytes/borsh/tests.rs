@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use super::*;
-use crate::HipByt as H;
+use crate::HipBytes as H;
 
 #[test]
 fn test_borsh() {

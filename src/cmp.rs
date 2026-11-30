@@ -166,16 +166,16 @@ with_std! { "bytes" Bytes as ::bstr::BStr, if "bstr":
 
 // ----- strings -----
 
-with_std! { "str" Utf8 as str:
+with_std! { "str" Str as str:
     [] str, [] &str, [] String, [] &String, [] Box<str>, [] &Box<str>,
     [] Cow<'_, str>, [] &Cow<'_, str>,
 }
 
-with_std! { "str" Utf8 as std::ffi::OsStr, if "std":
+with_std! { "str" Str as std::ffi::OsStr, if "std":
     [] std::ffi::OsStr, [] &std::ffi::OsStr, [] std::ffi::OsString, [] &std::ffi::OsString,
 }
 
-with_std! { "str" Utf8 as ::bstr::BStr, if "bstr":
+with_std! { "str" Str as ::bstr::BStr, if "bstr":
     [] ::bstr::BStr, [] &::bstr::BStr, [] ::bstr::BString, [] &::bstr::BString,
 }
 
@@ -230,8 +230,8 @@ with_std! { "path" Path as std::path::Path:
 // ----- between families -----
 
 families! {
-    "str" Utf8 <=> "osstr" OsStr as std::ffi::OsStr;
+    "str" Str <=> "osstr" OsStr as std::ffi::OsStr;
     "osstr" OsStr <=> "path" Path as std::path::Path;
     "bstr" BStr <=> "bytes" Bytes as [u8];
-    "bstr" BStr <=> "str" Utf8 as [u8];
+    "bstr" BStr <=> "str" Str as [u8];
 }

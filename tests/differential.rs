@@ -14,7 +14,7 @@
 use std::ops::Range;
 
 use hipstr::backend::{Arc, Rc, Unique};
-use hipstr::{bytes, string};
+use hipstr::{bytes, str};
 use proptest::prelude::*;
 
 /// Static data for borrowed starts.
@@ -276,19 +276,23 @@ macro_rules! byte_differential {
     };
 }
 
-byte_differential!(bytes_wide_arc, bytes::HipByt<'static, Arc>, borrowed);
-byte_differential!(bytes_wide_rc, bytes::HipByt<'static, Rc>, borrowed);
-byte_differential!(bytes_wide_unique, bytes::HipByt<'static, Unique>, borrowed);
-byte_differential!(bytes_small_arc, bytes::SmallByt<'static, Arc>, borrowed);
-byte_differential!(bytes_small_rc, bytes::SmallByt<'static, Rc>, borrowed);
+byte_differential!(bytes_wide_arc, bytes::HipBytes<'static, Arc>, borrowed);
+byte_differential!(bytes_wide_rc, bytes::HipBytes<'static, Rc>, borrowed);
 byte_differential!(
-    bytes_small_unique,
-    bytes::SmallByt<'static, Unique>,
+    bytes_wide_unique,
+    bytes::HipBytes<'static, Unique>,
     borrowed
 );
-byte_differential!(bytes_tiny_arc, bytes::TinyByt<Arc>, from);
-byte_differential!(bytes_tiny_rc, bytes::TinyByt<Rc>, from);
-byte_differential!(bytes_tiny_unique, bytes::TinyByt<Unique>, from);
+byte_differential!(bytes_small_arc, bytes::SmallBytes<'static, Arc>, borrowed);
+byte_differential!(bytes_small_rc, bytes::SmallBytes<'static, Rc>, borrowed);
+byte_differential!(
+    bytes_small_unique,
+    bytes::SmallBytes<'static, Unique>,
+    borrowed
+);
+byte_differential!(bytes_tiny_arc, bytes::TinyBytes<Arc>, from);
+byte_differential!(bytes_tiny_rc, bytes::TinyBytes<Rc>, from);
+byte_differential!(bytes_tiny_unique, bytes::TinyBytes<Unique>, from);
 
 /// Largest char boundary of `s` that is `<= i`.
 fn floor(s: &str, i: usize) -> usize {
@@ -465,19 +469,15 @@ macro_rules! str_differential {
     };
 }
 
-str_differential!(str_wide_arc, string::HipStr<'static, Arc>, borrowed);
-str_differential!(str_wide_rc, string::HipStr<'static, Rc>, borrowed);
-str_differential!(str_wide_unique, string::HipStr<'static, Unique>, borrowed);
-str_differential!(str_small_arc, string::SmallStr<'static, Arc>, borrowed);
-str_differential!(str_small_rc, string::SmallStr<'static, Rc>, borrowed);
-str_differential!(
-    str_small_unique,
-    string::SmallStr<'static, Unique>,
-    borrowed
-);
-str_differential!(str_tiny_arc, string::TinyStr<Arc>, from);
-str_differential!(str_tiny_rc, string::TinyStr<Rc>, from);
-str_differential!(str_tiny_unique, string::TinyStr<Unique>, from);
+str_differential!(str_wide_arc, str::HipStr<'static, Arc>, borrowed);
+str_differential!(str_wide_rc, str::HipStr<'static, Rc>, borrowed);
+str_differential!(str_wide_unique, str::HipStr<'static, Unique>, borrowed);
+str_differential!(str_small_arc, str::SmallStr<'static, Arc>, borrowed);
+str_differential!(str_small_rc, str::SmallStr<'static, Rc>, borrowed);
+str_differential!(str_small_unique, str::SmallStr<'static, Unique>, borrowed);
+str_differential!(str_tiny_arc, str::TinyStr<Arc>, from);
+str_differential!(str_tiny_rc, str::TinyStr<Rc>, from);
+str_differential!(str_tiny_unique, str::TinyStr<Unique>, from);
 
 /// Wide-only: O(1) slices behave like copies of the sub-slice.
 mod slices {
@@ -489,7 +489,7 @@ mod slices {
         fn slice_then_mutate(d in prop::collection::vec(any::<u8>(), 0..100),
                              a in any::<usize>(), b in any::<usize>(),
                              ops in prop::collection::vec(byte_op(), 0..OPS)) {
-            let h = hipstr::HipByt::from(d.clone());
+            let h = hipstr::HipBytes::from(d.clone());
             let r = range(a, b, d.len());
             let mut s = h.slice(r.clone());
             let mut v = d[r].to_vec();

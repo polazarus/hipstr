@@ -218,7 +218,7 @@ mod tests {
         use super::*;
         use crate::backend::Unique;
         use crate::thin::{Base, TryReserveErrorKind};
-        use crate::{HipByt, HipStr, SmallByt, TinyByt};
+        use crate::{HipBytes, HipStr, SmallBytes, TinyBytes};
 
         type B = Base<<Unique as crate::backend::Backend>::Counter>;
 
@@ -273,7 +273,7 @@ mod tests {
             assert!(r.is_err() && consumed);
             assert_eq!(s, long.as_str(), "unchanged");
             // adopted vector: `Vec`'s own error
-            let mut b = HipByt::from(vec![1u8; 100]);
+            let mut b = HipBytes::from(vec![1u8; 100]);
             let (r, consumed) = failing(|| b.try_reserve(1000));
             assert!(r.is_err() && consumed);
             assert_eq!(b.len(), 100);
@@ -283,14 +283,14 @@ mod tests {
         fn heap_grow() {
             let long = [7u8; 100];
             // unique heap values
-            let mut b = SmallByt::from(&long[..]);
+            let mut b = SmallBytes::from(&long[..]);
             let (r, consumed) = failing(|| b.try_reserve(1000));
             assert!(r.is_err() && consumed);
-            let mut b = TinyByt::from(&long[..]);
+            let mut b = TinyBytes::from(&long[..]);
             let (r, consumed) = failing(|| b.try_reserve(1000));
             assert!(r.is_err() && consumed);
             // shared: copied
-            let mut b = TinyByt::from(&long[..]);
+            let mut b = TinyBytes::from(&long[..]);
             let _other = b.clone();
             let (r, consumed) = failing(|| b.try_reserve(1000));
             assert!(r.is_err() && consumed);
@@ -300,19 +300,19 @@ mod tests {
         #[test]
         fn shrink_fails() {
             // kept as is when the allocator fails
-            let mut b = HipByt::with_capacity(1000);
+            let mut b = HipBytes::with_capacity(1000);
             b.extend_from_slice(&[7u8; 600]);
             let cap = b.capacity();
             let ((), consumed) = failing(|| b.shrink_to_fit());
             assert!(consumed);
             assert_eq!(b.capacity(), cap);
             assert_eq!(b, &[7u8; 600][..]);
-            let mut b = SmallByt::with_capacity(1000);
+            let mut b = SmallBytes::with_capacity(1000);
             b.extend_from_slice(&[7u8; 600]);
             let ((), consumed) = failing(|| b.shrink_to_fit());
             assert!(consumed);
             assert_eq!(b, &[7u8; 600][..]);
-            let mut b = TinyByt::with_capacity(1000);
+            let mut b = TinyBytes::with_capacity(1000);
             b.extend_from_slice(&[7u8; 600]);
             let ((), consumed) = failing(|| b.shrink_to_fit());
             assert!(consumed);
@@ -321,15 +321,15 @@ mod tests {
 
         #[test]
         fn inline_to_heap() {
-            let mut b = SmallByt::from(&b"ab"[..]);
+            let mut b = SmallBytes::from(&b"ab"[..]);
             let (r, consumed) = failing(|| b.try_reserve(100));
             assert!(r.is_err() && consumed);
             assert_eq!(b, &b"ab"[..]);
-            let mut b = TinyByt::from(&b"ab"[..]);
+            let mut b = TinyBytes::from(&b"ab"[..]);
             let (r, consumed) = failing(|| b.try_reserve(100));
             assert!(r.is_err() && consumed);
             assert_eq!(b, &b"ab"[..]);
-            let mut b = HipByt::from(&b"ab"[..]);
+            let mut b = HipBytes::from(&b"ab"[..]);
             let (r, consumed) = failing(|| b.try_reserve(100));
             assert!(r.is_err() && consumed);
             assert_eq!(b, &b"ab"[..]);

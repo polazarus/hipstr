@@ -6,7 +6,7 @@ use alloc::string::String;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-use super::enc::{self, Utf8};
+use super::enc::{self, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
 use super::repr::Repr;
@@ -486,7 +486,7 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     /// let s = os.into_str();
     /// assert_eq!(s, Ok(HipStr::from("foo")));
     /// ```
-    pub fn into_str(self) -> Result<Hip<Utf8, R>, Self> {
+    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if self.as_path().to_str().is_some() {
             // SAFETY: checked UTF-8
             Ok(unsafe { Hip::from_repr(self.into_repr()) })

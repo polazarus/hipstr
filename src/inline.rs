@@ -1,5 +1,5 @@
 //! Fixed-capacity, always-inline values: [`InlineStr`](crate::InlineStr),
-//! [`InlineByt`](crate::InlineByt), [`InlineCStr`](crate::InlineCStr), ….
+//! [`InlineBytes`](crate::InlineBytes), [`InlineCStr`](crate::InlineCStr), ….
 //!
 //! An [`Inline<E, N>`] holds up to `N` bytes in place, never allocates, never
 //! borrows, and is `Copy`. Most of its API is `const`: construction,
@@ -43,7 +43,7 @@ use core::marker::PhantomData;
 use core::num::NonZeroU8;
 use core::ops::Deref;
 
-use crate::enc::{self, Bytes, Encoding, Unconstrained, Utf8};
+use crate::enc::{self, Bytes, Encoding, Str, Unconstrained};
 use crate::hip::Hip;
 use crate::repr::Repr;
 
@@ -53,10 +53,10 @@ pub const DEFAULT_CAPACITY: usize = 23;
 
 /// Inline string of up to `N` bytes.
 #[cfg(feature = "str")]
-pub type InlineStr<const N: usize = DEFAULT_CAPACITY> = Inline<Utf8, N>;
+pub type InlineStr<const N: usize = DEFAULT_CAPACITY> = Inline<Str, N>;
 /// Inline byte string of up to `N` bytes.
 #[cfg(feature = "bytes")]
-pub type InlineByt<const N: usize = DEFAULT_CAPACITY> = Inline<Bytes, N>;
+pub type InlineBytes<const N: usize = DEFAULT_CAPACITY> = Inline<Bytes, N>;
 /// Inline C string of up to `N` bytes, NUL included.
 #[cfg(feature = "cstr")]
 pub type InlineCStr<const N: usize = DEFAULT_CAPACITY> = Inline<enc::CStr, N>;
@@ -554,7 +554,7 @@ macro_rules! family_glue {
 #[cfg(feature = "bytes")]
 family_glue!(Bytes, [u8]);
 #[cfg(feature = "str")]
-family_glue!(Utf8, str);
+family_glue!(Str, str);
 #[cfg(feature = "cstr")]
 family_glue!(enc::CStr, core::ffi::CStr);
 #[cfg(feature = "bstr")]
@@ -565,7 +565,7 @@ family_glue!(enc::OsStr, std::ffi::OsStr);
 family_glue!(enc::Path, std::path::Path);
 
 // ---------------------------------------------------------------------------
-// byte strings (`InlineByt`, `InlineBStr`): the `const` `Vec`-like API
+// byte strings (`InlineBytes`, `InlineBStr`): the `const` `Vec`-like API
 
 impl<E: Unconstrained, const N: usize> Inline<E, N> {
     /// The bytes.
@@ -793,7 +793,7 @@ const fn decode_utf8(bytes: &[u8]) -> char {
     unsafe { char::from_u32_unchecked(c) }
 }
 
-impl<const N: usize> Inline<Utf8, N> {
+impl<const N: usize> Inline<Str, N> {
     /// The string slice.
     #[inline]
     #[must_use]
@@ -1036,27 +1036,27 @@ impl<const N: usize> Inline<Utf8, N> {
     }
 }
 
-impl<const N: usize> core::ops::DerefMut for Inline<Utf8, N> {
+impl<const N: usize> core::ops::DerefMut for Inline<Str, N> {
     #[inline]
     fn deref_mut(&mut self) -> &mut str {
         self.as_mut_str()
     }
 }
 
-impl<const N: usize> AsRef<[u8]> for Inline<Utf8, N> {
+impl<const N: usize> AsRef<[u8]> for Inline<Str, N> {
     #[inline]
     fn as_ref(&self) -> &[u8] {
         self.bytes()
     }
 }
 
-impl<const N: usize> fmt::Display for Inline<Utf8, N> {
+impl<const N: usize> fmt::Display for Inline<Str, N> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self.as_str(), f)
     }
 }
 
-impl<const N: usize> fmt::Write for Inline<Utf8, N> {
+impl<const N: usize> fmt::Write for Inline<Str, N> {
     /// Fails (`fmt::Error`) if the string does not fit.
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
@@ -1064,7 +1064,7 @@ impl<const N: usize> fmt::Write for Inline<Utf8, N> {
     }
 }
 
-impl<const N: usize> core::str::FromStr for Inline<Utf8, N> {
+impl<const N: usize> core::str::FromStr for Inline<Str, N> {
     type Err = CapacityError;
 
     #[inline]
@@ -1073,7 +1073,7 @@ impl<const N: usize> core::str::FromStr for Inline<Utf8, N> {
     }
 }
 
-impl<const N: usize> Extend<char> for Inline<Utf8, N> {
+impl<const N: usize> Extend<char> for Inline<Str, N> {
     /// # Panics
     ///
     /// Panics if the characters do not fit.
@@ -1082,7 +1082,7 @@ impl<const N: usize> Extend<char> for Inline<Utf8, N> {
     }
 }
 
-impl<'b, const N: usize> Extend<&'b str> for Inline<Utf8, N> {
+impl<'b, const N: usize> Extend<&'b str> for Inline<Str, N> {
     /// # Panics
     ///
     /// Panics if the strings do not fit.
@@ -1246,8 +1246,8 @@ mod tests {
         s
     };
 
-    const BYTES: InlineByt<8> = {
-        let mut b = InlineByt::<8>::new();
+    const BYTES: InlineBytes<8> = {
+        let mut b = InlineBytes::<8>::new();
         b.extend_from_slice(b"abc");
         b.push(b'd');
         b.insert(0, b'z');
@@ -1301,9 +1301,9 @@ mod tests {
         let mut r = InlineStr::<16>::inline("a1b2c3");
         r.retain(|c| c.is_alphabetic());
         assert_eq!(r, "abc");
-        let b = InlineStr::<8>::from_utf8(InlineByt::inline(b"ok")).unwrap();
+        let b = InlineStr::<8>::from_utf8(InlineBytes::inline(b"ok")).unwrap();
         assert_eq!(b.into_bytes().as_slice(), b"ok");
-        assert!(InlineStr::<8>::from_utf8(InlineByt::inline(b"\xff")).is_err());
+        assert!(InlineStr::<8>::from_utf8(InlineBytes::inline(b"\xff")).is_err());
     }
 
     #[test]
@@ -1356,7 +1356,7 @@ mod tests {
     #[allow(clippy::clone_on_copy, reason = "tests `Clone`")]
     #[expect(clippy::redundant_comparisons, reason = "both directions are asserted")]
     fn runtime_api() {
-        let mut b = InlineByt::<6>::default();
+        let mut b = InlineBytes::<6>::default();
         b.extend_from_slice(b"abc");
         b.try_push(b'd').unwrap();
         b.push(b'e');
@@ -1368,19 +1368,19 @@ mod tests {
         assert_eq!(b.pop(), Some(b'd'));
         b.truncate(2);
         b.as_mut_slice()[0] = b'E';
-        <InlineByt<6> as AsMut<[u8]>>::as_mut(&mut b)[1] = b'B';
+        <InlineBytes<6> as AsMut<[u8]>>::as_mut(&mut b)[1] = b'B';
         (*b).reverse();
         b.extend([b'1']);
         b.extend(&[b'2']);
         assert_eq!(b.as_slice(), b"BE12");
-        assert_eq!(<InlineByt<6> as AsRef<[u8]>>::as_ref(&b), b"BE12");
+        assert_eq!(<InlineBytes<6> as AsRef<[u8]>>::as_ref(&b), b"BE12");
         assert!(!b.as_ptr().is_null());
         assert!(b == b"BE12".as_slice() && b"BE12".as_slice() == b);
         assert!(b < b"C".as_slice() && b"A".as_slice() < b);
         assert_eq!(b.clone(), b);
         assert_eq!(b.cmp(&b), Ordering::Equal);
         assert_eq!(alloc::format!("{b:?}"), "[66, 69, 49, 50]");
-        let mut empty = InlineByt::<2>::new();
+        let mut empty = InlineBytes::<2>::new();
         assert_eq!(empty.pop(), None);
         empty.clear();
 

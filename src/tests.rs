@@ -278,7 +278,7 @@ fn sizes() {
     assert_eq!(size_of::<HipStr<'_>>(), 3 * w);
     assert_eq!(size_of::<SmallStr<'_>>(), 2 * w);
     assert_eq!(size_of::<TinyStr>(), w);
-    assert_eq!(size_of::<Option<TinyByt>>(), w);
+    assert_eq!(size_of::<Option<TinyBytes>>(), w);
     assert_eq!(HipStr::inline_capacity(), 3 * w - 1);
     assert_eq!(SmallStr::inline_capacity(), 2 * w - 1);
     assert_eq!(TinyStr::inline_capacity(), w - 1);
@@ -299,7 +299,7 @@ fn covariance() {
 #[test]
 fn const_ctors() {
     const A: HipStr<'static> = HipStr::borrowed("const");
-    const B: SmallByt<'static> = SmallByt::borrowed(b"bytes");
+    const B: SmallBytes<'static> = SmallBytes::borrowed(b"bytes");
     const C: TinyStr = TinyStr::new();
     assert_eq!(A, "const");
     assert_eq!(B, b"bytes".as_slice());
@@ -308,20 +308,20 @@ fn const_ctors() {
 
 #[test]
 fn bytes() {
-    let mut b = TinyByt::from(b"abc");
+    let mut b = TinyBytes::from(b"abc");
     b.push(b'd');
     b.push_slice(LONG.as_bytes());
     assert_eq!(b.len(), 4 + LONG.len());
     assert_eq!(b.pop(), Some(b'y'));
     let v: Vec<u8> = b.clone().into_vec();
     assert_eq!(v, b.as_slice());
-    let mut s = HipByt::new();
+    let mut s = HipBytes::new();
     let spare = s.spare_capacity_mut();
     spare[0].write(7);
     // SAFETY: one byte initialized, unique after `spare_capacity_mut`
     unsafe { s.set_len(1) };
     assert_eq!(s, [7].as_slice());
-    let collected: SmallByt<'_> = (0..40u8).collect();
+    let collected: SmallBytes<'_> = (0..40u8).collect();
     assert_eq!(collected.len(), 40);
 }
 
@@ -374,7 +374,7 @@ fn slicing() {
     let word = &s[2..8];
     assert_eq!(s.slice_ref(word), "string");
     assert!(s.try_slice_ref("elsewhere").is_none());
-    let b = HipByt::from(LONG.as_bytes());
+    let b = HipBytes::from(LONG.as_bytes());
     assert_eq!(b.slice(..=1), b"a ".as_slice());
 }
 
@@ -406,7 +406,7 @@ mod const_accessors {
     }
 
     agnostic!(HipStr<'static>, SmallStr<'static>, TinyStr, LocalTinyStr);
-    agnostic!(HipByt<'static>, SmallByt<'static>, TinyByt);
+    agnostic!(HipBytes<'static>, SmallBytes<'static>, TinyBytes);
     agnostic!(HipCStr<'static>, SmallCStr<'static>, TinyCStr);
     #[cfg(feature = "bstr")]
     agnostic!(HipBStr<'static>, SmallBStr<'static>, TinyBStr);
@@ -520,8 +520,8 @@ mod const_accessors {
         };
     }
 
-    borrowed_str!(HipStr<'static>, HipByt<'static>);
-    borrowed_str!(SmallStr<'static>, SmallByt<'static>);
+    borrowed_str!(HipStr<'static>, HipBytes<'static>);
+    borrowed_str!(SmallStr<'static>, SmallBytes<'static>);
 
     /// `inline` / `try_inline` for every string and byte alias.
     macro_rules! inline_ctors {
@@ -540,7 +540,7 @@ mod const_accessors {
         )*};
     }
 
-    inline_ctors!(HipStr<'static>, HipByt<'static>; SmallStr<'static>, SmallByt<'static>; TinyStr, TinyByt);
+    inline_ctors!(HipStr<'static>, HipBytes<'static>; SmallStr<'static>, SmallBytes<'static>; TinyStr, TinyBytes);
 
     // `Tiny*` types cannot borrow: check the typed accessors on empty values.
     const _: () = {
@@ -551,7 +551,7 @@ mod const_accessors {
         let r = s.into_borrowed();
         assert!(r.is_err());
         forget(r);
-        let b = TinyByt::new();
+        let b = TinyBytes::new();
         assert!(b.as_slice().is_empty());
         assert!(!b.as_ptr().is_null());
         let r = TinyStr::from_utf8(b);
@@ -699,16 +699,16 @@ mod glue {
 
         assert_eq!(HipStr::try_from(b"ok".as_slice()).unwrap(), "ok");
         assert!(HipStr::try_from(b"\xff".as_slice()).is_err());
-        let bytes = HipByt::from(LONG.as_bytes());
+        let bytes = HipBytes::from(LONG.as_bytes());
         assert_eq!(HipStr::try_from(&bytes).unwrap(), LONG);
         let ptr = bytes.as_ptr();
         let s = HipStr::try_from(bytes).unwrap();
         assert_eq!(s.as_ptr(), ptr, "no copy");
-        let bad = HipStr::try_from(HipByt::from(b"\xffbad")).unwrap_err();
+        let bad = HipStr::try_from(HipBytes::from(b"\xffbad")).unwrap_err();
         assert_eq!(bad.as_source().as_slice(), b"\xffbad");
         assert_eq!(bad.reason().valid_up_to(), 0);
 
-        let b: HipByt = s.clone().into();
+        let b: HipBytes = s.clone().into();
         assert_eq!(b.as_ptr(), ptr);
         let v: Vec<u8> = s.clone().into();
         assert_eq!(v, LONG.as_bytes());
@@ -742,7 +742,7 @@ mod glue {
 
     #[test]
     fn bytes_glue() {
-        let mut b = TinyByt::new();
+        let mut b = TinyBytes::new();
         b.reserve(100);
         assert!(b.capacity() >= 100);
         b.extend_from_slice(b"abc");
@@ -755,7 +755,7 @@ mod glue {
     fn cstr_glue() {
         let c = HipCStr::try_from(String::from(LONG)).unwrap();
         assert_eq!(c.len(), LONG.len());
-        let b: HipByt = c.clone().into();
+        let b: HipBytes = c.clone().into();
         assert_eq!(b, LONG.as_bytes());
         let v: Vec<u8> = c.into();
         assert_eq!(v, LONG.as_bytes());
@@ -786,7 +786,7 @@ mod glue {
 
         let os = TinyOsStr::from(LONG);
         assert_eq!(os.to_string_lossy(), LONG);
-        let bytes: TinyByt = os.clone().into();
+        let bytes: TinyBytes = os.clone().into();
         assert_eq!(bytes, LONG.as_bytes());
         let v: Vec<u8> = os.clone().into();
         assert_eq!(v, LONG.as_bytes());
@@ -840,7 +840,7 @@ mod glue {
         s.truncate(3);
         assert_eq!(s, b"a s".as_bstr());
 
-        let b: HipByt = shared.clone().into();
+        let b: HipBytes = shared.clone().into();
         assert_eq!(b, LONG.as_bytes());
         let v: Vec<u8> = shared.clone().into();
         assert_eq!(v, LONG.as_bytes());
@@ -849,14 +849,14 @@ mod glue {
 
         // bstr glue on bytes and strings
         let bs = BString::from(LONG);
-        let hb = HipByt::from(bs.clone());
+        let hb = HipBytes::from(bs.clone());
         let hs = HipStr::from(LONG);
         assert!(hb == bs && bs == hb && hs == bs && bs == hs);
         let r: &BStr = bs.as_ref();
         assert!(hb <= r && r <= hb && hs >= bs && bs >= hs);
         assert_eq!(<HipStr as AsRef<BStr>>::as_ref(&hs), r);
-        assert_eq!(HipByt::from(Cow::Borrowed(r)), hb);
-        assert_eq!(HipByt::from(Cow::<BStr>::Owned(bs.clone())), hb);
+        assert_eq!(HipBytes::from(Cow::Borrowed(r)), hb);
+        assert_eq!(HipBytes::from(Cow::<BStr>::Owned(bs.clone())), hb);
         assert_eq!(BString::from(hb), bs);
     }
 
@@ -866,7 +866,7 @@ mod glue {
         let e = s.try_slice(1..10).unwrap_err();
         let dbg = alloc::format!("{e:?}");
         assert!(dbg.contains("SliceError"), "{dbg}");
-        let b = HipByt::from(b"abc");
+        let b = HipBytes::from(b"abc");
         let e = b.try_slice(4..).unwrap_err();
         assert!(!alloc::format!("{e}").is_empty());
         assert!(!alloc::format!("{e:?}").is_empty());
@@ -888,7 +888,7 @@ mod glue {
         assert!("a" < s && s > "a" && String::from("a") < s);
         assert_eq!(String::from(s.clone()), LONG);
         assert_eq!(
-            Vec::<u8>::from(HipByt::from(LONG.as_bytes())),
+            Vec::<u8>::from(HipBytes::from(LONG.as_bytes())),
             LONG.as_bytes()
         );
         assert_eq!(
@@ -911,26 +911,26 @@ mod parity {
     #[test]
     #[should_panic(expected = "insertion index (is 4) should be <= len (is 3)")]
     fn insert_out_of_bounds() {
-        HipByt::from(b"abc").insert(4, 0);
+        HipBytes::from(b"abc").insert(4, 0);
     }
 
     #[test]
     #[should_panic(expected = "removal index (is 3) should be < len (is 3)")]
     fn remove_out_of_bounds() {
-        SmallByt::from(b"abc").remove(3);
+        SmallBytes::from(b"abc").remove(3);
     }
 
     #[test]
     #[should_panic(expected = "range end index 5 out of range for slice of length 3")]
     fn drain_out_of_bounds() {
-        let _ = TinyByt::from(b"abc").drain(1..5);
+        let _ = TinyBytes::from(b"abc").drain(1..5);
     }
 
     #[test]
     #[should_panic(expected = "slice index starts at 2 but ends at 1")]
     #[allow(clippy::reversed_empty_ranges, reason = "tests the panic")]
     fn drain_reversed() {
-        let _ = HipByt::from(b"abc").drain(2..1);
+        let _ = HipBytes::from(b"abc").drain(2..1);
     }
 
     #[test]
@@ -948,7 +948,7 @@ mod parity {
     #[test]
     #[cfg(feature = "std")]
     fn retain_is_panic_safe() {
-        let mut b = HipByt::from(LONG.as_bytes());
+        let mut b = HipBytes::from(LONG.as_bytes());
         let mut seen = 0;
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.retain(|&x| {
@@ -982,7 +982,7 @@ mod parity {
 
     #[test]
     fn leaked_iterators_leave_the_value_unchanged() {
-        let mut b = HipByt::from(LONG.as_bytes());
+        let mut b = HipBytes::from(LONG.as_bytes());
         core::mem::forget(b.drain(1..10));
         assert_eq!(b, LONG.as_bytes());
         let mut s = HipStr::from(LONG);
@@ -992,7 +992,7 @@ mod parity {
 
     #[test]
     fn untouched_borrowed_values_stay_borrowed() {
-        let mut b = HipByt::borrowed(LONG.as_bytes());
+        let mut b = HipBytes::borrowed(LONG.as_bytes());
         b.retain(|_| true);
         b.dedup();
         drop(b.drain(3..3));
@@ -1005,7 +1005,7 @@ mod parity {
 
     #[test]
     fn drain_both_ends() {
-        let mut b = HipByt::from(b"abcdef");
+        let mut b = HipBytes::from(b"abcdef");
         let mut d = b.drain(1..5);
         assert_eq!(d.len(), 4);
         assert_eq!((d.next(), d.next_back()), (Some(b'b'), Some(b'e')));
@@ -1023,7 +1023,7 @@ mod parity {
 
     #[test]
     fn try_reserve_errors_are_std() {
-        let mut b = TinyByt::from(b"x");
+        let mut b = TinyBytes::from(b"x");
         let e: alloc::collections::TryReserveError = b.try_reserve(usize::MAX).unwrap_err();
         assert!(!alloc::format!("{e}").is_empty());
         b.try_reserve_exact(10).unwrap();
@@ -1034,7 +1034,7 @@ mod parity {
 
     #[test]
     fn mutable_access_is_copy_on_write() {
-        let a = HipByt::from(LONG.as_bytes());
+        let a = HipBytes::from(LONG.as_bytes());
         let mut b = a.clone();
         b[0] = b'A';
         assert_eq!(a[0], b'a');
@@ -1052,7 +1052,7 @@ mod parity {
 
     #[test]
     fn iterators_and_arrays() {
-        let b = SmallByt::from(b"abc");
+        let b = SmallBytes::from(b"abc");
         assert_eq!((&b).into_iter().count(), 3);
         let mut it = b.clone().into_iter();
         assert_eq!(it.next_back(), Some(b'c'));
@@ -1061,9 +1061,9 @@ mod parity {
         let arr: [u8; 3] = b.clone().try_into().unwrap();
         assert_eq!(&arr, b"abc");
         assert!(<[u8; 2]>::try_from(b).is_err());
-        assert_eq!(HipByt::from([1u8, 2]), [1, 2]);
-        assert_eq!(HipByt::from("str"), b"str");
-        assert_eq!(HipByt::from(String::from(LONG)), LONG.as_bytes());
+        assert_eq!(HipBytes::from([1u8, 2]), [1, 2]);
+        assert_eq!(HipBytes::from("str"), b"str");
+        assert_eq!(HipBytes::from(String::from(LONG)), LONG.as_bytes());
     }
 
     #[test]
@@ -1149,7 +1149,7 @@ mod parity {
     #[cfg(feature = "std")]
     fn io_write() {
         use std::io::Write as _;
-        let mut b = TinyByt::new();
+        let mut b = TinyBytes::new();
         write!(b, "{}-{}", 1, 2).unwrap();
         b.flush().unwrap();
         assert_eq!(b, b"1-2");
@@ -1166,7 +1166,7 @@ mod parity_coverage {
 
     #[test]
     fn byte_methods() {
-        let mut b = TinyByt::from_fn(4, |i| u8::try_from(i).expect("fits in four"));
+        let mut b = TinyBytes::from_fn(4, |i| u8::try_from(i).expect("fits in four"));
         assert_eq!(b, [0, 1, 2, 3]);
         *b.insert_mut(0, 9) += 1;
         *b.push_mut(7) += 1;
@@ -1176,10 +1176,10 @@ mod parity_coverage {
             *x % 2 == 1
         });
         assert_eq!(b, [11, 1, 3, 9]);
-        let mut d = SmallByt::from(b"aAbBbc");
+        let mut d = SmallBytes::from(b"aAbBbc");
         d.dedup_by_key(|x| x.to_ascii_lowercase());
         assert_eq!(d, b"abc");
-        let mut d = HipByt::from(b"aab");
+        let mut d = HipBytes::from(b"aab");
         d.dedup_by(|a, b| a == b);
         assert_eq!(d, b"ab");
         let mut n = 0;
@@ -1190,9 +1190,9 @@ mod parity_coverage {
         assert_eq!(d, [b'a', b'b', 1, 2]);
         d.resize_with(1, || 0);
         assert_eq!(d, b"a");
-        assert_eq!(&*HipByt::from(b"xy").into_boxed_slice(), b"xy");
+        assert_eq!(&*HipBytes::from(b"xy").into_boxed_slice(), b"xy");
 
-        let mut s = HipByt::from(b"abcdef");
+        let mut s = HipBytes::from(b"abcdef");
         let mut sp = s.splice(1..4, [b'X']);
         assert_eq!(sp.next_back(), Some(b'd'));
         assert!(format!("{sp:?}").contains("Splice"));
@@ -1211,9 +1211,9 @@ mod parity_coverage {
 
     #[test]
     fn mutable_traits() {
-        let mut b = HipByt::from(b"ab");
-        <HipByt as AsMut<[u8]>>::as_mut(&mut b)[0] = b'x';
-        <HipByt as BorrowMut<[u8]>>::borrow_mut(&mut b)[1] = b'y';
+        let mut b = HipBytes::from(b"ab");
+        <HipBytes as AsMut<[u8]>>::as_mut(&mut b)[0] = b'x';
+        <HipBytes as BorrowMut<[u8]>>::borrow_mut(&mut b)[1] = b'y';
         assert_eq!(b, b"xy");
         let mut s = HipStr::from("ab");
         BorrowMut::<str>::borrow_mut(&mut s).make_ascii_uppercase();
@@ -1265,7 +1265,7 @@ mod parity_coverage {
     #[test]
     #[cfg(all(feature = "std", not(miri)))] // leaks on purpose
     fn leaks() {
-        let b: &'static mut [u8] = HipByt::from(LONG.as_bytes()).leak();
+        let b: &'static mut [u8] = HipBytes::from(LONG.as_bytes()).leak();
         assert_eq!(b, LONG.as_bytes());
         let s: &'static mut str = SmallStr::from(LONG).leak();
         assert_eq!(s, LONG);
@@ -1311,7 +1311,7 @@ mod parity_coverage {
             Path::new("r")
         );
 
-        let mut w = HipByt::new();
+        let mut w = HipBytes::new();
         assert_eq!(w.write(b"abc").unwrap(), 3);
         w.write_all(b"d").unwrap();
         assert_eq!(w, b"abcd");
@@ -1338,7 +1338,7 @@ mod gaps {
         let b = HipBStr::borrowed(BStr::new(b"ab"));
         assert_eq!(b.as_slice(), b"ab");
         assert_eq!(HipBStr::borrowed_bytes(b"ab"), b);
-        let bytes = HipByt::from(&b"ab"[..]);
+        let bytes = HipBytes::from(&b"ab"[..]);
         let as_bstr: &BStr = bytes.as_ref();
         assert_eq!(as_bstr, BStr::new(b"ab"));
     }
@@ -1371,13 +1371,13 @@ mod gaps {
 
     #[test]
     fn vec_ops_edges() {
-        let mut b = HipByt::new();
+        let mut b = HipBytes::new();
         b.retain_mut(|_| true);
         b.dedup_by(|_, _| true);
-        let mut b = HipByt::from(&b"a"[..]);
+        let mut b = HipBytes::from(&b"a"[..]);
         b.dedup_by(|_, _| true);
         assert_eq!(b, &b"a"[..]);
-        let mut b = HipByt::from(&b"abc"[..]);
+        let mut b = HipBytes::from(&b"abc"[..]);
         let mut d = b.drain(..);
         assert_eq!(d.next(), Some(b'a'));
         assert_eq!(d.next_back(), Some(b'c'));
@@ -1385,7 +1385,7 @@ mod gaps {
         assert_eq!(d.next_back(), None);
         drop(d);
         // nothing removed: no compaction to finish
-        let mut b = HipByt::from(&b"abc"[..]);
+        let mut b = HipBytes::from(&b"abc"[..]);
         b.dedup_by(|_, _| false);
         assert_eq!(b, &b"abc"[..]);
         // empty str drain from the back
@@ -1396,7 +1396,7 @@ mod gaps {
     #[cfg(feature = "std")]
     #[test]
     fn compact_panic_keeps_the_rest() {
-        let mut b = HipByt::from(&b"abcdef"[..]);
+        let mut b = HipBytes::from(&b"abcdef"[..]);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.retain(|&x| {
                 assert!(x != b'd', "stop");
@@ -1417,7 +1417,7 @@ mod review {
     #[test]
     #[should_panic(expected = "capacity")]
     fn resize_max_on_narrowed_slice() {
-        let a = HipByt::from(vec![0u8; 100]);
+        let a = HipBytes::from(vec![0u8; 100]);
         let mut b = a.slice(10..100);
         drop(a);
         // used to reserve nothing (`offset + required` wrapped), then write
@@ -1428,8 +1428,8 @@ mod review {
     #[test]
     fn reserve_exact_does_not_double() {
         for mut b in [
-            HipByt::from(vec![1u8; 1000]),  // adopted vector
-            HipByt::from(&[1u8; 1000][..]), // thin buffer
+            HipBytes::from(vec![1u8; 1000]),  // adopted vector
+            HipBytes::from(&[1u8; 1000][..]), // thin buffer
         ] {
             b.shrink_to_fit();
             let cap = b.capacity();
@@ -1444,7 +1444,7 @@ mod review {
             assert!(b.capacity() < 1011 + 2 * size_of::<usize>());
         }
         // the geometric one still doubles
-        let mut b = HipByt::from(&[1u8; 1000][..]);
+        let mut b = HipBytes::from(&[1u8; 1000][..]);
         b.shrink_to_fit();
         b.reserve(1);
         assert!(b.capacity() >= 2000);
@@ -1461,7 +1461,7 @@ mod perf {
 
     #[test]
     fn extract_if_unshares_once_and_lazily() {
-        let shared = HipByt::from(LONG);
+        let shared = HipBytes::from(LONG);
         let mut b = shared.clone();
         {
             let it = b.extract_if(.., |x| x.is_ascii_digit());
@@ -1481,7 +1481,7 @@ mod perf {
         assert_eq!(b, &b"abcdefghij and more than the inline capacity"[..]);
         assert_eq!(shared, LONG, "the other handle is untouched");
         // mutation through the filter, a partial run, then drop
-        let mut b = HipByt::from(LONG);
+        let mut b = HipBytes::from(LONG);
         let mut it = b.extract_if(..10, |x| {
             x.make_ascii_uppercase();
             *x == b'2'
@@ -1551,12 +1551,12 @@ mod perf {
                 assert_eq!(*copy.last().unwrap(), 0xAA);
             }};
         }
-        check_push!(HipByt);
-        check_push!(SmallByt);
-        check_push!(TinyByt);
+        check_push!(HipBytes);
+        check_push!(SmallBytes);
+        check_push!(TinyBytes);
 
         // an adopted vector, pushed with room left
-        let mut b = HipByt::from(long.clone());
+        let mut b = HipBytes::from(long.clone());
         b.push(0xAA);
         assert_eq!(&b.as_slice()[..long.len()], long.as_slice());
         assert_eq!(*b.last().unwrap(), 0xAA);
@@ -1564,7 +1564,7 @@ mod perf {
         // a truncated heap value still owns a tail: pushing drops it. The
         // length must stay above the inline capacity, or `truncate` moves the
         // value inline and the heap arm is not reached at all.
-        let mut b = HipByt::from(long.clone());
+        let mut b = HipBytes::from(long.clone());
         b.truncate(30);
         assert!(b.capacity() > b.len(), "still a heap view with room");
         b.push(0xBB);
@@ -1574,7 +1574,7 @@ mod perf {
 
         // unique, starting at a non-zero offset: the write lands mid-buffer
         // and the slice fat pointer is rewritten
-        let whole = HipByt::from(&long[..]);
+        let whole = HipBytes::from(&long[..]);
         let mut mid = whole.slice(5..long.len());
         drop(whole);
         mid.push(0xEE);
@@ -1583,7 +1583,7 @@ mod perf {
 
         // offset + len == capacity: no room after the view, so the fast path
         // must decline and grow instead of writing past the buffer
-        let whole = HipByt::from(&long[..]);
+        let whole = HipBytes::from(&long[..]);
         let mut mid = whole.slice(5..long.len());
         drop(whole);
         let before = mid.as_slice().to_vec();
@@ -1593,7 +1593,7 @@ mod perf {
         assert_eq!(mid.as_slice(), want.as_slice(), "no room after the view");
 
         // a split-off tail shares the buffer: pushing copies it
-        let mut head = HipByt::from(&long[..]);
+        let mut head = HipBytes::from(&long[..]);
         let mut tail = head.split_off(5);
         tail.push(0xCC);
         assert_eq!(head.as_slice(), &long[..5]);
@@ -1601,7 +1601,7 @@ mod perf {
         assert_eq!(*tail.last().unwrap(), 0xCC);
 
         // borrowed: pushing copies
-        let mut borrowed = HipByt::borrowed(&long[..]);
+        let mut borrowed = HipBytes::borrowed(&long[..]);
         borrowed.push(0xDD);
         assert_eq!(&borrowed.as_slice()[..long.len()], long.as_slice());
         assert_eq!(*borrowed.last().unwrap(), 0xDD);
@@ -1614,7 +1614,7 @@ mod perf {
         let source: Vec<u8> = (0..200u8).collect();
         for chunk in [1usize, 7, 32, 200] {
             let mut want: Vec<u8> = Vec::with_capacity(200);
-            let mut got = HipByt::with_capacity(200);
+            let mut got = HipBytes::with_capacity(200);
             for part in source.chunks(chunk) {
                 let spare = got.spare_capacity_mut();
                 let n = part.len().min(spare.len());
@@ -1640,15 +1640,15 @@ mod perf {
                 let mut want = base.to_vec();
                 want.extend(source[..len].iter().copied());
 
-                let mut hip = HipByt::from(base);
+                let mut hip = HipBytes::from(base);
                 hip.extend(source[..len].iter().copied());
                 assert_eq!(hip, want.as_slice(), "Hip {base:?} {len}");
 
-                let mut small = SmallByt::from(base);
+                let mut small = SmallBytes::from(base);
                 small.extend(source[..len].iter());
                 assert_eq!(small, want.as_slice(), "Small {base:?} {len}");
 
-                let mut tiny = TinyByt::from(base);
+                let mut tiny = TinyBytes::from(base);
                 tiny.extend(source[..len].iter().copied());
                 assert_eq!(tiny, want.as_slice(), "Tiny {base:?} {len}");
             }
@@ -1660,7 +1660,7 @@ mod perf {
     #[cfg(feature = "std")]
     #[test]
     fn extend_is_atomic_on_panic() {
-        let mut b = HipByt::from(LONG);
+        let mut b = HipBytes::from(LONG);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.extend((0..100u8).map(|i| {
                 assert!(i < 40, "stop");
@@ -1685,7 +1685,7 @@ mod perf {
                 (0, None)
             }
         }
-        let mut b = HipByt::new();
+        let mut b = HipBytes::new();
         b.extend(Liar(0..100));
         assert_eq!(b.len(), 100);
         assert_eq!(&b[..3], &[0, 1, 2]);
@@ -1702,12 +1702,12 @@ mod perf {
                 (self.1, Some(self.1))
             }
         }
-        let mut b = HipByt::new();
+        let mut b = HipBytes::new();
         b.extend(Boaster(0..3, 1000));
         assert_eq!(b, &[0, 1, 2][..], "an over-reported hint cannot add bytes");
 
         // nothing appended: a borrowed value stays borrowed
-        let mut borrowed = HipByt::borrowed(LONG);
+        let mut borrowed = HipBytes::borrowed(LONG);
         borrowed.extend(Boaster(0..0, 1000));
         assert_eq!(borrowed, LONG);
         assert!(borrowed.is_borrowed(), "appending nothing must not copy");
@@ -1716,7 +1716,7 @@ mod perf {
     /// A large `extend` unshares the value and leaves the other handle alone.
     #[test]
     fn bulk_extend_unshares() {
-        let shared = HipByt::from(LONG);
+        let shared = HipBytes::from(LONG);
         let mut b = shared.clone();
         assert_eq!(b.as_ptr(), shared.as_ptr(), "same buffer before");
         b.extend(0u8..40);
@@ -1731,7 +1731,7 @@ mod perf {
     #[cfg(feature = "std")]
     #[test]
     fn dedup_is_panic_safe() {
-        let mut b = HipByt::from(b"aabbccddee" as &[u8]);
+        let mut b = HipBytes::from(b"aabbccddee" as &[u8]);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.dedup_by(|a, prev| {
                 assert!(*a != b'd', "stop");
@@ -1742,7 +1742,7 @@ mod perf {
         // "abc" deduplicated, then the untouched "ddee"
         assert_eq!(b, b"abcddee" as &[u8]);
 
-        let mut b = HipByt::from(b"aabbccddee" as &[u8]);
+        let mut b = HipBytes::from(b"aabbccddee" as &[u8]);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.dedup_by_key(|a| {
                 assert!(*a != b'd', "stop");
@@ -1762,7 +1762,7 @@ mod perf {
             prev.make_ascii_uppercase();
             *a == *prev
         });
-        let mut got = HipByt::from(b"a1b2c3d4" as &[u8]);
+        let mut got = HipBytes::from(b"a1b2c3d4" as &[u8]);
         got.dedup_by(|a, prev| {
             a.make_ascii_uppercase();
             prev.make_ascii_uppercase();
@@ -1778,7 +1778,7 @@ mod perf {
             prev.make_ascii_uppercase();
             *a == *prev
         });
-        let mut got = HipByt::from(b"aabbcc" as &[u8]);
+        let mut got = HipBytes::from(b"aabbcc" as &[u8]);
         got.dedup_by(|a, prev| {
             a.make_ascii_uppercase();
             prev.make_ascii_uppercase();
@@ -1790,7 +1790,7 @@ mod perf {
     /// `dedup` where the loop body never runs: the guard alone finishes it.
     #[test]
     fn dedup_guard_only_path() {
-        let mut b = HipByt::from(b"abcc" as &[u8]);
+        let mut b = HipBytes::from(b"abcc" as &[u8]);
         b.dedup();
         assert_eq!(b, b"abc" as &[u8]);
 
@@ -1803,7 +1803,7 @@ mod perf {
     #[cfg(feature = "std")]
     #[test]
     fn dedup_panic_on_the_first_byte() {
-        let mut b = HipByt::from(b"aabcd" as &[u8]);
+        let mut b = HipBytes::from(b"aabcd" as &[u8]);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.dedup_by(|_, _| panic!("stop"));
         }));
@@ -1818,7 +1818,7 @@ mod perf {
     #[cfg(feature = "std")]
     #[test]
     fn retain_mut_panic_at_the_first_byte() {
-        let mut b = HipByt::from(b"abcdef" as &[u8]);
+        let mut b = HipBytes::from(b"abcdef" as &[u8]);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             b.retain_mut(|_| panic!("stop"));
         }));
@@ -1864,7 +1864,7 @@ mod perf {
     fn extract_if_inline_moved_iterator() {
         // inline bytes live in the value: moving the iterator (retagging its
         // borrow) between calls must not invalidate anything
-        let mut b = HipByt::from(b"a1b2c3");
+        let mut b = HipBytes::from(b"a1b2c3");
         let mut it = b.extract_if(.., |x| x.is_ascii_digit());
         assert_eq!(it.next(), Some(b'1'));
         let moved = it;
@@ -1893,7 +1893,7 @@ mod perf {
     #[test]
     fn into_vec_copies_only_the_view() {
         // shared, shortened view: a copy of the view
-        let big = SmallByt::from(bytes(1000));
+        let big = SmallBytes::from(bytes(1000));
         let mut s = big.clone();
         s.truncate(100);
         let v = s.into_vec();
@@ -1903,27 +1903,27 @@ mod perf {
         let mut vec = bytes(1000);
         vec.reserve(24);
         let ptr = vec.as_ptr();
-        let mut s = HipByt::from(vec);
+        let mut s = HipBytes::from(vec);
         s.truncate(100);
         let v = s.into_vec();
         assert_eq!((v.as_ptr(), v.len()), (ptr, 100));
         // a 2-word value copies vectors into a thin buffer: a copy back
-        let mut s = SmallByt::from(bytes(1000));
+        let mut s = SmallBytes::from(bytes(1000));
         s.truncate(100);
         assert_eq!(s.into_vec().capacity(), 100);
         // unique thin buffer (wide, tiny): a copy of the elements only
-        let mut w = HipByt::from(&bytes(1000)[..]);
+        let mut w = HipBytes::from(&bytes(1000)[..]);
         w.truncate(100);
         assert_eq!(w.into_vec().capacity(), 100);
-        let t = TinyByt::from(&bytes(1000)[..]);
+        let t = TinyBytes::from(&bytes(1000)[..]);
         assert_eq!(t.into_vec(), bytes(1000));
-        let t = TinyByt::from(bytes(1000));
+        let t = TinyBytes::from(bytes(1000));
         assert_eq!(t.into_vec(), bytes(1000));
     }
 
     #[test]
     fn split_off_shares_wide_buffers() {
-        let mut b = HipByt::from(bytes(1000));
+        let mut b = HipBytes::from(bytes(1000));
         let base = b.as_ptr();
         let tail = b.split_off(10);
         assert_eq!(tail.as_ptr(), base.wrapping_add(10), "O(1), shared");
@@ -1939,7 +1939,7 @@ mod perf {
         let tail = u.split_off(500);
         assert_eq!(tail, &bytes(1000)[500..]);
         // small and tiny: copies
-        let mut sm = SmallByt::from(bytes(100));
+        let mut sm = SmallBytes::from(bytes(100));
         assert_eq!(sm.split_off(40), &bytes(100)[40..]);
         assert_eq!(sm, &bytes(40)[..]);
     }
@@ -1947,7 +1947,7 @@ mod perf {
     #[test]
     fn shrink_unique_in_place() {
         // thin buffer
-        let mut b = HipByt::with_capacity(1000);
+        let mut b = HipBytes::with_capacity(1000);
         b.extend_from_slice(&bytes(600));
         b.shrink_to_fit();
         assert!(b.capacity() < 600 + size_of::<usize>());
@@ -1955,24 +1955,24 @@ mod perf {
         // adopted vector
         let mut v = bytes(600);
         v.reserve_exact(400);
-        let mut b = HipByt::from(v);
+        let mut b = HipBytes::from(v);
         b.shrink_to(700);
         assert!((700..1000).contains(&b.capacity()), "{}", b.capacity());
         b.shrink_to_fit();
         assert_eq!(b.capacity(), 600);
         // narrowed wide slice: moved to the front, then shrunk
-        let whole = HipByt::from(bytes(1000));
+        let whole = HipBytes::from(bytes(1000));
         let mut w = whole.slice(100..700);
         drop(whole);
         w.shrink_to_fit();
         assert_eq!(w.capacity(), 600);
         assert_eq!(w, &bytes(700)[100..]);
         // small view, tiny
-        let mut sm = SmallByt::from(bytes(1000));
+        let mut sm = SmallBytes::from(bytes(1000));
         sm.truncate(600);
         sm.shrink_to_fit();
         assert!(sm.capacity() < 600 + size_of::<usize>());
-        let mut t = TinyByt::with_capacity(1000);
+        let mut t = TinyBytes::with_capacity(1000);
         t.extend_from_slice(&bytes(600));
         t.shrink_to_fit();
         assert!(t.capacity() < 600 + size_of::<usize>());
@@ -1982,18 +1982,21 @@ mod perf {
     #[test]
     fn shrink_shared() {
         // the whole buffer: left alone
-        for mut b in [HipByt::from(bytes(1000)), HipByt::from(&bytes(1000)[..])] {
+        for mut b in [
+            HipBytes::from(bytes(1000)),
+            HipBytes::from(&bytes(1000)[..]),
+        ] {
             b.reserve(0);
             let other = b.clone();
             b.shrink_to_fit();
             assert!(core::ptr::eq(b.as_ptr(), other.as_ptr()), "still shared");
         }
-        let t = TinyByt::from(bytes(1000));
+        let t = TinyBytes::from(bytes(1000));
         let mut t2 = t.clone();
         t2.shrink_to_fit();
         assert!(core::ptr::eq(t.as_ptr(), t2.as_ptr()));
         // part of it: copied, so that the rest may be freed
-        let whole = HipByt::from(bytes(1000));
+        let whole = HipBytes::from(bytes(1000));
         let mut part = whole.slice(100..700);
         part.shrink_to_fit();
         assert!(!core::ptr::eq(
@@ -2002,7 +2005,7 @@ mod perf {
         ));
         assert_eq!(part.capacity(), 600);
         assert_eq!(part, &bytes(700)[100..]);
-        let big = SmallByt::from(bytes(1000));
+        let big = SmallBytes::from(bytes(1000));
         let mut sm = big.clone();
         sm.truncate(600);
         sm.shrink_to_fit();
@@ -2042,17 +2045,17 @@ mod std_conversions {
         let long = "a string long enough for the heap, with padding";
 
         // an adopted `Vec` buffer is handed over, not copied
-        let b = HipByt::from(Vec::from(long.as_bytes()));
+        let b = HipBytes::from(Vec::from(long.as_bytes()));
         let ptr = b.as_ptr();
         let s = String::try_from(b).unwrap();
         assert_eq!(s, long);
         assert_eq!(s.as_ptr(), ptr, "the adopted buffer is reused");
 
         // a thin heap is copied, and the result is still right
-        let thin = HipByt::from(long.as_bytes());
+        let thin = HipBytes::from(long.as_bytes());
         assert_eq!(String::try_from(thin).unwrap(), long);
 
-        let bad = HipByt::from(&b"ok\xff\xfe"[..]);
+        let bad = HipBytes::from(&b"ok\xff\xfe"[..]);
         let err = String::try_from(bad).unwrap_err();
         assert_eq!(err.valid_up_to(), 2);
     }
@@ -2099,20 +2102,20 @@ mod ordering {
 
         let mut want = data.to_vec();
         want.dedup_by(|a, b| *a >> 4 == *b >> 4);
-        let mut got = HipByt::from(&data[..]);
+        let mut got = HipBytes::from(&data[..]);
         got.dedup_by(|a, b| *a >> 4 == *b >> 4);
         assert_eq!(got, want.as_slice(), "agrees with Vec::dedup_by");
         assert_eq!(got.as_slice(), &firsts, "the first of each run survives");
 
-        let mut got = HipByt::from(&data[..]);
+        let mut got = HipBytes::from(&data[..]);
         got.dedup_by_key(|a| *a >> 4);
         assert_eq!(got.as_slice(), &firsts, "same for dedup_by_key");
 
         // every size
-        let mut small = SmallByt::from(&data[..]);
+        let mut small = SmallBytes::from(&data[..]);
         small.dedup_by(|a, b| *a >> 4 == *b >> 4);
         assert_eq!(small.as_slice(), &firsts);
-        let mut tiny = TinyByt::from(&data[..]);
+        let mut tiny = TinyBytes::from(&data[..]);
         tiny.dedup_by_key(|a| *a >> 4);
         assert_eq!(tiny.as_slice(), &firsts);
 
@@ -2121,7 +2124,7 @@ mod ordering {
         let source: Vec<u8> = data.iter().copied().cycle().take(60).collect();
         let mut want = source.clone();
         want.dedup_by(|a, b| *a >> 4 == *b >> 4);
-        let mut borrowed = HipByt::borrowed(&source[..]);
+        let mut borrowed = HipBytes::borrowed(&source[..]);
         assert!(borrowed.is_borrowed());
         borrowed.dedup_by(|a, b| *a >> 4 == *b >> 4);
         assert_eq!(borrowed, want.as_slice());
@@ -2136,12 +2139,12 @@ mod ordering {
     /// changes the answer. A symmetric closure cannot see the difference.
     #[test]
     fn dedup_by_passes_current_then_previous() {
-        let mut got = HipByt::from(&[1u8, 2][..]);
+        let mut got = HipBytes::from(&[1u8, 2][..]);
         got.dedup_by(|a, prev| *a == 2 && *prev == 1);
         assert_eq!(got.as_slice(), &[1], "the pair compares equal");
 
         // the swapped reading would keep both
-        let mut got = HipByt::from(&[1u8, 2][..]);
+        let mut got = HipBytes::from(&[1u8, 2][..]);
         got.dedup_by(|a, prev| *a == 1 && *prev == 2);
         assert_eq!(got.as_slice(), &[1, 2], "not equal under the other order");
     }
@@ -2160,21 +2163,21 @@ mod ordering {
 
         let mut want = data.clone();
         want.sort_by_key(|b| b >> 4);
-        let mut got = HipByt::from(data.clone());
+        let mut got = HipBytes::from(data.clone());
         got.sort_by_key(|b| b >> 4);
         assert_eq!(got, want.as_slice(), "sort_by_key");
         assert_eq!(got.as_slice(), &want, "stable: equal keys keep their order");
 
-        let mut got = HipByt::from(data.clone());
+        let mut got = HipBytes::from(data.clone());
         got.sort_by(|a, b| (a >> 4).cmp(&(b >> 4)));
         assert_eq!(got.as_slice(), want.as_slice(), "sort_by");
 
-        let mut got = HipByt::from(data.clone());
+        let mut got = HipBytes::from(data.clone());
         got.sort_by_cached_key(|b| b >> 4);
         assert_eq!(got.as_slice(), want.as_slice(), "sort_by_cached_key");
 
         // an unstable sort may reorder equals, so only the keys are pinned
-        let mut got = HipByt::from(data.clone());
+        let mut got = HipBytes::from(data.clone());
         got.sort_unstable_by_key(|b| b >> 4);
         assert!(got.is_sorted_by_key(|b| b >> 4));
         assert_eq!(
@@ -2183,7 +2186,7 @@ mod ordering {
         );
 
         // the full sort has no ties: every byte compares
-        let mut got = HipByt::from(data.clone());
+        let mut got = HipBytes::from(data.clone());
         got.sort();
         let mut want_all = data;
         want_all.sort();
@@ -2196,7 +2199,7 @@ mod ordering {
     #[test]
     fn sort_unshares_the_value() {
         let mut data: Vec<u8> = (0..64u8).rev().collect();
-        let shared = HipByt::from(data.clone());
+        let shared = HipBytes::from(data.clone());
         assert!(!shared.is_inline(), "heap value, so the clone shares");
         let mut copy = shared.clone();
         assert_eq!(copy.as_ptr(), shared.as_ptr(), "same buffer before");
@@ -2212,7 +2215,7 @@ mod ordering {
 
         // and a borrowed value is copied the same way
         let borrowed_source: Vec<u8> = (0..64u8).rev().collect();
-        let mut borrowed = HipByt::borrowed(&borrowed_source[..]);
+        let mut borrowed = HipBytes::borrowed(&borrowed_source[..]);
         borrowed.sort_unstable();
         assert_eq!(borrowed.as_slice(), data.as_slice());
         assert_eq!(borrowed_source, (0..64u8).rev().collect::<Vec<u8>>());
@@ -2223,7 +2226,7 @@ mod ordering {
     #[test]
     fn searches_agree_with_slice() {
         let data = [1u8, 2, 2, 2, 3, 5, 5, 8];
-        let b = HipByt::from(&data[..]);
+        let b = HipBytes::from(&data[..]);
         for needle in 0u8..=9 {
             // the index is not specified among duplicates, so assert what the
             // result means instead of asserting the index itself
@@ -2257,7 +2260,7 @@ mod ordering {
         assert!(b.is_sorted_by(|x, y| x <= y));
         assert_eq!(b.is_sorted_by_key(|x| *x), data.is_sorted_by_key(|x| *x));
 
-        let unsorted = HipByt::from(&[2u8, 1][..]);
+        let unsorted = HipBytes::from(&[2u8, 1][..]);
         assert!(!unsorted.is_sorted());
         assert!(!unsorted.is_sorted_by(|x, y| x <= y));
         assert!(!unsorted.is_sorted_by_key(|x| *x));
@@ -2272,7 +2275,7 @@ mod ordering {
         sorted.sort();
 
         for n in 0..data.len() {
-            let mut got = HipByt::from(data.clone());
+            let mut got = HipBytes::from(data.clone());
             let shared = got.clone();
             let (lower, nth, upper) = got.select_nth_unstable_by(n, u8::cmp);
             assert_eq!(*nth, sorted[n], "element at {n}");
@@ -2356,9 +2359,9 @@ mod moved_iterators {
         };
     }
 
-    bytes_case!(hip_byt, HipByt<'_>);
-    bytes_case!(small_byt, SmallByt<'_>);
-    bytes_case!(tiny_byt, TinyByt);
+    bytes_case!(hip_byt, HipBytes<'_>);
+    bytes_case!(small_byt, SmallBytes<'_>);
+    bytes_case!(tiny_byt, TinyBytes);
 
     macro_rules! str_case {
         ($name:ident, $t:ty) => {

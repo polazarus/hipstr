@@ -13,12 +13,12 @@ use core::iter::FusedIterator;
 use core::marker::PhantomData;
 use core::ops::{Range, RangeBounds};
 
-use crate::enc::Utf8;
+use crate::enc::Str;
 use crate::hip::Hip;
 use crate::repr::Repr;
 use crate::slice::range_or_panic;
 
-impl<'a, R: Repr<'a>> Hip<Utf8, R> {
+impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// Decodes UTF-16 little-endian bytes (see `String::from_utf16le`).
     ///
     /// # Errors
@@ -190,7 +190,7 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
     /// ```
     pub fn retain(&mut self, mut f: impl FnMut(char) -> bool) {
         struct Guard<'g, 'a, R: Repr<'a>> {
-            hip: &'g mut Hip<Utf8, R>,
+            hip: &'g mut Hip<Str, R>,
             read: usize,
             write: usize,
             len: usize,
@@ -348,7 +348,7 @@ impl<'a, R: Repr<'a>> Hip<Utf8, R> {
 
 /// Draining iterator returned by [`Hip::drain`] on strings.
 pub struct Drain<'h, 'a, R: Repr<'a>> {
-    hip: &'h mut Hip<Utf8, R>,
+    hip: &'h mut Hip<Str, R>,
     range: Range<usize>,
     front: usize,
     back: usize,
