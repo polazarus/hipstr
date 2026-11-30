@@ -77,6 +77,11 @@ jobs:
       - name: Build
         run: cargo build -v --all-features
 
+      # The benches are `harness = false`, so `cargo test` does not build them,
+      # and the clippy scan no longer lints every target: compile them here.
+      - name: Check benches
+        run: cargo check -v --benches --all-features
+
       # The test suite needs the default families and representations.
       - name: Run tests
         run: |
@@ -163,9 +168,15 @@ jobs:
         with:
           tool: clippy-sarif,sarif-fmt
 
+      # No `--all-targets`: it compiles the test harnesses, so the scan would
+      # also report `#[cfg(test)]` code, `tests/` and `benches/`. The library
+      # is what users compile; tests are linted by their own judgement, and
+      # clippy's `--all-targets` findings there are mostly style
+      # (`many_single_char_names`, `should_panic_without_expect`). The benches
+      # are still compiled, by the step of that name in `build`.
       - name: Run clippy
         run: >
-          cargo clippy --all-targets --all-features --message-format=json
+          cargo clippy --all-features --message-format=json
           | clippy-sarif
           | tee rust-clippy-results.sarif
           | sarif-fmt
