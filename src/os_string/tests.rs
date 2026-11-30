@@ -13,6 +13,67 @@ const A: &str = "A";
 
 const INLINE_CAPACITY: usize = HipOsStr::inline_capacity();
 
+/// `to_ascii_lowercase`/`to_ascii_uppercase` must agree with `OsStr`'s: same
+/// bytes, and no mutation of the source.
+#[test]
+fn test_to_ascii_case() {
+    use alloc::format;
+    use std::ffi::OsStr;
+
+    use crate::{HipOsStr, SmallOsStr, TinyOsStr};
+
+    let long = format!("{}-Art/ÉXAMPLE-{}", "a/long/os/string/", "x".repeat(40));
+    let samples: [&str; 6] = ["", "abc", "Art/ÉXAMPLE", "aBc-123_é", "ÀÉÎ", &long];
+
+    macro_rules! check {
+        ($ty:ty) => {
+            for base in samples {
+                let os = OsStr::new(base);
+                let source = <$ty>::from(base);
+
+                let lower = source.to_ascii_lowercase();
+                assert_eq!(
+                    lower.as_os_str(),
+                    os.to_ascii_lowercase().as_os_str(),
+                    "{} lower on {base:?}",
+                    stringify!($ty)
+                );
+
+                let upper = source.to_ascii_uppercase();
+                assert_eq!(
+                    upper.as_os_str(),
+                    os.to_ascii_uppercase().as_os_str(),
+                    "{} upper on {base:?}",
+                    stringify!($ty)
+                );
+
+                // the source is untouched
+                assert_eq!(source.as_os_str(), os, "{} source", stringify!($ty));
+            }
+        };
+    }
+    check!(HipOsStr);
+    check!(SmallOsStr);
+    check!(TinyOsStr);
+
+    // non-ASCII bytes are left alone (the platform encoding is preserved)
+    let s = HipOsStr::from("aéz");
+    assert_eq!(s.to_ascii_uppercase(), "AéZ");
+    assert_eq!(s.to_ascii_lowercase(), "aéz");
+    assert_eq!(s.to_ascii_uppercase().to_ascii_lowercase(), s, "round trip");
+
+    // a shared value is copied rather than changed in place
+    let shared = HipOsStr::from(long.as_str());
+    let copy = shared.clone();
+    let upper = copy.to_ascii_uppercase();
+    assert_eq!(
+        shared,
+        HipOsStr::from(long.as_str()),
+        "the clone is untouched"
+    );
+    assert_ne!(upper, shared);
+}
+
 #[test]
 fn test_deref() {
     let h = HipOsStr::borrowed("test");

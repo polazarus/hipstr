@@ -300,6 +300,50 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
         unsafe { self.bytes_mut() }.make_ascii_uppercase();
     }
 
+    /// The lowercase ASCII equivalent of this value (see
+    /// [`OsStr::to_ascii_lowercase`]), as a new `HipOsStr` rather than an
+    /// `OsString`.
+    ///
+    /// ASCII letters `A` to `Z` are mapped to `a` to `z`; non-ASCII bytes are
+    /// unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipOsStr;
+    /// let s = HipOsStr::from("Art/ÉXAMPLE");
+    /// assert_eq!(s.to_ascii_lowercase(), "art/Éxample");
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn to_ascii_lowercase(&self) -> Self {
+        let mut result = self.clone();
+        result.make_ascii_lowercase();
+        result
+    }
+
+    /// The uppercase ASCII equivalent of this value (see
+    /// [`OsStr::to_ascii_uppercase`]), as a new `HipOsStr` rather than an
+    /// `OsString`.
+    ///
+    /// ASCII letters `a` to `z` are mapped to `A` to `Z`; non-ASCII bytes are
+    /// unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipOsStr;
+    /// let s = HipOsStr::from("Art/éxample");
+    /// assert_eq!(s.to_ascii_uppercase(), "ART/éXAMPLE");
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn to_ascii_uppercase(&self) -> Self {
+        let mut result = self.clone();
+        result.make_ascii_uppercase();
+        result
+    }
+
     /// The string slice, if valid UTF-8.
     #[inline]
     #[must_use]

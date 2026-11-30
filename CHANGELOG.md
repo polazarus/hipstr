@@ -12,6 +12,12 @@ Notable changes only.
   and `Deref` still gives `str`'s `String`)
 - `HipPath::to_string_lossy` and `HipPath::to_str`, borrowing the path when it
   is valid UTF-8 (they only came from `Path` through `Deref` before)
+- `HipOsStr::to_ascii_lowercase` and `HipOsStr::to_ascii_uppercase`, returning a
+  `HipOsStr` rather than an `OsString` (through `Deref` they used to build an
+  `OsString`)
+- `HipBStr::to_ascii_lowercase`, `to_ascii_uppercase` and the in-place
+  `make_ascii_*`, returning a `HipBStr` rather than a `Vec<u8>`; the family had
+  no case methods of its own
 
 ### Changed
 

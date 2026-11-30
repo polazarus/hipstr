@@ -167,6 +167,8 @@ ALLOC_SLICE_METHODS = {
     "sort_by_key": True,
     "sort_by_cached_key": True,
     "to_vec": False,
+    "to_ascii_lowercase": False,
+    "to_ascii_uppercase": False,
     "concat": False,
     "repeat": False,
     "join": False,

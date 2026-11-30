@@ -170,6 +170,63 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
         unsafe { self.repr_mut() }.to_mut_slice()
     }
 
+    /// Converts ASCII letters to lowercase in place, copying a borrowed or
+    /// shared value first (see `[u8]::make_ascii_lowercase`).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipBStr;
+    /// let mut b = HipBStr::from(b"Art".as_slice());
+    /// b.make_ascii_lowercase();
+    /// assert_eq!(b, "art");
+    /// ```
+    #[inline]
+    pub fn make_ascii_lowercase(&mut self) {
+        // SAFETY: no invariant on bytes
+        unsafe { self.repr_mut() }
+            .to_mut_slice()
+            .make_ascii_lowercase();
+    }
+
+    /// Converts ASCII letters to uppercase in place, copying a borrowed or
+    /// shared value first (see `[u8]::make_ascii_uppercase`).
+    #[inline]
+    pub fn make_ascii_uppercase(&mut self) {
+        // SAFETY: no invariant on bytes
+        unsafe { self.repr_mut() }
+            .to_mut_slice()
+            .make_ascii_uppercase();
+    }
+
+    /// A new `HipBStr` with ASCII letters in lowercase (see
+    /// `[u8]::to_ascii_lowercase`), of this family rather than a `Vec<u8>`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipBStr;
+    /// let b = HipBStr::from("Art/\u{00C9}XAMPLE".as_bytes());
+    /// assert_eq!(b.to_ascii_lowercase(), "art/\u{00C9}xample"); // ASCII only
+    /// ```
+    #[inline]
+    #[must_use]
+    pub fn to_ascii_lowercase(&self) -> Self {
+        let mut result = self.clone();
+        result.make_ascii_lowercase();
+        result
+    }
+
+    /// A new `HipBStr` with ASCII letters in uppercase (see
+    /// `[u8]::to_ascii_uppercase`), of this family rather than a `Vec<u8>`.
+    #[inline]
+    #[must_use]
+    pub fn to_ascii_uppercase(&self) -> Self {
+        let mut result = self.clone();
+        result.make_ascii_uppercase();
+        result
+    }
+
     /// Appends a byte.
     #[inline]
     pub fn push(&mut self, byte: u8) {
@@ -274,6 +331,62 @@ impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    /// The ASCII case methods must agree with the slice's, for every size, and
+    /// leave the source alone.
+    #[test]
+    fn to_ascii_case_matches_slice() {
+        use crate::{HipBStr, SmallBStr, TinyBStr};
+
+        let long = format!("{}-Art/ÉXAMPLE-{}", "a/long/bstr/", "x".repeat(40));
+        let samples: [&[u8]; 6] = [
+            b"",
+            b"abc",
+            b"Art/\xC3\x89XAMPLE",
+            b"aBc-123_\xC3\xA9",
+            b"\xC3\x80\xC3\x89\xC3\x8E",
+            long.as_bytes(),
+        ];
+
+        macro_rules! check {
+            ($ty:ty) => {
+                for bytes in samples {
+                    let source = <$ty>::from(bytes);
+
+                    let lower = source.to_ascii_lowercase();
+                    assert_eq!(
+                        lower.as_bytes(),
+                        bytes.to_ascii_lowercase().as_slice(),
+                        "{} lower on {bytes:?}",
+                        stringify!($ty)
+                    );
+
+                    let upper = source.to_ascii_uppercase();
+                    assert_eq!(
+                        upper.as_bytes(),
+                        bytes.to_ascii_uppercase().as_slice(),
+                        "{} upper on {bytes:?}",
+                        stringify!($ty)
+                    );
+
+                    // in place, and the source of the copy is untouched
+                    let mut mutated = source.clone();
+                    mutated.make_ascii_uppercase();
+                    assert_eq!(mutated, upper);
+                    assert_eq!(source.as_bytes(), bytes, "{} source", stringify!($ty));
+                }
+            };
+        }
+        check!(HipBStr);
+        check!(SmallBStr);
+        check!(TinyBStr);
+
+        // non-ASCII bytes are left alone, and a shared value is copied
+        let shared = HipBStr::from("aéz".as_bytes());
+        let copy = shared.clone();
+        assert_eq!(copy.to_ascii_uppercase(), "AéZ");
+        assert_eq!(shared, HipBStr::from("aéz".as_bytes()));
+    }
+
     use alloc::format;
     use alloc::vec::Vec;
     use core::fmt::Write;
