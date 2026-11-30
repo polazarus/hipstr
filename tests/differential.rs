@@ -84,6 +84,10 @@ enum ByteOp {
     Retain(u8),
     Dedup,
     DedupBy(u8),
+    /// asymmetric predicate: catches a swapped `(current, previous)`
+    DedupByAsym(u8),
+    Sort,
+    SortByKey(u8),
     Extend(Vec<u8>),
     ExtendFromWithin(usize, usize),
     Drain(usize, usize, usize),
@@ -115,6 +119,9 @@ fn byte_op() -> impl Strategy<Value = ByteOp> {
         any::<u8>().prop_map(ByteOp::Retain),
         Just(ByteOp::Dedup),
         any::<u8>().prop_map(ByteOp::DedupBy),
+        any::<u8>().prop_map(ByteOp::DedupByAsym),
+        Just(ByteOp::Sort),
+        any::<u8>().prop_map(ByteOp::SortByKey),
         bytes().prop_map(ByteOp::Extend),
         (n, n).prop_map(|(a, b)| ByteOp::ExtendFromWithin(a, b)),
         (n, n, n).prop_map(|(a, b, k)| ByteOp::Drain(a, b, k)),
@@ -182,6 +189,20 @@ macro_rules! byte_differential {
                         ByteOp::DedupBy(m) => {
                             h.dedup_by(|a, b| (*a & m) == (*b & m));
                             v.dedup_by(|a, b| (*a & m) == (*b & m));
+                        }
+                        ByteOp::DedupByAsym(m) => {
+                            // only the current element is read: swapping the
+                            // two arguments changes the result
+                            h.dedup_by(|a, _| *a & m == 0);
+                            v.dedup_by(|a, _| *a & m == 0);
+                        }
+                        ByteOp::Sort => {
+                            h.sort();
+                            v.sort();
+                        }
+                        ByteOp::SortByKey(m) => {
+                            h.sort_by_key(|b| *b & m);
+                            v.sort_by_key(|b| *b & m);
                         }
                         ByteOp::Extend(d) => {
                             h.extend(d.iter().copied());

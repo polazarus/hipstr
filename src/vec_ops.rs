@@ -317,7 +317,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
             return;
         };
         // the byte at `first + 1` repeats the last kept one
-        self.compact_prev(first + 2, first + 1, |last, b| *b == *last);
+        self.compact_prev(first + 2, first + 1, |b, last| *b == *last);
     }
 
     /// Removes consecutive bytes that map to the same key.
@@ -327,11 +327,13 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
 
     /// Removes consecutive bytes for which `same_bucket(current, previous)`
     /// returns `true` (`previous` is the last byte kept).
-    pub fn dedup_by(&mut self, mut same_bucket: impl FnMut(&mut u8, &mut u8) -> bool) {
+    pub fn dedup_by(&mut self, same_bucket: impl FnMut(&mut u8, &mut u8) -> bool) {
         if self.bytes().len() < 2 {
             return;
         }
-        self.compact_prev(1, 1, |last, b| same_bucket(b, last));
+        // `compact_prev` calls its predicate as `(current, previous)`, which is
+        // the order `Vec::dedup_by` documents: pass it through unchanged
+        self.compact_prev(1, 1, same_bucket);
     }
 
     /// Compacts the bytes from `read` on: each byte for which `keep(byte)`

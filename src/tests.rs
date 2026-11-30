@@ -1769,12 +1769,223 @@ mod perf {
     }
 }
 
+mod ordering {
+    use super::*;
+
+    /// The "which of these equals survives" question: `dedup_by` keeps the
+    /// *first* element of each run, like `Vec`. Byte equality alone cannot see
+    /// it, so the value carries a payload the predicate ignores (low nibble).
+    #[test]
+    fn dedup_keeps_the_first_of_equal_runs() {
+        let data = [0x01u8, 0x02, 0x03, 0x14, 0x15, 0x26, 0x37];
+        let firsts = [0x01u8, 0x14, 0x26, 0x37];
+
+        let mut want = data.to_vec();
+        want.dedup_by(|a, b| *a >> 4 == *b >> 4);
+        let mut got = HipByt::from(&data[..]);
+        got.dedup_by(|a, b| *a >> 4 == *b >> 4);
+        assert_eq!(got, want.as_slice(), "agrees with Vec::dedup_by");
+        assert_eq!(got.as_slice(), &firsts, "the first of each run survives");
+
+        let mut got = HipByt::from(&data[..]);
+        got.dedup_by_key(|a| *a >> 4);
+        assert_eq!(got.as_slice(), &firsts, "same for dedup_by_key");
+
+        // every size
+        let mut small = SmallByt::from(&data[..]);
+        small.dedup_by(|a, b| *a >> 4 == *b >> 4);
+        assert_eq!(small.as_slice(), &firsts);
+        let mut tiny = TinyByt::from(&data[..]);
+        tiny.dedup_by_key(|a| *a >> 4);
+        assert_eq!(tiny.as_slice(), &firsts);
+
+        // a borrowed start (the payload must be heap-sized to borrow):
+        // deduplicating it has to copy first, leaving the source alone
+        let source: Vec<u8> = data.iter().copied().cycle().take(60).collect();
+        let mut want = source.clone();
+        want.dedup_by(|a, b| *a >> 4 == *b >> 4);
+        let mut borrowed = HipByt::borrowed(&source[..]);
+        assert!(borrowed.is_borrowed());
+        borrowed.dedup_by(|a, b| *a >> 4 == *b >> 4);
+        assert_eq!(borrowed, want.as_slice());
+        assert_eq!(
+            source,
+            data.iter().copied().cycle().take(60).collect::<Vec<u8>>()
+        );
+        assert!(!borrowed.is_borrowed(), "copied to compact");
+    }
+
+    /// The predicate receives `(current, previous)`, in that order: a swap
+    /// changes the answer. A symmetric closure cannot see the difference.
+    #[test]
+    fn dedup_by_passes_current_then_previous() {
+        let mut got = HipByt::from(&[1u8, 2][..]);
+        got.dedup_by(|a, prev| *a == 2 && *prev == 1);
+        assert_eq!(got.as_slice(), &[1], "the pair compares equal");
+
+        // the swapped reading would keep both
+        let mut got = HipByt::from(&[1u8, 2][..]);
+        got.dedup_by(|a, prev| *a == 1 && *prev == 2);
+        assert_eq!(got.as_slice(), &[1, 2], "not equal under the other order");
+    }
+
+    /// Stable sorts keep elements with equal keys in their original order.
+    /// `Vec`'s stable sort is the reference.
+    ///
+    /// The payload has to be long enough to matter: under 20 elements std's
+    /// *unstable* sort is an insertion sort, which never reorders equals, so a
+    /// short sample would pass for an unstable implementation too.
+    #[test]
+    fn stable_sorts_preserve_the_order_of_equals() {
+        // 64 bytes, four keys, payload in the low nibble, shuffled by a fixed
+        // permutation so equal keys are not adjacent
+        let data: Vec<u8> = (0..64u8).map(|i| ((i % 4) << 4) | (i & 0x0f)).collect();
+
+        let mut want = data.clone();
+        want.sort_by_key(|b| b >> 4);
+        let mut got = HipByt::from(data.clone());
+        got.sort_by_key(|b| b >> 4);
+        assert_eq!(got, want.as_slice(), "sort_by_key");
+        assert_eq!(got.as_slice(), &want, "stable: equal keys keep their order");
+
+        let mut got = HipByt::from(data.clone());
+        got.sort_by(|a, b| (a >> 4).cmp(&(b >> 4)));
+        assert_eq!(got.as_slice(), want.as_slice(), "sort_by");
+
+        let mut got = HipByt::from(data.clone());
+        got.sort_by_cached_key(|b| b >> 4);
+        assert_eq!(got.as_slice(), want.as_slice(), "sort_by_cached_key");
+
+        // an unstable sort may reorder equals, so only the keys are pinned
+        let mut got = HipByt::from(data.clone());
+        got.sort_unstable_by_key(|b| b >> 4);
+        assert!(got.is_sorted_by_key(|b| b >> 4));
+        assert_eq!(
+            got.as_slice().iter().map(|b| b >> 4).collect::<Vec<u8>>(),
+            want.as_slice().iter().map(|b| b >> 4).collect::<Vec<u8>>()
+        );
+
+        // the full sort has no ties: every byte compares
+        let mut got = HipByt::from(data.clone());
+        got.sort();
+        let mut want_all = data.clone();
+        want_all.sort();
+        assert_eq!(got, want_all.as_slice());
+    }
+
+    /// Sorting goes through the copy-on-write `DerefMut`: a clone is untouched.
+    /// The payload must be heap-sized (above the inline capacity), or both
+    /// handles keep their own inline buffer and there is nothing to share.
+    #[test]
+    fn sort_unshares_the_value() {
+        let mut data: Vec<u8> = (0..64u8).rev().collect();
+        let shared = HipByt::from(data.clone());
+        assert!(!shared.is_inline(), "heap value, so the clone shares");
+        let mut copy = shared.clone();
+        assert_eq!(copy.as_ptr(), shared.as_ptr(), "same buffer before");
+
+        copy.sort();
+        data.sort();
+        assert_eq!(copy.as_slice(), data.as_slice());
+        assert_eq!(
+            shared.as_slice(),
+            data.iter().rev().copied().collect::<Vec<u8>>().as_slice()
+        );
+        assert_ne!(copy.as_ptr(), shared.as_ptr(), "unshared");
+
+        // and a borrowed value is copied the same way
+        let borrowed_source: Vec<u8> = (0..64u8).rev().collect();
+        let mut borrowed = HipByt::borrowed(&borrowed_source[..]);
+        borrowed.sort_unstable();
+        assert_eq!(borrowed.as_slice(), data.as_slice());
+        assert_eq!(borrowed_source, (0..64u8).rev().collect::<Vec<u8>>());
+    }
+
+    /// Searches over duplicates agree with the slice's, including where the
+    /// boundary lands.
+    #[test]
+    fn searches_agree_with_slice() {
+        let data = [1u8, 2, 2, 2, 3, 5, 5, 8];
+        let b = HipByt::from(&data[..]);
+        for needle in 0u8..=9 {
+            // the index is not specified among duplicates, so assert what the
+            // result means instead of asserting the index itself
+            match b.binary_search(&needle) {
+                Ok(i) => assert_eq!(b[i], needle, "found index holds the needle"),
+                Err(i) => assert_eq!(
+                    i,
+                    b.partition_point(|&x| x < needle),
+                    "insertion point for {needle}"
+                ),
+            }
+            assert_eq!(
+                b.binary_search(&needle).is_ok(),
+                data.binary_search(&needle).is_ok()
+            );
+            assert_eq!(
+                b.partition_point(|&x| x < needle),
+                data.partition_point(|&x| x < needle),
+                "partition_point({needle})"
+            );
+            assert_eq!(
+                b.binary_search_by(|x| x.cmp(&needle)).is_ok(),
+                data.binary_search(&needle).is_ok()
+            );
+            assert_eq!(
+                b.binary_search_by_key(&needle, |x| *x).is_ok(),
+                data.binary_search(&needle).is_ok()
+            );
+        }
+        assert!(b.is_sorted());
+        assert!(b.is_sorted_by(|x, y| x <= y));
+        assert_eq!(b.is_sorted_by_key(|x| *x), data.is_sorted_by_key(|x| *x));
+
+        let unsorted = HipByt::from(&[2u8, 1][..]);
+        assert!(!unsorted.is_sorted());
+        assert!(!unsorted.is_sorted_by(|x, y| x <= y));
+        assert!(!unsorted.is_sorted_by_key(|x| *x));
+    }
+
+    /// `select_nth_unstable_by` only guarantees what is at `n`; the partitions
+    /// are checked by their properties, not by their order.
+    #[test]
+    fn select_nth_puts_the_right_element_at_n() {
+        let data: Vec<u8> = alloc::vec![0x31, 0x12, 0x21, 0x13, 0x22, 0x11, 0x33];
+        let mut sorted = data.clone();
+        sorted.sort();
+
+        for n in 0..data.len() {
+            let mut got = HipByt::from(data.clone());
+            let shared = got.clone();
+            let (lower, nth, upper) = got.select_nth_unstable_by(n, |a, b| a.cmp(b));
+            assert_eq!(*nth, sorted[n], "element at {n}");
+            assert!(lower.iter().all(|&x| x <= sorted[n]), "lower at {n}");
+            assert!(upper.iter().all(|&x| x >= sorted[n]), "upper at {n}");
+
+            let mut all: Vec<u8> = lower
+                .iter()
+                .chain(core::iter::once(&*nth))
+                .chain(upper.iter())
+                .copied()
+                .collect();
+            all.sort();
+            assert_eq!(all, sorted, "the multiset is preserved at {n}");
+
+            // the value itself holds the permutation, and the clone it shared
+            // its buffer with is untouched
+            assert_eq!(got.as_slice()[n], sorted[n]);
+            assert_eq!(shared.as_slice(), data.as_slice(), "unshared");
+        }
+    }
+}
+
 /// Borrowing iterators (`drain`, `splice`, `extract_if`, `String`-style
 /// `drain`) over every representation, inline and heap, moved between calls.
 ///
 /// Inline bytes live in the value itself, so a pointer cached by an iterator
 /// is invalidated when the iterator (holding `&mut` to the value) is moved:
 /// Miri reports that as undefined behaviour. Run under Miri.
+
 mod moved_iterators {
     use alloc::borrow::ToOwned;
     use alloc::vec;
