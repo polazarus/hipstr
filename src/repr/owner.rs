@@ -21,7 +21,7 @@ use core::mem::{ManuallyDrop, transmute};
 use core::ptr::NonNull;
 
 use super::HeapKind;
-use crate::backend::{Backend, Counter, UpdateResult};
+use crate::backend::{Backend, CounterOps, UpdateResult};
 use crate::common::header::{Header, ThinHeader};
 use crate::common::tagged_pointer::TaggedPointer;
 use crate::thin::{self, TryReserveError, TryReserveErrorKind};

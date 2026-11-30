@@ -173,6 +173,15 @@
     clippy::redundant_pub_crate,
     reason = "crate-internal items are marked `pub(crate)`, not `pub`"
 )]
+// `Counter` and `Recode` are public markers whose operations live in
+// crate-private traits (`CounterOps`, `RecodeOps`): that keeps the methods out
+// of the documented API, seals the traits, and still lets a `C: Counter` bound
+// call them (a bound implies its supertraits).
+#![allow(
+    private_bounds,
+    private_interfaces,
+    reason = "the operations are behind crate-private supertraits"
+)]
 #![warn(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 // Narrower feature sets leave internal helpers unused; the full set (the

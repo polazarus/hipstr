@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 
-use crate::backend::{Backend, Counter, UpdateResult};
+use crate::backend::{Backend, CounterOps, UpdateResult};
 use crate::common::header::ThinHeader;
 use crate::common::tagged_pointer::TaggedPointer;
 use crate::thin::TryReserveError;

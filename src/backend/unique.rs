@@ -1,6 +1,7 @@
 use const_default::ConstDefault;
 
-use super::{Counter, Sealed, UpdateResult};
+use super::CounterOps;
+use super::{Sealed, UpdateResult};
 use crate::common::ZeroUsize;
 
 /// Fake counter for unique smart pointers.
@@ -20,7 +21,7 @@ impl ConstDefault for One {
 
 impl Sealed for One {}
 
-unsafe impl Counter for One {
+unsafe impl CounterOps for One {
     #[inline]
     fn incr(&self) -> UpdateResult {
         UpdateResult::Overflow

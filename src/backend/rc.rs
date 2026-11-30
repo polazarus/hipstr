@@ -5,13 +5,14 @@ use core::panic::RefUnwindSafe;
 
 use const_default::ConstDefault;
 
-use super::{Counter, UpdateResult};
+use super::CounterOps;
+use super::UpdateResult;
 
 /// Non-atomic (thread-unsafe) counter.
 #[repr(transparent)]
 pub struct Count(pub(crate) Cell<usize>);
 
-unsafe impl Counter for Count {
+unsafe impl CounterOps for Count {
     #[inline]
     fn incr(&self) -> UpdateResult {
         self.0
