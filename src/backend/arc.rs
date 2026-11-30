@@ -6,13 +6,14 @@ use const_default::ConstDefault;
 #[cfg(all(loom, feature = "loom"))]
 use loom::sync::atomic::{AtomicUsize, Ordering, fence};
 
-use super::{Counter, UpdateResult};
+use super::CounterOps;
+use super::UpdateResult;
 
 /// Atomic (thread-safe) counter.
 #[repr(transparent)]
 pub struct AtomicCount(pub(crate) AtomicUsize);
 
-unsafe impl Counter for AtomicCount {
+unsafe impl CounterOps for AtomicCount {
     #[inline]
     fn decr(&self) -> UpdateResult {
         let old_value = self.0.fetch_sub(1, Ordering::Release);

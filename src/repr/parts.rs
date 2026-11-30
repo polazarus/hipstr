@@ -26,7 +26,7 @@ use core::ptr::NonNull;
 use super::Repr;
 #[cfg(feature = "hip")]
 use super::owner::Owner;
-use crate::backend::{Backend, Counter, UpdateResult};
+use crate::backend::{Backend, CounterOps, UpdateResult};
 
 /// A thin buffer of a backend.
 pub(crate) type ThinBase<B> = crate::thin::Base<<B as Backend>::Counter>;

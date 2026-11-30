@@ -12,6 +12,10 @@ Notable changes only.
   returning a foreign piece panicked)
 - **breaking**: `pattern::Adopt` is no longer part of the public API (sealed
   and `#[doc(hidden)]`): it is internal to the pattern iterators
+- **breaking**: `backend::Counter` is a marker now: `incr`, `decr` and
+  `is_unique` moved to a crate-internal `CounterOps`, which is its supertrait
+  and therefore also its seal (no separate sealed trait). A `C: Counter` bound
+  still exposes the methods; nothing but the marker appears in the API
 - faster clones of thread-safe values: the reference count is incremented
   like std's `Arc` (a clone+drop was up to ~30% slower on one thread, ~50%
   with 4)

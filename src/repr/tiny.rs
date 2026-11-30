@@ -262,7 +262,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
             Parts::Thin(view)
                 if view.start == 0
                     && (len == view.base.len()
-                        || crate::backend::Counter::is_unique(view.base.prefix())) =>
+                        || crate::backend::CounterOps::is_unique(view.base.prefix())) =>
             {
                 view.base.0
             }

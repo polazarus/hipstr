@@ -73,19 +73,23 @@ pub enum UpdateResult {
     Overflow,
 }
 
-/// Trait for a basic reference counter.
+/// Marker for a reference counter.
 ///
-/// This trait is sealed and cannot be implemented outside this crate.
+/// Sealed by `CounterOps`, its crate-private supertrait, which holds the
+/// operations: nothing but the marker appears in the API, and the trait cannot
+/// be implemented outside this crate.
+pub unsafe trait Counter: CounterOps + InitPrefix + 'static {}
+
+/// The operations of a [`Counter`] (crate-internal: the marker is what the
+/// public API names).
 ///
 /// # Safety
 ///
-/// Implementors of this trait must ensure that the counter behaves correctly
-/// according to the semantics described in each method's documentation. This
-/// includes proper handling of increments and decrements, as well as ensuring
-/// that the `get` and `set` methods reflect the current state of the counter
-/// accurately. Failure to uphold these guarantees may lead to undefined
-/// behavior in smart pointer implementations that rely on this trait.
-pub unsafe trait Counter: InitPrefix + 'static {
+/// Implementors must ensure the counter behaves correctly according to the
+/// semantics described in each method's documentation, and that the state it
+/// reports reflects reality; failure to do so may cause undefined behaviour in
+/// the smart pointers that rely on it.
+pub(crate) unsafe trait CounterOps {
     /// Tries to increment the counter.
     ///
     /// In case of atomics, the [`Ordering::Release`] semantics is expected on the write.
@@ -107,3 +111,5 @@ pub unsafe trait Counter: InitPrefix + 'static {
     /// [`Ordering::Acquire`]: core::sync::atomic::Ordering
     fn is_unique(&self) -> bool;
 }
+
+unsafe impl<T: CounterOps + InitPrefix + 'static> Counter for T {}
