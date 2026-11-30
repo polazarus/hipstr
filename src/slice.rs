@@ -256,18 +256,6 @@ impl<E: Encoding, B: Backend> Hip<E, Wide<'_, B>> {
         unsafe { Self::from_repr(self.repr().slice(range)) }
     }
 
-    /// Range of `sub` within `self`, if `sub` points inside `self`.
-    fn range_of(&self, sub: &E::Slice) -> Option<Range<usize>> {
-        let outer = self.bytes().as_ptr_range();
-        let inner = E::as_bytes(sub).as_ptr_range();
-        if outer.start <= inner.start && inner.end <= outer.end {
-            let start = inner.start as usize - outer.start as usize;
-            Some(start..start + E::as_bytes(sub).len())
-        } else {
-            None
-        }
-    }
-
     /// Extracts a slice as its own `HipStr` based on the given subslice `&str`.
     ///
     /// # Panics
@@ -309,10 +297,12 @@ impl<E: Encoding, B: Backend> Hip<E, Wide<'_, B>> {
     /// ```
     #[must_use]
     pub fn try_slice_ref(&self, sub: &E::Slice) -> Option<Self> {
-        let range = self.range_of(sub)?;
+        // the standard library answers the containment question; its range is
+        // the `ops::Range` the slicing below takes
+        let range = self.bytes().subslice_range(E::as_bytes(sub))?;
         // SAFETY: in bounds, and `sub` is a valid `E::Slice` so its bounds are
         // valid cut points
-        Some(unsafe { self.slice_bytes(range) })
+        Some(unsafe { self.slice_bytes(range.into()) })
     }
 
     /// Like [`slice_ref`](Self::slice_ref) without checking that `sub`
@@ -325,7 +315,8 @@ impl<E: Encoding, B: Backend> Hip<E, Wide<'_, B>> {
     pub unsafe fn slice_ref_unchecked(&self, sub: &E::Slice) -> Self {
         let outer = self.bytes().as_ptr();
         let inner = E::as_bytes(sub);
-        let start = inner.as_ptr() as usize - outer as usize;
+        // SAFETY: `inner` points inside `self` (precondition)
+        let start = unsafe { inner.as_ptr().byte_offset_from_unsigned(outer) };
         // SAFETY: precondition
         unsafe { self.slice_bytes(start..start + inner.len()) }
     }
