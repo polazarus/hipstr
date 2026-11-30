@@ -6,6 +6,11 @@ Notable changes only.
 
 ### Added
 
+- conversions to std's owned types that were missing: `From<HipStr>` for
+  `Box<[u8]>` (`str::into_boxed_bytes`'s analogue), `TryFrom<HipByt>` for
+  `String` (std's `TryFrom<Vec<u8>> for String`, reusing an adopted buffer),
+  and, for `bstr` byte strings, `From<HipBStr>` for `Box<[u8]>`, `Arc<[u8]>`
+  and `Rc<[u8]>`, which only the plain byte family had
 - `HipStr::replace` and `HipStr::replacen`, taking the crate's own patterns:
   for `HipStr`, `SmallStr` and `TinyStr` when the `hip` representation is
   enabled (the pattern module needs it; without `hip` there is no `HipStr`,
