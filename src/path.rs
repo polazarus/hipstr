@@ -319,7 +319,13 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     fn offset_after(&self, piece: &OsStr) -> usize {
         let outer = self.as_os_str().as_encoded_bytes();
         let inner = piece.as_encoded_bytes();
-        inner.as_ptr() as usize - outer.as_ptr() as usize + inner.len()
+        // SAFETY: `piece` is a subslice of this path (`file_name` and
+        // `file_stem` return subslices of their input), so both pointers are
+        // in the same allocation and `inner` starts at or after `outer`. Unlike
+        // subtracting addresses, this states that precondition and lets Miri
+        // check it.
+        let start = unsafe { inner.as_ptr().byte_offset_from_unsigned(outer.as_ptr()) };
+        start + inner.len()
     }
 
     /// Converts into a `String` if valid UTF-8 (see `PathBuf::into_string`).
