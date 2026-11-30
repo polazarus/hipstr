@@ -69,7 +69,7 @@ impl<B: Backend> Tiny<B> {
     }
 
     #[inline]
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self::from_inline(Inline::new())
     }
 
@@ -79,30 +79,30 @@ impl<B: Backend> Tiny<B> {
     ///
     /// Panics if `slice` is longer than the inline capacity.
     #[inline]
-    pub const fn inline_copy(slice: &[u8]) -> Self {
+    pub(crate) const fn inline_copy(slice: &[u8]) -> Self {
         assert!(slice.len() <= Inline::CAPACITY, "too long to be inlined");
         Self::from_inline(Inline::from_slice_copy(slice))
     }
 
     #[inline]
-    pub const fn is_inline(&self) -> bool {
+    pub(crate) const fn is_inline(&self) -> bool {
         super::word_bits(&self.word) & 1 == 1
     }
 
     /// Always `false`: this representation never borrows.
     #[inline]
-    pub const fn is_borrowed(&self) -> bool {
+    pub(crate) const fn is_borrowed(&self) -> bool {
         false
     }
 
     #[inline]
-    pub const fn is_heap(&self) -> bool {
+    pub(crate) const fn is_heap(&self) -> bool {
         !self.is_inline()
     }
 
     /// Always `None`: this representation never borrows.
     #[inline]
-    pub const fn borrowed_slice<'a>(&self) -> Option<&'a [u8]> {
+    pub(crate) const fn borrowed_slice<'a>(&self) -> Option<&'a [u8]> {
         None
     }
 
@@ -150,7 +150,7 @@ impl<B: Backend> Tiny<B> {
     }
 
     #[inline]
-    pub const fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         if self.is_inline() {
             self.inline().len()
         } else {
@@ -159,12 +159,13 @@ impl<B: Backend> Tiny<B> {
     }
 
     #[inline]
-    pub const fn is_empty(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     #[inline]
-    pub const fn as_slice(&self) -> &[u8] {
+    pub(crate) const fn as_slice(&self) -> &[u8] {
         if self.is_inline() {
             self.inline().as_slice()
         } else {

@@ -7,7 +7,7 @@ use const_default::ConstDefault;
 
 use super::{TryReserveError, TryReserveErrorKind, unwrap_or_oom};
 use crate::backend::InitPrefix;
-pub use crate::common::header::ThinHeader as Header;
+pub(crate) use crate::common::header::ThinHeader as Header;
 use crate::common::tagged_pointer::TaggedPointer;
 
 /// Tag for the tagged pointer in `Base`.
@@ -25,7 +25,7 @@ const MIN_CAPACITY: usize = size_of::<usize>();
 
 /// A thin heap byte buffer: one allocation, the header then the bytes.
 #[repr(transparent)]
-pub struct Base<P>(pub(crate) TaggedPointer<Header<P>, TAG>);
+pub(crate) struct Base<P>(pub(crate) TaggedPointer<Header<P>, TAG>);
 
 impl<P> ConstDefault for Base<P> {
     const DEFAULT: Self = Self::new();
@@ -96,13 +96,13 @@ impl<P> Base<P> {
     /// Returns a new empty thin vector, with no actual allocation, that is, the
     /// underlying pointer is null.
     #[inline]
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self(TaggedPointer::NULL)
     }
 
     /// Returns a new thin vector with the given capacity, that is, with an actual allocation if the capacity is non-zero.
     #[inline]
-    pub const fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         if let Some(header) = self.header() {
             header.len
         } else {
@@ -117,7 +117,7 @@ impl<P> Base<P> {
     /// The caller must ensure that `len` does not exceed the current capacity and that the new
     /// elements are properly initialized.
     #[cfg_attr(debug_assertions, track_caller)]
-    pub const unsafe fn set_len(&mut self, len: usize) {
+    pub(crate) const unsafe fn set_len(&mut self, len: usize) {
         if let Some(header) = self.header_mut() {
             assert!(len <= header.cap, "length exceeds capacity");
             header.len = len;
@@ -128,7 +128,7 @@ impl<P> Base<P> {
 
     /// Returns the capacity of the vector, that is, the maximum number of elements it can hold without reallocating.
     #[inline]
-    pub const fn capacity(&self) -> usize {
+    pub(crate) const fn capacity(&self) -> usize {
         if let Some(header) = self.header() {
             header.cap
         } else {
@@ -142,7 +142,7 @@ impl<P> Base<P> {
     /// Note that the pointer is guaranteed to be non-null.
     #[inline]
     #[allow(dead_code, reason = "the read-only twin of `as_mut_ptr`")]
-    pub const fn as_ptr(&self) -> *const u8 {
+    pub(crate) const fn as_ptr(&self) -> *const u8 {
         if let Some(header) = self.0.as_non_null() {
             unsafe { Header::data(header).as_ptr().cast_const() }
         } else {
@@ -155,7 +155,7 @@ impl<P> Base<P> {
     ///
     /// Note that the pointer is guaranteed to be non-null.
     #[inline]
-    pub const fn as_mut_ptr(&mut self) -> *mut u8 {
+    pub(crate) const fn as_mut_ptr(&mut self) -> *mut u8 {
         if let Some(header) = self.0.as_non_null() {
             unsafe { Header::data(header).as_ptr() }
         } else {
@@ -170,7 +170,7 @@ impl<P> Base<P> {
     /// The caller must ensure that the vector is not used after this method is called, and that the
     /// allocation is not dropped elsewhere, to avoid double free or use after free.
     #[inline]
-    pub unsafe fn drop_container(&mut self) {
+    pub(crate) unsafe fn drop_container(&mut self) {
         if let Some(header) = self.0.as_non_null()
             && let Some((layout, _)) = Header::<P>::layout(unsafe { header.as_ref().cap })
         {
@@ -193,7 +193,7 @@ impl<P> Base<P>
 where
     P: InitPrefix,
 {
-    pub fn try_with_capacity(capacity: usize) -> Result<Self, TryReserveError> {
+    pub(crate) fn try_with_capacity(capacity: usize) -> Result<Self, TryReserveError> {
         if capacity == 0 {
             return Ok(Self::new());
         }
@@ -214,7 +214,7 @@ where
         Ok(Self(header_ptr.into()))
     }
 
-    pub fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
+    pub(crate) fn try_reserve(&mut self, additional: usize) -> Result<(), TryReserveError> {
         let old_cap = self.capacity();
         let len = self.len();
 
@@ -236,7 +236,7 @@ where
         Ok(())
     }
 
-    pub unsafe fn try_realloc(&mut self, new_cap: usize) -> Result<(), TryReserveError> {
+    pub(crate) unsafe fn try_realloc(&mut self, new_cap: usize) -> Result<(), TryReserveError> {
         if new_cap == 0 {
             // SAFETY: replaced right away
             unsafe { self.drop_container() };
@@ -271,7 +271,7 @@ where
     }
 
     /// Copies `slice` into a new allocation (none when empty).
-    pub fn from_slice_copy(slice: &[u8]) -> Self
+    pub(crate) fn from_slice_copy(slice: &[u8]) -> Self
     where
         P: InitPrefix,
     {

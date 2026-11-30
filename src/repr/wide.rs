@@ -95,7 +95,7 @@ impl<'a, B: Backend> Wide<'a, B> {
     }
 
     #[inline]
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self::from_inline(Inline::new())
     }
 
@@ -103,7 +103,7 @@ impl<'a, B: Backend> Wide<'a, B> {
     ///
     /// Unlike the other representations, empty slices stay borrowed.
     #[inline]
-    pub const fn borrowed(slice: &'a [u8]) -> Self {
+    pub(crate) const fn borrowed(slice: &'a [u8]) -> Self {
         Self::from_sliced(Sliced {
             owner: Owner::NONE,
             slice: NonNull::from_ref(slice),
@@ -116,29 +116,29 @@ impl<'a, B: Backend> Wide<'a, B> {
     ///
     /// Panics if `slice` is longer than the inline capacity.
     #[inline]
-    pub const fn inline_copy(slice: &[u8]) -> Self {
+    pub(crate) const fn inline_copy(slice: &[u8]) -> Self {
         assert!(slice.len() <= Inline::CAPACITY, "too long to be inlined");
         Self::from_inline(Inline::from_slice_copy(slice))
     }
 
     #[inline]
-    pub const fn is_inline(&self) -> bool {
+    pub(crate) const fn is_inline(&self) -> bool {
         super::word_bits(&self.pivot.lsw) & 1 == 1
     }
 
     #[inline]
-    pub const fn is_borrowed(&self) -> bool {
+    pub(crate) const fn is_borrowed(&self) -> bool {
         !self.is_inline() && self.sliced().owner.is_none()
     }
 
     #[inline]
-    pub const fn is_heap(&self) -> bool {
+    pub(crate) const fn is_heap(&self) -> bool {
         !self.is_inline() && self.sliced().owner.is_some()
     }
 
     /// The borrowed slice, with its full lifetime, if borrowed.
     #[inline]
-    pub const fn borrowed_slice(&self) -> Option<&'a [u8]> {
+    pub(crate) const fn borrowed_slice(&self) -> Option<&'a [u8]> {
         if self.is_borrowed() {
             // SAFETY: borrowed case, the slice is valid for `'a`
             Some(unsafe { self.sliced().slice.as_ref() })
@@ -176,7 +176,7 @@ impl<'a, B: Backend> Wide<'a, B> {
     }
 
     #[inline]
-    pub const fn as_slice(&self) -> &[u8] {
+    pub(crate) const fn as_slice(&self) -> &[u8] {
         if self.is_inline() {
             self.inline().as_slice()
         } else {
@@ -186,7 +186,7 @@ impl<'a, B: Backend> Wide<'a, B> {
     }
 
     #[inline]
-    pub const fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         if self.is_inline() {
             self.inline().len()
         } else {
@@ -195,7 +195,8 @@ impl<'a, B: Backend> Wide<'a, B> {
     }
 
     #[inline]
-    pub const fn is_empty(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
@@ -204,7 +205,7 @@ impl<'a, B: Backend> Wide<'a, B> {
     /// # Panics
     ///
     /// Panics if the range is out of bounds.
-    pub fn slice(&self, range: core::ops::Range<usize>) -> Self {
+    pub(crate) fn slice(&self, range: core::ops::Range<usize>) -> Self {
         let start = range.start;
         let sub = &self.as_slice()[range];
         if self.is_inline() || (self.is_heap() && sub.len() <= Inline::CAPACITY) {
