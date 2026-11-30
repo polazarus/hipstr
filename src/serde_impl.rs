@@ -18,6 +18,14 @@ use super::enc::{Bytes, Str};
 use super::hip::Hip;
 use super::repr::Repr;
 
+/// The vocabulary the serialization modules below share.
+mod prelude {
+    pub(super) use super::{
+        Bytes, BytesVisitor, Deserialize, Deserializer, Error, Hip, PhantomData, Repr, SeqAccess,
+        Serialize, Serializer, Str, StrVisitor, Unexpected, Visitor, fmt,
+    };
+}
+
 // ----- strings -----
 
 #[cfg(feature = "str")]
@@ -61,7 +69,7 @@ macro_rules! str_visits {
     };
 }
 
-impl<'de, 'a, R: Repr<'a>> Visitor<'de> for StrVisitor<R, false> {
+impl<'a, R: Repr<'a>> Visitor<'_> for StrVisitor<R, false> {
     type Value = Hip<Str, R>;
     str_visits!();
 }
@@ -92,7 +100,7 @@ impl<'de, 'a, R: Repr<'a>> Deserialize<'de> for Hip<Str, R> {
 
 /// `serde` helpers for strings.
 pub mod string {
-    use super::*;
+    use super::prelude::*;
 
     /// Deserializes a string, borrowing from the input when possible.
     ///
@@ -189,7 +197,7 @@ impl<'de, 'a, R: Repr<'a>> Deserialize<'de> for Hip<Bytes, R> {
 
 /// `serde` helpers for byte strings.
 pub mod bytes {
-    use super::*;
+    use super::prelude::*;
 
     /// Deserializes bytes, borrowing from the input when possible.
     ///
@@ -254,7 +262,7 @@ impl<'de, 'a, R: Repr<'a>> Deserialize<'de> for Hip<crate::enc::CStr, R> {
 mod os {
     use std::ffi::OsString;
 
-    use super::*;
+    use super::prelude::*;
     use crate::enc;
 
     impl<'a, R: Repr<'a>> Serialize for Hip<enc::OsStr, R> {
@@ -295,7 +303,7 @@ mod os {
 /// `serde` helpers for paths.
 #[cfg(feature = "path")]
 pub mod path {
-    use super::*;
+    use super::prelude::*;
     use crate::enc;
 
     /// Deserializes a path, borrowing from the input when possible.
@@ -323,7 +331,7 @@ pub mod path {
 /// Inline values serialize like the matching `Hip` types and deserialize
 /// without allocating: input longer than the capacity is an error.
 mod inline {
-    use super::*;
+    use super::prelude::*;
     use crate::enc::{self, Encoding};
     use crate::inline::Inline;
 
@@ -490,7 +498,8 @@ mod inline {
         use std::ffi::OsString;
         use std::path::Path;
 
-        use super::*;
+        use super::super::prelude::*;
+        use super::{Inline, InlineVisitor, enc};
 
         /// Like `OsStr` (the platform's own format).
         impl<const N: usize> Serialize for Inline<enc::OsStr, N> {

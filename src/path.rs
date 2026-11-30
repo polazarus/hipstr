@@ -384,7 +384,7 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     /// ```
     #[inline]
     #[must_use]
-    pub fn into_os_str(self) -> Hip<enc::OsStr, R> {
+    pub const fn into_os_str(self) -> Hip<enc::OsStr, R> {
         // SAFETY: same encoding of bytes
         unsafe { Hip::from_repr(self.into_repr()) }
     }

@@ -198,7 +198,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
             (&raw mut self.0)
                 .cast::<u8>()
                 .add(Self::LEN_OFFSET)
-                .write(Self::tag(len))
+                .write(Self::tag(len));
         };
     }
 

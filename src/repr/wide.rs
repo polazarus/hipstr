@@ -447,13 +447,18 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         self.len()
     }
 
+    #[expect(
+        clippy::suspicious_operation_groupings,
+        reason = "the slice's start is compared with the owner's data start on purpose: that is what tells a whole allocation from a suffix"
+    )]
     fn into_vec(self) -> Vec<u8> {
         if !self.is_inline() {
             let sliced = *self.sliced();
-            if sliced.owner.is_some()
+            // the whole allocation is this value: unique, and not a suffix
+            let whole = sliced.owner.is_some()
                 && sliced.owner.is_unique()
-                && sliced.slice.cast() == sliced.owner.data()
-            {
+                && sliced.slice.cast() == sliced.owner.data();
+            if whole {
                 let this = core::mem::ManuallyDrop::new(self);
                 return sliced.owner.into_vec_prefix(this.len());
             }

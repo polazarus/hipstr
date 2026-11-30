@@ -21,6 +21,13 @@ use super::enc::{Bytes, Str};
 use super::hip::Hip;
 use super::repr::Repr;
 
+/// The vocabulary the impl modules below share.
+mod prelude {
+    pub(super) use super::{
+        BorshDeserialize, BorshSerialize, Bytes, Error, ErrorKind, Str, ToString, io,
+    };
+}
+
 #[cfg(feature = "bytes")]
 impl<'a, R: Repr<'a>> BorshSerialize for Hip<Bytes, R> {
     #[inline]
@@ -94,7 +101,7 @@ impl<'a, R: Repr<'a>> BorshDeserialize for Hip<crate::enc::CStr, R> {
 /// Inline values: same format; decoding reads into a fixed buffer, without
 /// allocating, and rejects a length prefix beyond the capacity before reading.
 mod inline {
-    use super::*;
+    use super::prelude::*;
     use crate::enc::{self, Encoding};
     use crate::inline::Inline;
 

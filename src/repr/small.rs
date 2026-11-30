@@ -69,6 +69,10 @@ struct Split<W: Copy> {
 }
 
 impl<W: Copy> Copy for Split<W> {}
+#[expect(
+    clippy::expl_impl_clone_on_copy,
+    reason = "a derive would require `W: Clone`; the manual impl needs only `W: Copy`"
+)]
 impl<W: Copy> Clone for Split<W> {
     fn clone(&self) -> Self {
         *self
@@ -485,6 +489,10 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
         self.tag() == Tag::Heap && self.len() < self.heap().w0.len()
     }
 
+    #[expect(
+        clippy::transmute_ptr_to_ptr,
+        reason = "this view is reached the way the `const` accessors above reach theirs, and a pointer cast needs a dereference they cannot do; the layout equality is asserted in the `const _` block"
+    )]
     fn shrink_view(&mut self, len: usize) -> bool {
         match self.tag() {
             Tag::Inline => false,
