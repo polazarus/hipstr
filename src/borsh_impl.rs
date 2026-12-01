@@ -7,7 +7,8 @@
 //! borsh itself).
 //!
 //! Decoding goes through borsh's own `Vec<u8>`/`String` decoders, whose
-//! buffer is then adopted without copying (or inlined when short). Unlike
+//! buffer the 3-word types adopt without copying (or inline when short); the
+//! 2- and 1-word types copy it into their own. Unlike
 //! pre-allocating the announced length, this does not trust the length
 //! prefix of untrusted input.
 

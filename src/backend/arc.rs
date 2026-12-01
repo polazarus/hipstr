@@ -1,3 +1,5 @@
+//! Atomic (thread-safe) reference counting backend.
+
 #[cfg(not(all(loom, feature = "loom")))]
 use core::sync::atomic::{AtomicUsize, Ordering, fence};
 

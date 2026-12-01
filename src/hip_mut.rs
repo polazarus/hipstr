@@ -3,9 +3,33 @@
 //! [`mutate`](Hip::mutate) makes the value uniquely owned once (a borrowed or
 //! shared value is copied to a new buffer) and returns a guard that edits it
 //! in place, like a `Vec` or a `String`: no copy-on-write check per
-//! operation, the start, length and capacity of the storage being cached in
-//! the guard. On drop, the guard writes the length back and moves a heap
-//! value that fits inline to the inline storage.
+//! operation, the start pointer, length and capacity of the storage being
+//! cached in the guard. On drop, the guard writes the length back and moves a
+//! heap value that fits inline to the inline storage.
+//!
+//! The point is bulk editing. `Hip`'s own mutating methods copy a borrowed or
+//! shared value once and then check the representation and the capacity on
+//! every call, and they cannot hand out the raw buffer with its spare
+//! capacity. The guard does those checks once and gives the bytes, the spare
+//! capacity and the length directly (`as_mut_slice`, `spare_capacity_mut`,
+//! `set_len`).
+//!
+//! # Examples
+//!
+//! ```
+//! use hipstr::HipStr;
+//!
+//! let mut s = HipStr::with_capacity(64);
+//! {
+//!     let mut m = s.mutate();
+//!     for word in ["in", " ", "place"] {
+//!         m.push_str(word);
+//!     }
+//!     assert!(m.capacity() >= 64); // reserved once, no copy per push
+//! }
+//! assert_eq!(s, "in place");
+//! assert!(s.is_inline()); // a heap value that fits inline moves back inline
+//! ```
 //!
 //! # Soundness
 //!
@@ -445,6 +469,21 @@ macro_rules! impl_mutate {
             /// A borrowed or shared value is copied first; an inline or
             /// uniquely owned one is used as is. When the guard is dropped,
             /// a heap value that fits inline moves inline.
+            ///
+            /// # Examples
+            ///
+            /// ```
+            /// # use hipstr::HipStr;
+            /// let mut a = HipStr::from("a string long enough to live on the heap");
+            /// let b = a.clone(); // shares the buffer, no copy
+            /// let shared = a.as_ptr();
+            ///
+            /// a.mutate().push_str("!"); // copies once, then edits in place
+            ///
+            /// assert_eq!(b, "a string long enough to live on the heap");
+            /// assert_eq!(a, "a string long enough to live on the heap!");
+            /// assert_ne!(a.as_ptr(), shared);
+            /// ```
             #[inline]
             pub fn mutate(&mut self) -> HipMut<'_, 'a, $enc, R> {
                 HipMut::new(self)
@@ -481,7 +520,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
     }
 
     /// A raw pointer to the first byte, valid for [`capacity`](Self::capacity)
-    /// bytes until the next operation on the guard.
+    /// bytes, until the next operation on the guard or its drop.
     #[inline]
     #[must_use]
     pub const fn as_mut_ptr(&mut self) -> *mut u8 {
@@ -490,6 +529,23 @@ impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
 
     /// The spare capacity, as uninitialized bytes (see
     /// `Vec::spare_capacity_mut`).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::with_capacity(4);
+    /// {
+    ///     let mut m = b.mutate();
+    ///     let spare = m.spare_capacity_mut();
+    ///     spare[0].write(b'a');
+    ///     spare[1].write(b'b');
+    ///     // SAFETY: the two bytes above were just initialized
+    ///     unsafe { m.set_len(2) };
+    ///     assert_eq!(m.as_slice(), b"ab");
+    /// }
+    /// assert_eq!(b, b"ab");
+    /// ```
     #[inline]
     #[must_use]
     pub const fn spare_capacity_mut(&mut self) -> &mut [core::mem::MaybeUninit<u8>] {

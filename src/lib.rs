@@ -18,8 +18,8 @@
 //! std::thread::spawn(move || { println!("{}", clone); });
 //!
 //! let user = "John";
-//! let greetings = HipStr::from(format!("Hello {}", user));
-//! let user = greetings.slice(6..); // no copy
+//! let greetings = HipStr::from(format!("Hello {user}, welcome aboard the crew!"));
+//! let user = greetings.slice(7..); // no copy: the slice shares the buffer
 //! drop(greetings); // the slice is _owned_, it exists even if greetings disappear
 //!
 //! let chars = user.chars().count(); // "inherits" `&str` methods
@@ -30,11 +30,15 @@
 //! Each family (strings, byte strings, C strings, OS strings, paths) comes in
 //! three sizes:
 //!
-//! | Size    | Types                              | Inline (64-bit) | Borrowed | O(1) slicing | Adopts `String`/`Vec` |
+//! | Size    | Types                              | Inline (64-bit) | Borrowed | Slicing      | Adopts `String`/`Vec` |
 //! |---------|------------------------------------|-----------------|----------|--------------|-----------------------|
 //! | 3 words | [`HipStr`], [`HipBytes`], …          | 23 bytes        | yes      | yes          | yes                   |
 //! | 2 words | [`SmallStr`], [`SmallBytes`], …      | 15 bytes        | yes      | no           | no (copies)           |
 //! | 1 word  | [`TinyStr`], [`TinyBytes`], …        | 7 bytes         | no       | no           | no (copies)           |
+//!
+//! Slicing a 3-word value gives an owned value that shares its parent's
+//! buffer, so it outlives it; a slice short enough to fit inline is copied
+//! inline instead, which keeps every value normalized.
 //!
 //! Every size has the same niche: `Option<T>` is as large as `T`.
 //!
@@ -130,7 +134,7 @@
 //!
 //! | Feature | Enables | Implies |
 //! |---------|---------|---------|
-//! | `hip`   | 3-word types (`HipStr`, `HipBytes`, …) and O(1) slicing | |
+//! | `hip`   | 3-word types (`HipStr`, `HipBytes`, …) and slicing | |
 //! | `small` | 2-word types (`SmallStr`, …) | |
 //! | `tiny`  | 1-word types (`TinyStr`, …) | |
 //! | `bytes` | byte strings (`HipBytes`, `InlineBytes`, …) | |
@@ -309,22 +313,22 @@ pub type InlinePath = inline::InlinePath;
 /// backend-generic aliases live in each family module.
 macro_rules! aliases {
     ($m:ident, $wide:ident, $small:ident, $tiny:ident, $lwide:ident, $lsmall:ident, $ltiny:ident) => {
-        #[doc = concat!("Thread-safe [`", stringify!($m), "::", stringify!($wide), "`] (`Arc` backend).")]
+        #[doc = concat!("Thread-safe 3-word [`", stringify!($m), "::", stringify!($wide), "`] (`Arc` backend): inline, borrowed or shared; slices share the parent's buffer.")]
         #[cfg(feature = "hip")]
         pub type $wide<'a> = $m::$wide<'a, Arc>;
-        #[doc = concat!("Thread-safe [`", stringify!($m), "::", stringify!($small), "`] (`Arc` backend).")]
+        #[doc = concat!("Thread-safe 2-word [`", stringify!($m), "::", stringify!($small), "`] (`Arc` backend): inline, borrowed or shared, no slicing.")]
         #[cfg(feature = "small")]
         pub type $small<'a> = $m::$small<'a, Arc>;
-        #[doc = concat!("Thread-safe [`", stringify!($m), "::", stringify!($tiny), "`] (`Arc` backend).")]
+        #[doc = concat!("Thread-safe 1-word [`", stringify!($m), "::", stringify!($tiny), "`] (`Arc` backend): inline or shared, no borrowing.")]
         #[cfg(feature = "tiny")]
         pub type $tiny = $m::$tiny<Arc>;
-        #[doc = concat!("Thread-local [`", stringify!($m), "::", stringify!($wide), "`] (`Rc` backend).")]
+        #[doc = concat!("Thread-local 3-word [`", stringify!($m), "::", stringify!($wide), "`] (`Rc` backend): inline, borrowed or shared; slices share the parent's buffer.")]
         #[cfg(feature = "hip")]
         pub type $lwide<'a> = $m::$wide<'a, Rc>;
-        #[doc = concat!("Thread-local [`", stringify!($m), "::", stringify!($small), "`] (`Rc` backend).")]
+        #[doc = concat!("Thread-local 2-word [`", stringify!($m), "::", stringify!($small), "`] (`Rc` backend): inline, borrowed or shared, no slicing.")]
         #[cfg(feature = "small")]
         pub type $lsmall<'a> = $m::$small<'a, Rc>;
-        #[doc = concat!("Thread-local [`", stringify!($m), "::", stringify!($tiny), "`] (`Rc` backend).")]
+        #[doc = concat!("Thread-local 1-word [`", stringify!($m), "::", stringify!($tiny), "`] (`Rc` backend): inline or shared, no borrowing.")]
         #[cfg(feature = "tiny")]
         pub type $ltiny = $m::$tiny<Rc>;
     };
@@ -333,7 +337,7 @@ macro_rules! aliases {
 /// Declares the backend-generic aliases of one family, in its module.
 macro_rules! generic_aliases {
     ($enc:ty, $wide:ident, $small:ident, $tiny:ident, $what:literal) => {
-        #[doc = concat!("3-word ", $what, ": inline, borrowed or shared, with O(1) slicing.")]
+        #[doc = concat!("3-word ", $what, ": inline, borrowed or shared; slices share the parent's buffer.")]
         #[cfg(feature = "hip")]
         pub type $wide<'a, B> = $crate::hip::Hip<$enc, $crate::repr::Wide<'a, B>>;
         #[doc = concat!("2-word ", $what, ": inline, borrowed or shared.")]

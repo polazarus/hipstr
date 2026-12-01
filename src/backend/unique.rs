@@ -1,3 +1,5 @@
+//! Unique backend: a zero-sized counter that never shares.
+
 use const_default::ConstDefault;
 
 use super::{CounterOps, Sealed, UpdateResult};

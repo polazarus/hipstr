@@ -5,10 +5,15 @@
 //!
 //! - **families** share their bytes: a conversion only checks them (for
 //!   example, that bytes are UTF-8) and, to or from C strings, adds or drops
-//!   the NUL terminator;
+//!   the NUL terminator (adding it may allocate, since the target buffer grows
+//!   by one byte; dropping it never copies);
 //! - **representations** hand over their buffer (see the table below);
 //! - **backends** hand over a uniquely owned buffer, by rewriting its
 //!   counter in place, and copy a shared one.
+//!
+//! The same conversions are available as `From` and `TryFrom` impls, and by
+//! reference with [`Hip::to_converted`] and [`Hip::try_to_converted`], which
+//! clone first and share the buffer when possible.
 //!
 //! What a representation keeps without copying:
 //!
@@ -16,11 +21,13 @@
 //! |-----------------------|------------------|---------------------|---------------------------|
 //! | inline                | yes              | if it fits          | if it fits                |
 //! | borrowed              | yes              | yes                 | copied (never borrows)    |
-//! | heap (own buffer)     | yes, any slice   | from its start      | the whole buffer, or unique |
+//! | heap (own buffer)     | yes, any slice   | from its start      | whole buffer, or unique (compacted) |
 //! | heap (adopted `Vec`)  | yes              | copied              | copied                    |
 //!
 //! A heap value short enough for the target's inline storage is copied
-//! inline, which releases the buffer.
+//! inline, which releases the buffer. A unique view that starts past the
+//! beginning of its buffer is moved to the start: the allocation is kept, the
+//! bytes are not.
 //!
 //! Family conversions, by rule (see [`Recode`]):
 //!
@@ -38,8 +45,40 @@
 //! are not an OS string of the platform ([`OsStrError`], never on Unix and
 //! WASI, where any bytes are).
 //!
+//! # Examples
+//!
+//! ```
+//! use hipstr::{HipBytes, HipStr, SmallStr, TinyStr};
+//!
+//! // A heap value built from a slice hands its buffer to the other
+//! // representations.
+//! let s = HipStr::from("a string too long to fit inline, on the heap");
+//! let ptr = s.as_ptr();
+//! assert_eq!(SmallStr::from(s.clone()).as_ptr(), ptr);
+//! assert_eq!(TinyStr::from(s.clone()).as_ptr(), ptr);
+//!
+//! // Families share the bytes: only the encoding marker changes.
+//! let bytes: HipBytes = s.convert();
+//! assert_eq!(bytes.as_ptr(), ptr);
+//!
+//! // The 1-word type cannot borrow, so a borrowed value is copied.
+//! let borrowed = HipStr::borrowed("a string too long to fit inline, on the heap");
+//! let ptr = borrowed.as_ptr();
+//! let tiny: TinyStr = borrowed.convert();
+//! assert_ne!(tiny.as_ptr(), ptr);
+//!
+//! // A checked conversion gives the value back when it fails.
+//! let not_utf8 = HipBytes::borrowed(b"caf\xe9");
+//! let result: Result<SmallStr, _> = not_utf8.try_convert();
+//! let error = result.unwrap_err();
+//! assert_eq!(error.reason().valid_up_to(), 3);
+//! assert_eq!(error.into_source().as_slice(), b"caf\xe9");
+//! ```
+//!
 //! [`Hip::convert`]: crate::Hip::convert
 //! [`Hip::try_convert`]: crate::Hip::try_convert
+//! [`Hip::to_converted`]: crate::Hip::to_converted
+//! [`Hip::try_to_converted`]: crate::Hip::try_to_converted
 
 use core::convert::Infallible;
 use core::fmt;
@@ -80,7 +119,8 @@ impl<S, W> ConvertError<S, W> {
         self.source
     }
 
-    /// The value and the reason.
+    /// The value and the reason, when both are needed (otherwise prefer
+    /// [`into_source`](Self::into_source) or [`reason`](Self::reason)).
     #[inline]
     #[must_use]
     pub fn into_parts(self) -> (S, W) {
@@ -171,6 +211,9 @@ impl core::error::Error for OsStrError {}
 ///
 /// Content accepted by [`check`](Self::check), followed by `E2`'s terminator,
 /// must be valid for `E2`.
+///
+/// Sealed through [`Encoding`]: the crate implements it for every pair of
+/// families, and no other implementation is possible.
 pub unsafe trait Recode<E2: Encoding>: Encoding {
     /// The reason of a failure ([`Infallible`] for conversions that always
     /// succeed).

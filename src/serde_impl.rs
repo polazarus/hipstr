@@ -3,8 +3,8 @@
 //! Deserialization reuses the deserializer's buffer when it hands one over
 //! (`visit_string`, `visit_byte_buf`). The `borrow_deserialize` functions of
 //! the submodules also borrow from the input when possible (e.g. with
-//! `#[serde(borrow, deserialize_with = "…")]`); `Tiny*` types, which cannot
-//! borrow, copy instead.
+//! `#[serde(borrow, deserialize_with = "…")]`). The 2-word and 1-word types
+//! have nowhere to put an adopted buffer, so they copy it into their own.
 
 use alloc::string::String;
 use alloc::vec::Vec;

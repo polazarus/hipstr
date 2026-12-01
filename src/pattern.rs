@@ -7,6 +7,32 @@
 //! `FnMut(char) -> bool` closures, each delegating to the matching `str`
 //! method.
 //!
+//! The methods that only report a position or a `&str` (`find`, `contains`,
+//! `split_at`, …) are `str`'s, reached through `Deref`; the pattern traits
+//! below are for the methods that return `HipStr`s.
+//!
+//! # Examples
+//!
+//! ```
+//! use hipstr::HipStr;
+//!
+//! // a `char` separates, and the pieces are slices of the source
+//! let csv = HipStr::from("a,b,c");
+//! let fields: Vec<HipStr> = csv.split(',').collect();
+//! assert_eq!(fields, ["a", "b", "c"]);
+//!
+//! // a closure matches
+//! let spaced = HipStr::from("one  two");
+//! assert_eq!(spaced.matches(|c: char| c.is_whitespace()).count(), 2);
+//!
+//! // the traits are tiered: `strip_suffix` takes a `ReversePattern` (a `&str`
+//! // is one), `trim_matches` takes a `DoubleEndedPattern` (a `char` is one, a
+//! // `&str` is not)
+//! let flag = HipStr::from("data--");
+//! assert_eq!(flag.strip_suffix("--"), Some("data".into()));
+//! assert_eq!(flag.trim_matches('-'), "data");
+//! ```
+//!
 //! The traits are sealed: the pieces a pattern returns are adopted as
 //! slices of the haystack without checks, which only the crate's patterns
 //! (delegating to `str`'s methods) can guarantee.
@@ -91,6 +117,28 @@ impl<'borrow, B: Backend> Adopt<'borrow, B> for (usize, &str) {
 
 /// Iterator over the pieces of a [`HipStr`](crate::HipStr) found by a
 /// [`Pattern`] (or by a `str` method), as shared slices.
+///
+/// It borrows the haystack, so the source cannot be edited while the iterator
+/// is alive. Pieces of a borrowed or shared value are slices of it (no copy);
+/// pieces of an inline value are copied inline, as slicing one always does. It
+/// is a `DoubleEndedIterator` when the pattern's iterator is.
+///
+/// # Examples
+///
+/// ```
+/// use hipstr::HipStr;
+///
+/// let path = HipStr::borrowed("usr/local/bin");
+/// let mut parts = path.split('/');
+/// assert_eq!(parts.next(), Some("usr".into()));
+/// assert_eq!(parts.next_back(), Some("bin".into()));
+/// assert_eq!(parts.next(), Some("local".into()));
+/// assert!(parts.next().is_none() && parts.next_back().is_none());
+///
+/// // a piece of a borrowed value is the haystack's own bytes, not a copy
+/// let first = path.split('/').next().unwrap();
+/// assert_eq!(first.as_ptr(), path.as_ptr());
+/// ```
 #[must_use]
 pub struct IterWrapper<'haystack, 'borrow, B, I>
 where
@@ -197,7 +245,10 @@ pub trait Pattern: Sized + sealed::Pattern {
     fn strip_prefix(self, haystack: &str) -> Option<&str>;
 }
 
-/// A [`Pattern`] that can also search from the end.
+/// A [`Pattern`] that can also search from the end, for `rsplit*`, `rmatches`,
+/// `rmatch_indices`, `strip_suffix` and `trim_end_matches`.
+///
+/// Every pattern type implements it.
 pub trait ReversePattern: Pattern {
     /// Like [`str::strip_suffix`].
     fn strip_suffix(self, haystack: &str) -> Option<&str>;
@@ -234,7 +285,12 @@ pub trait ReversePattern: Pattern {
     fn rmatch_indices(self, haystack: &str) -> Self::RMatchIndices<'_>;
 }
 
-/// A [`ReversePattern`] that can search from both ends at once.
+/// A [`ReversePattern`] that can search from both ends at once, for
+/// [`HipStr::trim_matches`].
+///
+/// Only `char`, `&[char]` and `FnMut(char) -> bool` closures implement it
+/// (std's double-ended searchers): `s.trim_matches("--")` does not compile,
+/// `s.trim_matches('-')` and `s.trim_matches(&['-', '_'][..])` do.
 pub trait DoubleEndedPattern: ReversePattern {
     /// Like [`str::trim_matches`].
     fn trim_matches(self, s: &str) -> &str;

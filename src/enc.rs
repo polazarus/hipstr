@@ -1,8 +1,21 @@
-//! Encodings: what the bytes of a [`Hip`](super::hip::Hip) value mean.
+//! Encodings: what the bytes of a [`Hip`](crate::hip::Hip) value mean.
 //!
 //! Every type of the crate stores bytes; an encoding marker states their
-//! invariant (none, UTF-8, C string, OS string, path) and maps them to the
-//! matching std types.
+//! invariant and maps them to the matching std types:
+//!
+//! | Marker | Family | Borrowed form | Owned form | Stored terminator |
+//! |--------|--------|---------------|------------|-------------------|
+//! | [`Bytes`] | [`bytes`](crate::bytes) | `[u8]` | `Vec<u8>` | none |
+//! | [`Str`] | [`str`](crate::str) | `str` | `String` | none |
+//! | `BStr` (feature `bstr`) | `bstr` | `bstr::BStr` | `bstr::BString` | none |
+//! | [`CStr`] | [`cstr`](crate::cstr) | `CStr` | `CString` | one NUL |
+//! | [`OsStr`] | [`os_string`](crate::os_string) | `OsStr` | `OsString` | none |
+//! | [`Path`] | [`path`](crate::path) | `Path` | `PathBuf` | none |
+//!
+//! The marker is the `E` of [`Hip<E, R>`](crate::Hip) and
+//! [`Inline<E, N>`](crate::Inline): naming one is how generic code spans
+//! families. Conversions between families, representations and backends are
+//! in the [`convert`](crate::convert) module.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,6 +31,10 @@ mod seal {
 /// `from_bytes_unchecked` and `owned_from_bytes_unchecked` are only called on
 /// bytes that come from `as_bytes`/`owned_into_bytes` of the same encoding,
 /// possibly concatenated or cut at valid boundaries.
+///
+/// Sealed through the crate-private `Sealed` supertrait: this crate implements
+/// it for the encodings of this module, and no implementation outside it is
+/// possible.
 pub unsafe trait Encoding: seal::Sealed + 'static {
     /// Borrowed form, e.g. `str`.
     type Slice: ?Sized + 'static;

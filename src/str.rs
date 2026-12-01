@@ -1,4 +1,45 @@
 //! UTF-8 strings: [`HipStr`], [`SmallStr`], [`TinyStr`].
+//!
+//! The API mirrors `String`, and every value dereferences to `str`, so
+//! `str`'s methods (`chars`, `split`, `trim`, …) are available without a copy.
+//! The three sizes hold the same values and differ by storage (see the
+//! [three sizes](crate#three-sizes) table): `HipStr` is 3 words, keeps up to
+//! 23 bytes inline on 64-bit platforms, borrows a `&str` and adopts a
+//! `String` without copying; `SmallStr` is 2 words (15 bytes inline) and
+//! borrows; `TinyStr` is 1 word (7 bytes inline) and never borrows.
+//!
+//! The aliases here are generic over the [backend](crate::backend): the crate
+//! root's [`HipStr`](crate::HipStr) is the thread-safe `Arc` one,
+//! [`LocalHipStr`](crate::LocalHipStr) the `Rc` one.
+//!
+//! `mutate` returns a [`HipMut`] guard that edits the value in place, like a
+//! `String`. [`Hip::convert`](crate::Hip::convert) and
+//! [`Hip::try_convert`](crate::Hip::try_convert) move a value to another size,
+//! backend or family, keeping the buffer when the target can hold it (see
+//! [`convert`](crate::convert)). Values that never allocate are in
+//! [`inline`](crate::inline), as [`InlineStr`](crate::InlineStr).
+//!
+//! The types of the splitting and editing methods ([`Pattern`],
+//! [`DoubleEndedPattern`], [`Drain`], [`DrainMut`]) and the slicing errors
+//! ([`SliceError`], [`SliceErrorKind`]) are re-exported here.
+//!
+//! # Examples
+//!
+//! ```
+//! use hipstr::HipStr;
+//!
+//! // A `const` borrowed literal: no allocation, no copy.
+//! const GREETING: HipStr = HipStr::borrowed("Hello, world!");
+//! assert_eq!(GREETING, "Hello, world!");
+//!
+//! // A 3-word value adopts a `String` buffer, and a slice of it shares that
+//! // buffer: `tail` starts 4 bytes into `text`, no copy.
+//! let owned = String::from("the quick brown fox jumps over the lazy dog");
+//! let text = HipStr::from(owned);
+//! let tail = text.slice(4..);
+//! assert_eq!(tail, "quick brown fox jumps over the lazy dog");
+//! assert_eq!(tail.as_ptr(), text.as_ptr().wrapping_add(4));
+//! ```
 
 use alloc::borrow::Cow;
 use alloc::string::String;
@@ -126,10 +167,11 @@ macro_rules! impl_const_str {
             /// Converts a `HipBytes` (a sequence of bytes) to a `HipStr`.
             ///
             /// Both `HipBytes` and `HipStr` are made of bytes, so this function
-            /// converts between the two without any coping allocated data. However, not
-            /// all byte sequence are valid strings: `HipStr` (like `std`'s [`String`])
-            /// requires that it is valid UTF-8. `from_utf8()` checks to ensure that
-            /// the bytes are valid UTF-8, and then does the conversion.
+            /// converts between the two without copying any allocated data.
+            /// However, not all byte sequences are valid strings: `HipStr` (like
+            /// `std`'s [`String`]) requires that it is valid UTF-8. `from_utf8()`
+            /// checks to ensure that the bytes are valid UTF-8, and then does the
+            /// conversion.
             ///
             /// If you are sure that the byte slice is valid UTF-8, and you don't want
             /// to incur the overhead of the validity check, there is an unsafe version
@@ -198,12 +240,12 @@ macro_rules! impl_const_str {
             /// Basic usage:
             ///
             /// ```
-            /// // some bytes, in a vector
-            /// let sparkle_heart = vec![240, 159, 146, 150];
+            /// # use hipstr::{HipBytes, HipStr};
+            /// // the bytes are known to be valid UTF-8
+            /// let sparkle_heart = HipBytes::borrowed(&[240, 159, 146, 150]);
             ///
-            /// let sparkle_heart = unsafe {
-            ///     String::from_utf8_unchecked(sparkle_heart)
-            /// };
+            /// // SAFETY: the bytes are valid UTF-8
+            /// let sparkle_heart = unsafe { HipStr::from_utf8_unchecked(sparkle_heart) };
             ///
             /// assert_eq!("💖", sparkle_heart);
             /// ```
@@ -222,8 +264,7 @@ crate::repr::for_each_repr!(impl_const_str);
 impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// Converts a `HipStr` into a `HipBytes`.
     ///
-    /// It consumes the `HipStr` without copying the content
-    /// (if shared or static).
+    /// It consumes the `HipStr` without copying the content.
     ///
     /// # Examples
     ///
@@ -273,7 +314,6 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
         }
     }
 
-    /// Mutable access, copying first if borrowed or shared.
     #[inline]
     #[allow(
         clippy::wrong_self_convention,
@@ -641,7 +681,8 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// # Examples
     ///
     /// ```
-    /// let mut s = String::from("Grüße, Jürgen ❤");
+    /// # use hipstr::HipStr;
+    /// let mut s = HipStr::from("Grüße, Jürgen ❤");
     ///
     /// s.make_ascii_uppercase();
     ///
@@ -824,7 +865,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
         Self::from(s.to_uppercase())
     }
 
-    /// Concatenates some byte slices into a single `HipBytes`.
+    /// Concatenates some string slices into a single `HipStr`.
     ///
     /// The related constructor [`HipStr::concat`] is more general but may be
     /// less efficient due to the absence of specialization in Rust.
@@ -832,9 +873,9 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// # Examples
     ///
     /// ```rust
-    /// # use hipstr::HipBytes;
-    /// let c = HipBytes::concat_slices(&[b"hello", b" world", b"!"]);
-    /// assert_eq!(c, b"hello world!");
+    /// # use hipstr::HipStr;
+    /// let c = HipStr::concat_slices(&["hello", " world", "!"]);
+    /// assert_eq!(c, "hello world!");
     /// ```
     #[must_use]
     pub fn concat_slices(slices: &[&str]) -> Self {
@@ -884,7 +925,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     }
 
     /// Joins some string slices with the given separator string slice into a
-    /// new `HipBytes`, that is, concatenates the strings inserting the
+    /// new `HipStr`, that is, concatenates the strings inserting the
     /// separator between each pair of adjacent strings.
     ///
     /// The related constructor [`HipStr::join`] is more general but may be less
@@ -1115,21 +1156,16 @@ impl<'a, R: Repr<'a>> FromUtf8Error<R> {
         self.bytes.as_inner()
     }
 
-    /// Converts a `HipStr` into a `HipBytes`.
-    ///
-    /// It consumes the `HipStr` without copying the content
-    /// (if shared or static).
+    /// Gives the rejected bytes back, without copying them.
     ///
     /// # Examples
     ///
-    /// Basic usage:
-    ///
     /// ```
-    /// # use hipstr::HipStr;
-    /// let s = HipStr::from("hello");
-    /// let b = s.into_bytes();
+    /// # use hipstr::{HipBytes, HipStr};
+    /// let bytes = HipBytes::from(vec![0, 159]);
+    /// let error = HipStr::from_utf8(bytes).unwrap_err();
     ///
-    /// assert_eq!(&[104, 101, 108, 108, 111][..], &b[..]);
+    /// assert_eq!(&[0, 159][..], &error.into_bytes()[..]);
     /// ```
     #[inline]
     #[must_use]

@@ -584,6 +584,12 @@ macro_rules! byte_iterators {
         extract_if: $extract:ident $(,)?
     ) => {
         #[doc = concat!("Draining iterator returned by [`", $owner, "::drain`] on byte strings.")]
+        #[doc = ""]
+        #[doc = "Yields `u8`s from the front or from the back (it is an `ExactSizeIterator`"]
+        #[doc = "and a `DoubleEndedIterator`), and removes the range from the value when"]
+        #[doc = "dropped, even if it was not fully consumed; leaking it (`mem::forget`)"]
+        #[doc = "leaves the value unchanged. [`as_slice`](Self::as_slice) is the bytes not"]
+        #[doc = "yet yielded."]
         pub struct $drain<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> {
             raw: RawDrain<'g, $buf>,
             borrow: PhantomData<&'a ()>,
@@ -643,6 +649,10 @@ macro_rules! byte_iterators {
         }
 
         #[doc = concat!("Splicing iterator returned by [`", $owner, "::splice`] on byte strings.")]
+        #[doc = ""]
+        #[doc = "Yields the `u8`s the call removed; the replacement is inserted when the"]
+        #[doc = "iterator is dropped, so leaking it leaves the value unchanged."]
+        #[doc = "`DoubleEndedIterator` and `ExactSizeIterator`."]
         pub struct $splice<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> {
             raw: RawSplice<'g, $buf, I>,
             borrow: PhantomData<&'a ()>,
@@ -690,7 +700,11 @@ macro_rules! byte_iterators {
         {
         }
 
-        #[doc = concat!("Iterator returned by [`", $owner, "::extract_if`] on byte strings.")]
+        #[doc = concat!("Extracting iterator returned by [`", $owner, "::extract_if`] on byte strings.")]
+        #[doc = ""]
+        #[doc = "Yields the `u8`s in the range for which the filter returned `true`,"]
+        #[doc = "removing them as it goes. The bytes it has not reached when dropped are"]
+        #[doc = "kept, in order."]
         pub struct $extract<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> {
             raw: RawExtractIf<'g, $buf, F>,
             borrow: PhantomData<&'a ()>,
@@ -782,8 +796,8 @@ fn extract_if<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool>(
     }
 }
 
-/// A byte vector that [`HipMut::append`] can empty into a value: a
-/// `Vec<u8>`, a byte [`Hip`] of any representation and backend
+/// A byte vector that [`Hip::append`] and [`HipMut::append`] can empty into a
+/// value: a `Vec<u8>`, a byte [`Hip`] of any representation and backend
 /// ([`HipBytes`](crate::HipBytes), `SmallBytes`, `HipBStr`, …), or another
 /// byte guard.
 ///

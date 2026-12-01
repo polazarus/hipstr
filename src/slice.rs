@@ -1,4 +1,66 @@
-//! O(1) slicing, only for the 3-word representation (`Hip*` types).
+//! Slicing for the 3-word (`Hip*`) types: a slice is a value of its own that
+//! keeps its parent's buffer alive, so it outlives the parent.
+//!
+//! There are two ways in:
+//!
+//! - a range: `slice`, `try_slice` and `slice_unchecked`, for
+//!   [`HipBytes`](crate::HipBytes) and [`HipStr`](crate::HipStr) only (UTF-8
+//!   must be cut at char boundaries, bytes have no such rule);
+//! - a subslice of the value: [`slice_ref`](Hip::slice_ref),
+//!   [`try_slice_ref`](Hip::try_slice_ref) and
+//!   [`slice_ref_unchecked`](Hip::slice_ref_unchecked), for every family, C
+//!   strings, OS strings, paths and `bstr` byte strings included.
+//!
+//! `slice` and `slice_ref` panic on an invalid request; `try_slice` and
+//! `try_slice_ref` return a [`SliceError`], which reports the requested range,
+//! the kind of failure (`kind`) and the value itself (`source`); the
+//! `_unchecked` functions are `unsafe`, trusting the caller for the range or
+//! the containment instead of checking it.
+//!
+//! Slicing is not always free: a slice of a heap value that fits inline is
+//! copied into the slice's own inline storage, and the `Unique` backend copies
+//! the bytes instead of sharing them, as its clones do. Only the 3-word types
+//! have these methods; the 2-word and 1-word types do not slice (see the
+//! [three sizes](crate#three-sizes) table). The slicing methods need the `hip`
+//! feature; without it, only the error types are here.
+//!
+//! # Examples
+//!
+//! A slice outlives the value it came from:
+//!
+//! ```
+//! use hipstr::HipStr;
+//!
+//! let sentence = HipStr::from("a sentence long enough to live on the heap");
+//! assert!(sentence.slice(0..1).is_inline()); // short slices are copied inline
+//!
+//! let rest = sentence.slice(2..); // long enough to share the buffer
+//! assert_eq!(rest.as_ptr(), sentence[2..].as_ptr());
+//! drop(sentence);
+//! assert_eq!(rest, "sentence long enough to live on the heap");
+//! ```
+//!
+//! A range, a subslice of the value, and their checked and unchecked variants:
+//!
+//! ```
+//! use hipstr::HipStr;
+//! use hipstr::slice::SliceErrorKind;
+//!
+//! let s = HipStr::from("Rust \u{1F980}");
+//!
+//! assert_eq!(s.slice(5..), "\u{1F980}");
+//! assert_eq!(s.slice_ref(&s[5..]), "\u{1F980}");
+//!
+//! assert_eq!(s.try_slice(0..4), Ok(HipStr::from("Rust")));
+//! assert_eq!(
+//!     s.try_slice(5..6).unwrap_err().kind(),
+//!     SliceErrorKind::EndNotACharBoundary
+//! );
+//! assert!(s.try_slice_ref("z").is_none());
+//!
+//! // SAFETY: `&s[5..]` points inside `s`, and 5 is a char boundary
+//! assert_eq!(unsafe { s.slice_ref_unchecked(&s[5..]) }, "\u{1F980}");
+//! ```
 
 use core::fmt;
 use core::ops::{Bound, Range, RangeBounds};
@@ -40,6 +102,19 @@ impl fmt::Display for SliceErrorKind {
 }
 
 /// Slicing error, borrowing the value that failed to slice.
+///
+/// # Examples
+///
+/// ```
+/// use hipstr::HipStr;
+/// use hipstr::slice::SliceErrorKind;
+///
+/// let s = HipStr::from("Rust \u{1F980}");
+/// let err = s.try_slice(5..6).unwrap_err();
+/// assert_eq!(err.kind(), SliceErrorKind::EndNotACharBoundary);
+/// assert_eq!(err.range(), 5..6);
+/// assert_eq!(err.source(), &s); // the value comes back, unsliced
+/// ```
 pub struct SliceError<'s, E: Encoding, R> {
     kind: SliceErrorKind,
     range: Range<usize>,
@@ -256,11 +331,14 @@ impl<E: Encoding, B: Backend> Hip<E, Wide<'_, B>> {
         unsafe { Self::from_repr(self.repr().slice(range)) }
     }
 
-    /// Extracts a slice as its own `HipStr` based on the given subslice `&str`.
+    /// Extracts a subslice as its own value of the same family: `HipStr` from a
+    /// `&str`, `HipBytes` from a `&[u8]`, `HipOsStr` from an `&OsStr`, and so
+    /// on. For the families without range slicing (C strings, OS strings,
+    /// paths, `bstr` byte strings), this is the only way to slice.
     ///
     /// # Panics
     ///
-    /// Panics if `slice` is not part of `self`.
+    /// Panics if `sub` is not part of `self`.
     ///
     /// # Examples
     ///
@@ -278,11 +356,10 @@ impl<E: Encoding, B: Backend> Hip<E, Wide<'_, B>> {
             .expect("slice reference not inside the value")
     }
 
-    /// Returns a slice as it own `HipStr` based on the given subslice `&str`.
+    /// Returns a subslice as its own value of the same family, if `sub` points
+    /// inside `self` (see [`slice_ref`](Self::slice_ref)).
     ///
-    /// # Errors
-    ///
-    /// Returns `None` if `slice` is not a part of `self`.
+    /// Returns `None` if `sub` is not a part of `self`.
     ///
     /// # Examples
     ///
@@ -328,7 +405,8 @@ impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
     ///
     /// # Panics
     ///
-    /// Panics if the range is invalid: out of bounds or not at char boundaries.
+    /// Panics if the range is out of bounds or if its start is greater than its
+    /// end; any in-bounds range is a valid cut for bytes.
     ///
     /// # Examples
     ///
@@ -381,7 +459,7 @@ impl<'a, B: Backend> Hip<Bytes, Wide<'a, B>> {
     ///
     /// # Safety
     ///
-    /// The range must be in bounds.
+    /// The range must be in bounds, with its start at most its end.
     #[must_use]
     pub unsafe fn slice_unchecked(&self, range: impl RangeBounds<usize>) -> Self {
         let range = simplify(range, self.len()).unwrap_or_else(|(_, r)| r);
@@ -461,7 +539,8 @@ impl<'a, B: Backend> Hip<Str, Wide<'a, B>> {
     ///
     /// # Safety
     ///
-    /// The range must be in bounds and at char boundaries.
+    /// The range must be in bounds, with its start at most its end, and at
+    /// char boundaries.
     #[must_use]
     pub unsafe fn slice_unchecked(&self, range: impl RangeBounds<usize>) -> Self {
         let range = simplify(range, self.len()).unwrap_or_else(|(_, r)| r);

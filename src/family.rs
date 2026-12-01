@@ -43,7 +43,8 @@ macro_rules! impl_std_glue {
     // without `From<Box<$slice>>`, for owned types lacking `From<Box<$slice>>`
     ($enc:ty, $slice:ty, $owned:ty, no_box) => {
         impl<'a, R: $crate::repr::Repr<'a>> From<$owned> for $crate::hip::Hip<$enc, R> {
-            /// Adopts the buffer when the value does not fit inline (no copy).
+            /// Adopts the buffer when the value does not fit inline (no copy);
+            /// the 2- and 1-word types copy it into their own buffer.
             #[inline]
             fn from(value: $owned) -> Self {
                 Self::from_owned(value)
