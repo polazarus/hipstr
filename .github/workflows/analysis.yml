@@ -13,13 +13,18 @@ on:
     paths-ignore: *paths-ignore
   schedule:
     - cron: "34 5 * * 1"
+  # the weekly sweep, on demand (e.g. to try a change to `miri.yml`)
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
 
+# Only a superseded pull request run is cancelled. The weekly sweep runs on
+# `main` too, so with the same group and `cancel-in-progress: true`, any push to
+# `main` during its hours of Miri would cancel it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # One target on every push: it catches essentially all undefined behaviour.
@@ -30,10 +35,10 @@ jobs:
     uses: ./.github/workflows/miri.yml
     with:
       targets: >-
-        ${{ github.event_name == 'schedule'
+        ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         && '["s390x-unknown-linux-gnu","powerpc64-unknown-linux-gnu","i686-unknown-linux-gnu","x86_64-unknown-linux-gnu","x86_64-pc-windows-msvc"]'
         || '["x86_64-unknown-linux-gnu"]' }}
-      many-seeds: ${{ github.event_name == 'schedule' }}
+      many-seeds: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   std-parity:
     timeout-minutes: 15
@@ -48,6 +53,9 @@ jobs:
           components: rust-docs-json
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          # restore everywhere, save from `main` only (see `basic.yml`)
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build hipstr's rustdoc JSON
         run: cargo +nightly rustdoc --all-features --lib -- -Zunstable-options --output-format json
@@ -58,7 +66,7 @@ jobs:
   # Dependency hygiene: it wants nightly and rewrites the lockfile, and a
   # push that breaks it is rare enough for the weekly run to catch it.
   minimal-versions:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     runs-on: ubuntu-latest
 
@@ -67,7 +75,8 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@nightly
 
-      - uses: Swatinem/rust-cache@v2
+      # No cache: a week-old nightly never matches the key, and the lockfile
+      # is rewritten to the minimal versions anyway.
 
       - uses: taiki-e/install-action@v2
         with:
