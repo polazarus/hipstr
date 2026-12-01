@@ -2,7 +2,12 @@
 
 Notable changes only.
 
-## [Unreleased]
+## [0.10.0-alpha.3] - 2026-12-01
+
+`mutate()` edits the value in place through a `HipMut` guard, which carries
+its family's mutating API (breaking: `RefMut` and `HipCStr::mutate` are gone;
+see MIGRATION.md). Byte `append` takes any byte vector and moves its buffer
+when it can, and the strings the library builds are written in place.
 
 ### Changed
 
