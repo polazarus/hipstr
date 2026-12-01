@@ -13,11 +13,11 @@ use core::iter::FusedIterator;
 use core::marker::PhantomData;
 use core::ops::{Range, RangeBounds};
 
+use crate::buf::RawDrain;
 use crate::enc::Str;
 use crate::hip::Hip;
 use crate::hip_mut::HipMut;
 use crate::repr::Repr;
-use crate::vec_ops::RawDrain;
 
 impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// Decodes UTF-16 little-endian bytes (see `String::from_utf16le`).

@@ -11,9 +11,9 @@ use core::fmt;
 use core::iter::FusedIterator;
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
-use core::ops::{Range, RangeBounds};
+use core::ops::RangeBounds;
 
-use crate::buf::Buf;
+use crate::buf::{Buf, RawDrain};
 use crate::enc::Unconstrained;
 use crate::hip::Hip;
 use crate::hip_mut::HipMut;
@@ -481,78 +481,6 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     }
 }
 
-/// The draining core, once for [`Hip`] and [`HipMut`]: yields the bytes of
-/// `range` and removes them on drop.
-pub(crate) struct RawDrain<'g, B: Buf> {
-    buf: &'g mut B,
-    /// The range removed on drop (emptied once removed).
-    range: Range<usize>,
-    front: usize,
-    back: usize,
-}
-
-impl<'g, B: Buf> RawDrain<'g, B> {
-    /// # Safety
-    ///
-    /// `range` must be in bounds and removing it must keep `B::E`'s
-    /// invariant.
-    #[inline]
-    pub(crate) const unsafe fn new(buf: &'g mut B, range: Range<usize>) -> Self {
-        Self {
-            buf,
-            front: range.start,
-            back: range.end,
-            range,
-        }
-    }
-
-    /// The bytes not yet yielded.
-    #[inline]
-    pub(crate) fn as_slice(&self) -> &[u8] {
-        &self.buf.bytes()[self.front..self.back]
-    }
-
-    /// Skips `n` bytes at the front.
-    #[inline]
-    pub(crate) const fn advance(&mut self, n: usize) {
-        self.front += n;
-    }
-
-    /// Skips `n` bytes at the back.
-    #[inline]
-    pub(crate) const fn advance_back(&mut self, n: usize) {
-        self.back -= n;
-    }
-
-    #[inline]
-    fn next(&mut self) -> Option<u8> {
-        let b = *self.as_slice().first()?;
-        self.front += 1;
-        Some(b)
-    }
-
-    #[inline]
-    fn next_back(&mut self) -> Option<u8> {
-        let b = *self.as_slice().last()?;
-        self.back -= 1;
-        Some(b)
-    }
-
-    /// Replaces the range by `with` now.
-    fn finish(&mut self, with: &[u8]) {
-        let range = core::mem::replace(&mut self.range, 0..0);
-        // SAFETY: in bounds and valid to remove (`new`), `with` only for
-        // byte strings (callers)
-        unsafe { self.buf.splice_bytes(range, with) };
-    }
-}
-
-impl<B: Buf> Drop for RawDrain<'_, B> {
-    fn drop(&mut self) {
-        self.finish(&[]);
-    }
-}
-
 /// The splicing core: drains, then inserts the replacement on drop.
 struct RawSplice<'g, B: Buf<E: Unconstrained>, I: Iterator<Item = u8>> {
     drain: RawDrain<'g, B>,
@@ -916,7 +844,16 @@ impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for Hip<E, R> {
         // the lifetime goes (`'a` and `'r` are unrelated): a borrowed value
         // is copied, any other moves
         let owned = core::mem::take(self).into_repr().into_owned();
-        crate::repr::parts::from_owned(crate::repr::parts::convert::<R::Owned, R2::Owned>(owned))
+        #[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
+        return crate::repr::parts::from_owned(crate::repr::parts::convert::<R::Owned, R2::Owned>(
+            owned,
+        ));
+        // no representation is compiled in, so no `Repr` type exists
+        #[cfg(not(any(feature = "hip", feature = "small", feature = "tiny")))]
+        {
+            drop(owned);
+            unreachable!("no representation")
+        }
     }
 }
 

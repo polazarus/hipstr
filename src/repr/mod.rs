@@ -97,6 +97,7 @@ mod owned_contract {
     use crate::backend::Backend;
 
     #[cfg(feature = "hip")]
+    #[cfg_attr(coverage_nightly, coverage(off))]
     const fn wide<'a, B: Backend>(
         owned: <super::Wide<'a, B> as Repr<'a>>::Owned,
     ) -> super::Wide<'a, B> {
@@ -105,6 +106,7 @@ mod owned_contract {
     }
 
     #[cfg(feature = "small")]
+    #[cfg_attr(coverage_nightly, coverage(off))]
     const fn small<'a, B: Backend>(
         owned: <super::Small<'a, B> as Repr<'a>>::Owned,
     ) -> super::Small<'a, B> {
@@ -113,6 +115,7 @@ mod owned_contract {
     }
 
     #[cfg(feature = "tiny")]
+    #[cfg_attr(coverage_nightly, coverage(off))]
     const fn tiny<B: Backend>(owned: <super::Tiny<B> as Repr<'static>>::Owned) -> super::Tiny<B> {
         owned
     }

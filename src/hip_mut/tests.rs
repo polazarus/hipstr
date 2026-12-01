@@ -908,3 +908,99 @@ fn send_and_sync() {
     #[cfg(feature = "tiny")]
     check::<HipMut<'static, 'static, Bytes, crate::repr::Tiny<crate::Arc>>>();
 }
+
+/// A panic inside `with_hip` (the guard is synced, its length written back)
+/// leaves the value as the closure left it.
+#[cfg(feature = "str")]
+#[test]
+fn panic_while_synced_keeps_the_value() {
+    let mut s = crate::HipStr::from(LONG);
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        let mut m = s.mutate();
+        m.push_str("x");
+        m.with_hip(|h| {
+            h.push_str("y");
+            panic!("inside");
+        });
+    }));
+    assert!(r.is_err());
+    assert_eq!(s, alloc::format!("{LONG}xy"));
+}
+
+/// The string guard as `&mut str`: `DerefMut`, `AsMut` and `fmt::Write`.
+#[cfg(feature = "str")]
+#[test]
+fn str_guard_as_mut_str() {
+    use core::fmt::Write;
+    let mut s = crate::HipStr::from("abc");
+    {
+        let mut m = s.mutate();
+        let r: &mut str = &mut m;
+        r.make_ascii_uppercase();
+        AsMut::<str>::as_mut(&mut m).make_ascii_lowercase();
+        m.write_char('é').unwrap();
+        write!(m, "{}", 1).unwrap();
+    }
+    assert_eq!(s, "abcé1");
+}
+
+/// The `BStr` guard as `&mut BStr`.
+#[cfg(feature = "bstr")]
+#[test]
+fn bstr_guard_as_mut_bstr() {
+    let mut s = crate::HipBStr::from("abc");
+    {
+        let mut m = s.mutate();
+        let r: &mut ::bstr::BStr = &mut m;
+        r[0] = b'x';
+    }
+    assert_eq!(s, b"xbc");
+}
+
+/// The byte drains as `AsRef<[u8]>`, like `vec::Drain`.
+#[cfg(feature = "bytes")]
+#[test]
+fn byte_drain_as_ref() {
+    let mut b = crate::HipBytes::from(b"abcdef".as_slice());
+    {
+        let mut d = b.drain(1..4);
+        assert_eq!(d.next(), Some(b'b'));
+        assert_eq!(AsRef::<[u8]>::as_ref(&d), b"cd");
+    }
+    {
+        let mut m = b.mutate();
+        let d = m.drain(1..);
+        assert_eq!(AsRef::<[u8]>::as_ref(&d), b"ef");
+    }
+    assert_eq!(b, b"a");
+}
+
+/// The value's own entry points to the shared operations, against `Vec` and
+/// `String` (the guard's are covered by the suites).
+#[cfg(all(feature = "bytes", feature = "str"))]
+#[test]
+fn value_ops_like_std() {
+    let mut b = crate::HipBytes::from(b"abcde".as_slice());
+    let mut v = b"abcde".to_vec();
+    assert_eq!(b.swap_remove(1), v.swap_remove(1));
+    assert_eq!(b.pop_if(|x| *x == b'z'), v.pop_if(|x| *x == b'z'));
+    assert_eq!(b.pop_if(|x| *x == b'd'), v.pop_if(|x| *x == b'd'));
+    b.extend_from_within(1..);
+    v.extend_from_within(1..);
+    // short source: copied, even into an empty value
+    let mut e = crate::HipBytes::new();
+    e.append(&mut b);
+    v.append(&mut alloc::vec::Vec::new());
+    assert_eq!(e, v);
+    assert!(b.is_empty());
+    assert_eq!(b.pop_if(|_| true), None);
+
+    let mut s = crate::HipStr::from("aé");
+    s.extend_from_within(1..);
+    assert_eq!(s, "aéé");
+    {
+        let mut m = s.mutate();
+        m.truncate(10); // longer: no effect
+        assert_eq!(m.as_str(), "aéé");
+    }
+}
