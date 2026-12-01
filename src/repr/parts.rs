@@ -239,3 +239,12 @@ pub fn convert<'a, R1: Repr<'a>, R2: Repr<'a>>(value: R1) -> R2 {
         })
         .unwrap_or_else(|parts| R2::from_slice(parts.as_slice()))
 }
+
+/// Takes a value out of `R::Owned` into `R` (giving it back its lifetime).
+#[inline]
+pub(crate) fn from_owned<'a, R: Repr<'a>>(owned: R::Owned) -> R {
+    let owned = ManuallyDrop::new(owned);
+    // SAFETY: `R::Owned` is `R` with the lifetime `'static`, which outlives
+    // `'a`
+    unsafe { core::mem::transmute_copy::<R::Owned, R>(&*owned) }
+}

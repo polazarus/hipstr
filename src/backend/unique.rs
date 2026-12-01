@@ -1,7 +1,6 @@
 use const_default::ConstDefault;
 
-use super::CounterOps;
-use super::{Sealed, UpdateResult};
+use super::{CounterOps, Sealed, UpdateResult};
 use crate::common::ZeroUsize;
 
 /// Fake counter for unique smart pointers.

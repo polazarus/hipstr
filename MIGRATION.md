@@ -29,6 +29,19 @@ than `Byt`, and the `string` module is `str`.
 | `InlineByt` | `InlineBytes` |
 | `hipstr::string` | `hipstr::str` |
 
+`mutate()` edits in place. It used to hand out a `RefMut` dereferencing to
+the std owned type (`String`, `Vec<u8>`, `OsString`, `PathBuf`), which cost a
+copy out and back (and turned a thin buffer into an adopted vector); it now
+returns a `HipMut` guard with the type's own mutating methods, working on the
+value's storage.
+
+| 0.9 | Now |
+|---|---|
+| `hipstr::str::RefMut` (and in every family module) | `hipstr::HipMut` (also re-exported by the family modules) |
+| `let r = s.mutate(); r.some_string_method()` | the same call when `HipMut` has it (`push`, `push_str`, `pop`, `truncate`, `reserve`, `extend`, `write!`, …); otherwise `let mut owned = s.into_string(); …; s = owned.into();` |
+| `&*r` is `&String` / `&PathBuf` / … | `&*r` is `&str` / `&Path` / … (the slice type) |
+| `HipCStr::mutate` | removed (C strings have no mutating method) |
+
 Nothing else changes: the rest of this page covers 0.8 → 0.9, and it still
 applies.
 

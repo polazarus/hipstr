@@ -7,16 +7,14 @@
 //! the borrow lifetime.
 //!
 //! This module holds what is written once for all encodings and sizes:
-//! constructors, accessors, conversions with the std owned type, mutation
-//! through a guard, and the comparison/hash/format traits.
+//! constructors, accessors, conversions with the std owned type, and the comparison/hash/format traits.
 
 use alloc::borrow::Cow;
 use core::cmp::Ordering;
 use core::fmt;
 use core::hash::{Hash, Hasher};
 use core::marker::PhantomData;
-use core::mem::ManuallyDrop;
-use core::ops::{Deref, DerefMut};
+use core::ops::Deref;
 
 use super::backend::Backend;
 use super::enc::Encoding;
@@ -657,42 +655,21 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
         unsafe { Hip::from_repr(self.repr.into_owned()) }
     }
 
-    /// Returns a mutable handle to the underlying `String`.
+    /// Runs `f` on the std owned form, then takes it back: a round trip
+    /// that copies unless the value uniquely owns an adopted buffer.
     ///
-    /// This operation may reallocate a new string if either:
-    ///
-    /// - the representation is not _allocated_ (i.e. _inline_ or _borrowed_),
-    /// - the underlying buffer is shared.
-    ///
-    /// At the end, when the [`RefMut`] is dropped, the underlying
-    /// representation will be owned and normalized. That is, if the actual
-    /// required capacity is less than or equal to the maximal inline capacity,
-    /// the representation is _inline_; otherwise, the representation is
-    /// _allocated_.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// # use hipstr::HipStr;
-    /// let mut s = HipStr::borrowed("abc");
-    /// {
-    ///     let mut r = s.mutate();
-    ///     r.push_str("def");
-    ///     assert_eq!(r.as_str(), "abcdef");
-    /// }
-    /// assert_eq!(s, "abcdef");
-    /// ```
-    #[inline]
-    pub fn mutate(&mut self) -> RefMut<'_, 'a, E, R> {
-        // placeholder valid for `E` (observable if the guard is leaked)
+    /// For the operations that std implements and this crate does not on
+    /// every platform (path edits outside Unix). If `f` panics, the value is
+    /// left empty.
+    #[cfg(all(feature = "path", not(unix)))]
+    pub(crate) fn with_std<T>(&mut self, f: impl FnOnce(&mut E::Owned) -> T) -> T {
+        // placeholder valid for `E`, kept if `f` panics
         let repr = core::mem::replace(&mut self.repr, R::from_slice(E::EMPTY));
         // SAFETY: type invariant
-        let owned = unsafe { E::owned_from_bytes_unchecked(repr.into_vec()) };
-        RefMut {
-            target: self,
-            owned: ManuallyDrop::new(owned),
-            borrow: PhantomData,
-        }
+        let mut owned = unsafe { E::owned_from_bytes_unchecked(repr.into_vec()) };
+        let result = f(&mut owned);
+        *self = Self::from_owned(owned);
+        result
     }
 
     /// Raw mutable pointer to the bytes, if inline or uniquely owned (no copy).
@@ -935,80 +912,6 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
     #[inline]
     pub(crate) unsafe fn bytes_mut(&mut self) -> &mut [u8] {
         self.repr.to_mut_slice()
-    }
-
-    /// Replaces the bytes in `range` by `with`.
-    ///
-    /// Leaves the value as is (possibly borrowed or shared) when nothing
-    /// changes.
-    ///
-    /// # Safety
-    ///
-    /// `range` must be in bounds and the result must satisfy `E`'s invariant.
-    pub(crate) unsafe fn splice_bytes(&mut self, range: core::ops::Range<usize>, with: &[u8]) {
-        let len = self.repr.len();
-        let core::ops::Range { start, end } = range;
-        debug_assert!(start <= end && end <= len);
-        if start == end && with.is_empty() {
-            return;
-        }
-        if end == len {
-            self.repr.truncate(start);
-            self.repr.extend_from_slice(with);
-            return;
-        }
-        let new_len = len - (end - start) + with.len();
-        if new_len > len {
-            // fill first, so that every byte up to `new_len` is initialized
-            self.repr.resize(new_len, 0);
-        }
-        let bytes = self.repr.to_mut_slice();
-        bytes.copy_within(end..len, start + with.len());
-        bytes[start..start + with.len()].copy_from_slice(with);
-        self.repr.truncate(new_len);
-    }
-}
-
-/// Mutation guard returned by [`Hip::mutate`].
-///
-/// Dereferences to the std owned form; writes back on drop.
-pub struct RefMut<'h, 'a, E: Encoding, R: Repr<'a>> {
-    target: &'h mut Hip<E, R>,
-    /// Taken back on drop only.
-    owned: ManuallyDrop<E::Owned>,
-    borrow: PhantomData<&'a ()>,
-}
-
-impl<'a, E: Encoding, R: Repr<'a>> Drop for RefMut<'_, 'a, E, R> {
-    fn drop(&mut self) {
-        // SAFETY: not used afterwards
-        let owned = unsafe { ManuallyDrop::take(&mut self.owned) };
-        *self.target = Hip::from_owned(owned);
-    }
-}
-
-impl<'a, E: Encoding, R: Repr<'a>> fmt::Debug for RefMut<'_, 'a, E, R>
-where
-    E::Owned: fmt::Debug,
-{
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&**self, f)
-    }
-}
-
-impl<'a, E: Encoding, R: Repr<'a>> Deref for RefMut<'_, 'a, E, R> {
-    type Target = E::Owned;
-
-    #[inline]
-    fn deref(&self) -> &E::Owned {
-        &self.owned
-    }
-}
-
-impl<'a, E: Encoding, R: Repr<'a>> DerefMut for RefMut<'_, 'a, E, R> {
-    #[inline]
-    fn deref_mut(&mut self) -> &mut E::Owned {
-        &mut self.owned
     }
 }
 

@@ -59,12 +59,11 @@ pub use byte_strings::IntoIter;
 
 #[cfg(any(feature = "bytes", feature = "bstr"))]
 mod byte_strings {
+    #[cfg(feature = "bytes")]
+    use alloc::{ffi::CString, string::String};
     use core::borrow::BorrowMut;
     use core::iter::FusedIterator;
     use core::ops::DerefMut;
-
-    #[cfg(feature = "bytes")]
-    use alloc::{ffi::CString, string::String};
 
     #[cfg(feature = "bstr")]
     use crate::enc;
@@ -531,8 +530,7 @@ mod os {
             #[cfg(not(unix))]
             {
                 // one `PathBuf` round trip for the whole iterator
-                let mut path = self.mutate();
-                iter.into_iter().for_each(|p| path.push(p));
+                self.with_std(|path| iter.into_iter().for_each(|p| path.push(p)));
             }
         }
     }

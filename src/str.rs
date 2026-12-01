@@ -10,11 +10,11 @@ use super::enc::{Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
-pub use crate::hip::RefMut;
+pub use crate::hip_mut::HipMut;
 #[cfg(feature = "hip")]
 pub use crate::pattern::{DoubleEndedPattern, IterWrapper, Pattern, ReversePattern};
 pub use crate::slice::{SliceError, SliceErrorKind};
-pub use crate::string_ops::Drain;
+pub use crate::string_ops::{Drain, DrainMut};
 
 /// `serde` helpers.
 #[cfg(feature = "serde")]
@@ -337,7 +337,14 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// ```
     #[inline]
     pub fn push(&mut self, ch: char) {
-        self.push_str(ch.encode_utf8(&mut [0; 4]));
+        if ch.is_ascii() {
+            // the representation's fused fast path (inline, or unique with
+            // room): one dispatch, no `push_str` round trip
+            // SAFETY: an ASCII byte is a whole character
+            unsafe { self.repr_mut().push(ch as u8) };
+        } else {
+            self.push_str(ch.encode_utf8(&mut [0; 4]));
+        }
     }
 
     /// Removes the last character from the string and returns it.
@@ -467,7 +474,9 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// assert!(HipStr::from_utf16(v).is_err());
     /// ```
     pub fn from_utf16(v: &[u16]) -> Result<Self, alloc::string::FromUtf16Error> {
-        String::from_utf16(v).map(Self::from)
+        // std builds the error
+        Self::decode_utf16(v.iter().copied(), v.len(), false, false)
+            .map_or_else(|| String::from_utf16(v).map(Self::from), Ok)
     }
 
     /// Decodes a UTF-16–encoded slice `v` into a `HipStr`, replacing
@@ -491,7 +500,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// ```
     #[must_use]
     pub fn from_utf16_lossy(v: &[u16]) -> Self {
-        Self::from(String::from_utf16_lossy(v))
+        Self::decode_utf16(v.iter().copied(), v.len(), false, true).unwrap_or_default()
     }
 
     /// Creates a new `HipStr` by repeating this one `n` times.
@@ -688,7 +697,17 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// ```
     #[must_use]
     pub fn to_lowercase(&self) -> Self {
-        Self::from(self.as_inner().to_lowercase())
+        let s = self.as_inner();
+        if s.is_ascii() {
+            // copied once, then mapped in place
+            let mut out = Self::from_inner(s);
+            // unique: in place, no copy
+            out.to_mut_str().make_ascii_lowercase();
+            return out;
+        }
+        // std's loop is the fastest for the rest (and only it knows the
+        // final sigma rule)
+        Self::from(s.to_lowercase())
     }
 
     /// Returns a new string with every non-overlapping match of a pattern
@@ -742,15 +761,16 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
         let haystack: &str = self.as_inner();
         // the matches are `str`'s own (non-overlapping, left to right), so the
         // gaps and the replacements are copied once each
-        let mut out = String::with_capacity(haystack.len());
-        let mut last = 0;
-        for (at, matched) in from.match_indices(haystack).take(count) {
-            out.push_str(&haystack[last..at]);
-            out.push_str(to);
-            last = at + matched.len();
-        }
-        out.push_str(&haystack[last..]);
-        Self::from(out)
+        Self::build(haystack.len(), |out| {
+            let mut last = 0;
+            for (at, matched) in from.match_indices(haystack).take(count) {
+                out.push_str(&haystack[last..at]);
+                out.push_str(to);
+                last = at + matched.len();
+            }
+            out.push_str(&haystack[last..]);
+        })
+        .0
     }
 
     /// Returns the uppercase equivalent of this string, as a new `HipStr`.
@@ -792,7 +812,16 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// ```
     #[must_use]
     pub fn to_uppercase(&self) -> Self {
-        Self::from(self.as_inner().to_uppercase())
+        let s = self.as_inner();
+        if s.is_ascii() {
+            // copied once, then mapped in place
+            let mut out = Self::from_inner(s);
+            // unique: in place, no copy
+            out.to_mut_str().make_ascii_uppercase();
+            return out;
+        }
+        // std's loop is the fastest for the rest
+        Self::from(s.to_uppercase())
     }
 
     /// Concatenates some byte slices into a single `HipBytes`.
@@ -999,7 +1028,10 @@ impl<'a, R: Repr<'a>> TryFrom<Hip<Bytes, R>> for String {
     /// `TryFrom<HipBytes> for HipStr`).
     #[inline]
     fn try_from(value: Hip<Bytes, R>) -> Result<Self, Self::Error> {
-        Self::from_utf8(value.into_vec()).map_err(|error| error.utf8_error())
+        // checked before taking the vector, which may copy
+        core::str::from_utf8(value.as_inner())?;
+        // SAFETY: just checked
+        Ok(unsafe { Self::from_utf8_unchecked(value.into_vec()) })
     }
 }
 

@@ -29,7 +29,6 @@ use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
-pub use crate::hip::RefMut;
 
 super::generic_aliases!(enc::CStr, HipCStr, SmallCStr, TinyCStr, "C string");
 

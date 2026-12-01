@@ -2398,3 +2398,202 @@ mod moved_iterators {
     str_case!(small_str, SmallStr<'_>);
     str_case!(tiny_str, TinyStr);
 }
+
+/// The values the library builds in place (case mapping, replacement,
+/// UTF-16 decoding) against std's `String`, on inputs that change length,
+/// depend on context, or are invalid.
+#[cfg(feature = "str")]
+mod built_like_std {
+    use alloc::string::String;
+    use alloc::vec::Vec;
+
+    use crate::enc::Str;
+    use crate::hip::Hip;
+    use crate::repr::Repr;
+
+    const CASES: &[&str] = &[
+        "",
+        "abc",
+        "ABC def",
+        "a string long enough for the heap of every representation, 64 B",
+        "ß straße STRASSE",
+        "İstanbul ıi",
+        "ﬁ ﬂ ŉ ǰ",
+        "Σ",
+        "ΑΣ",
+        "ΑΣ Α",
+        "ΑΣ.",
+        "ὈΔΥΣΣΕΎΣ",
+        "aΣb",
+        "Σa",
+        "ǅ ǈ ǋ ǲ",
+        "ᲀ Ⴀ ⴀ",
+        "Ünïcödé text, long enough for the heap of every representation",
+    ];
+
+    fn units_cases() -> Vec<Vec<u16>> {
+        let mut cases: Vec<Vec<u16>> = CASES.iter().map(|s| s.encode_utf16().collect()).collect();
+        cases.extend([
+            alloc::vec![0xD800],
+            alloc::vec![0xDC00],
+            alloc::vec![0x61, 0xD800],
+            alloc::vec![0xD800, 0x61],
+            alloc::vec![0xDC00, 0xD800],
+            alloc::vec![0xD834, 0xDD1E, 0x6D, 0xDD1E, 0x69, 0xD834],
+        ]);
+        cases
+    }
+
+    fn check<R: Repr<'static>>() {
+        for &s in CASES {
+            let h = Hip::<Str, R>::from(s);
+            assert_eq!(h.to_lowercase(), s.to_lowercase(), "{s:?}");
+            assert_eq!(h.to_uppercase(), s.to_uppercase(), "{s:?}");
+            #[cfg(feature = "hip")]
+            {
+                assert_eq!(h.replace(' ', "__"), s.replace(' ', "__"), "{s:?}");
+                assert_eq!(h.replacen('a', "", 1), s.replacen('a', "", 1), "{s:?}");
+            }
+        }
+        for units in units_cases() {
+            let want = String::from_utf16(&units);
+            let got = Hip::<Str, R>::from_utf16(&units);
+            assert_eq!(got.as_ref().ok().map(Hip::as_inner), want.as_deref().ok());
+            assert_eq!(got.is_err(), want.is_err());
+            let lossy = Hip::<Str, R>::from_utf16_lossy(&units);
+            assert_eq!(lossy, String::from_utf16_lossy(&units));
+
+            let le: Vec<u8> = units.iter().flat_map(|u| u.to_le_bytes()).collect();
+            let be: Vec<u8> = units.iter().flat_map(|u| u.to_be_bytes()).collect();
+            for cut in [le.len(), le.len().saturating_sub(1)] {
+                let (le, be) = (&le[..cut], &be[..cut]);
+                let want = String::from_utf16le(le);
+                let got = Hip::<Str, R>::from_utf16le(le);
+                assert_eq!(got.as_ref().ok().map(Hip::as_inner), want.as_deref().ok());
+                assert_eq!(got.is_err(), want.is_err());
+                let want = String::from_utf16be(be);
+                let got = Hip::<Str, R>::from_utf16be(be);
+                assert_eq!(got.as_ref().ok().map(Hip::as_inner), want.as_deref().ok());
+                assert_eq!(got.is_err(), want.is_err());
+                assert_eq!(
+                    Hip::<Str, R>::from_utf16le_lossy(le),
+                    String::from_utf16le_lossy(le)
+                );
+                assert_eq!(
+                    Hip::<Str, R>::from_utf16be_lossy(be),
+                    String::from_utf16be_lossy(be)
+                );
+            }
+        }
+    }
+
+    #[cfg(feature = "hip")]
+    #[test]
+    fn wide() {
+        check::<crate::repr::Wide<'static, crate::Arc>>();
+    }
+
+    #[cfg(feature = "small")]
+    #[test]
+    fn small() {
+        check::<crate::repr::Small<'static, crate::Rc>>();
+    }
+
+    #[cfg(feature = "tiny")]
+    #[test]
+    fn tiny() {
+        check::<crate::repr::Tiny<crate::Unique>>();
+    }
+}
+
+/// An owned std value (vector, string, …) that fits inline is stored inline,
+/// never adopted: its buffer is freed, whatever its spare capacity. One byte
+/// more goes to the heap (adopted by Wide, copied to a thin buffer
+/// otherwise).
+mod short_owned_is_inline {
+    use alloc::borrow::Cow;
+    use alloc::boxed::Box;
+    use alloc::string::String;
+
+    use crate::enc::{Bytes, Encoding, Str};
+    use crate::hip::Hip;
+    use crate::repr::{HeapKind, Kind, Repr};
+
+    fn kind<'a, E: Encoding, R: Repr<'a>>(h: &Hip<E, R>) -> Kind {
+        h.repr().kind()
+    }
+
+    fn check<R: Repr<'static>>() {
+        let cap = R::INLINE_CAPACITY;
+        let heap = if R::ADOPTS_VEC {
+            Kind::Heap(HeapKind::Vec)
+        } else {
+            Kind::Heap(HeapKind::Thin)
+        };
+        for (len, want) in [
+            (0, Kind::Inline),
+            (3, Kind::Inline),
+            (cap, Kind::Inline),
+            (cap + 1, heap),
+        ] {
+            let text = "x".repeat(len);
+            // spare capacity: a short string with a large buffer
+            let mut roomy = String::with_capacity(len + 200);
+            roomy.push_str(&text);
+
+            let values: [Hip<Str, R>; 5] = [
+                Hip::from(text.clone()),
+                Hip::from(roomy.clone()),
+                Hip::from(text.clone().into_boxed_str()),
+                Hip::from(Cow::<str>::Owned(roomy.clone())),
+                Hip::from(roomy.clone().into_boxed_str().into_string()),
+            ];
+            for h in &values {
+                assert_eq!(
+                    (h.as_inner().len(), kind(h)),
+                    (len, want),
+                    "string of {len}"
+                );
+            }
+
+            let bytes: [Hip<Bytes, R>; 3] = [
+                Hip::from(text.clone().into_bytes()),
+                Hip::from(roomy.clone().into_bytes()),
+                Hip::from(Box::<[u8]>::from(text.as_bytes())),
+            ];
+            for h in &bytes {
+                assert_eq!((h.as_inner().len(), kind(h)), (len, want), "bytes of {len}");
+            }
+
+            // the library's own temporaries (non-ASCII case mapping, which
+            // still adopts std's `String`)
+            let upper = "é".repeat(len / 2);
+            let h = Hip::<Str, R>::from(upper.as_str()).to_uppercase();
+            let want = if upper.len() <= cap {
+                Kind::Inline
+            } else {
+                heap
+            };
+            assert_eq!(kind(&h), want, "to_uppercase of {}", upper.len());
+        }
+    }
+
+    #[cfg(feature = "hip")]
+    #[test]
+    fn wide() {
+        check::<crate::repr::Wide<'static, crate::Arc>>();
+        check::<crate::repr::Wide<'static, crate::Unique>>();
+    }
+
+    #[cfg(feature = "small")]
+    #[test]
+    fn small() {
+        check::<crate::repr::Small<'static, crate::Rc>>();
+    }
+
+    #[cfg(feature = "tiny")]
+    #[test]
+    fn tiny() {
+        check::<crate::repr::Tiny<crate::Arc>>();
+    }
+}

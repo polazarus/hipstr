@@ -11,7 +11,7 @@ use super::enc::{self, Bytes, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
 use super::repr::Repr;
-pub use crate::hip::RefMut;
+pub use crate::hip_mut::HipMut;
 
 #[cfg(test)]
 mod tests;
@@ -199,24 +199,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
     /// ```
     #[inline]
     pub fn push(&mut self, addition: impl AsRef<OsStr>) {
-        let addition = addition.as_ref().as_encoded_bytes();
-        // WTF-8 (Windows): a lone high surrogate at the end and a lone low
-        // one at the start join into one code point, as `OsString::push` does
-        #[cfg(windows)]
-        if let Some(joined) = wtf8::join_surrogates(self.as_encoded_bytes(), addition) {
-            let len = self.as_encoded_bytes().len();
-            // SAFETY: the 3-byte surrogates at the junction replaced by the
-            // 4-byte encoding of their code point: well-formed WTF-8
-            unsafe {
-                self.truncate_bytes(len - 3);
-                self.push_bytes(&joined);
-                self.push_bytes(&addition[3..]);
-            }
-            return;
-        }
-        // SAFETY: on Unix-like platforms any bytes; on Windows, no surrogate
-        // pair split at the junction
-        unsafe { self.push_bytes(addition) }
+        ops::push(self, addition.as_ref());
     }
 
     /// Converts encoded bytes into an OS string, adopting the buffer (see
@@ -621,5 +604,61 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Small<'a, B>> 
     #[must_use]
     pub fn borrowed(value: &'a (impl AsRef<OsStr> + ?Sized)) -> Self {
         Self::from_inner_borrowed(value.as_ref())
+    }
+}
+
+/// The OS string operations, once for [`Hip`] and [`HipMut`] (see
+/// [`Buf`](crate::buf::Buf)).
+pub(crate) mod ops {
+    use std::ffi::OsStr;
+
+    use crate::buf::Buf;
+    use crate::enc;
+
+    /// Appends an OS string (see `OsString::push`).
+    pub(crate) fn push<B: Buf<E = enc::OsStr>>(b: &mut B, addition: &OsStr) {
+        let addition = addition.as_encoded_bytes();
+        // WTF-8 (Windows): a lone high surrogate at the end and a lone low
+        // one at the start join into one code point, as `OsString::push` does
+        #[cfg(windows)]
+        if let Some(joined) = super::wtf8::join_surrogates(b.bytes(), addition) {
+            let len = b.bytes().len();
+            // SAFETY: the 3-byte surrogates at the junction replaced by the
+            // 4-byte encoding of their code point: well-formed WTF-8
+            unsafe {
+                b.truncate_bytes(len - 3);
+                b.push_bytes(&joined);
+                b.push_bytes(&addition[3..]);
+            }
+            return;
+        }
+        // SAFETY: on Unix-like platforms any bytes; on Windows, no surrogate
+        // pair split at the junction
+        unsafe { b.push_bytes(addition) }
+    }
+}
+
+/// The `OsString` operations of the guard (see [`HipMut`]).
+impl<'a, R: Repr<'a>> HipMut<'_, 'a, enc::OsStr, R> {
+    /// Appends an OS string (see `OsString::push`).
+    #[inline]
+    pub fn push(&mut self, addition: impl AsRef<OsStr>) {
+        ops::push(self, addition.as_ref());
+    }
+
+    /// Lowercases the ASCII letters in place (see
+    /// `OsStr::make_ascii_lowercase`).
+    #[inline]
+    pub const fn make_ascii_lowercase(&mut self) {
+        // SAFETY: ASCII bytes stand alone in the platform encoding
+        unsafe { self.bytes_mut() }.make_ascii_lowercase();
+    }
+
+    /// Uppercases the ASCII letters in place (see
+    /// `OsStr::make_ascii_uppercase`).
+    #[inline]
+    pub const fn make_ascii_uppercase(&mut self) {
+        // SAFETY: ASCII bytes stand alone in the platform encoding
+        unsafe { self.bytes_mut() }.make_ascii_uppercase();
     }
 }

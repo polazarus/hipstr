@@ -10,7 +10,7 @@ use super::enc::{self, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
 use super::repr::Repr;
-pub use crate::hip::RefMut;
+pub use crate::hip_mut::HipMut;
 
 /// `serde` helpers.
 #[cfg(feature = "serde")]
@@ -165,23 +165,9 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     pub fn push(&mut self, path: impl AsRef<Path>) {
         let path = path.as_ref();
         #[cfg(unix)]
-        {
-            // `PathBuf::push` on Unix: an absolute `path` replaces the
-            // current one; otherwise a separator is added unless the current
-            // path is empty or already ends with one
-            let add = path.as_os_str().as_encoded_bytes();
-            if add.first() == Some(&b'/') {
-                // SAFETY: empty, then a whole OS string: valid
-                unsafe { self.truncate_bytes(0) };
-            } else if self.bytes().last().is_some_and(|&c| c != b'/') {
-                // SAFETY: any bytes are a valid OS string on Unix
-                unsafe { self.push_bytes(b"/") };
-            }
-            // SAFETY: any bytes are a valid OS string on Unix
-            unsafe { self.push_bytes(add) };
-        }
+        ops::push(self, path);
         #[cfg(not(unix))]
-        self.mutate().push(path);
+        self.with_std(|p| p.push(path));
     }
 
     /// Truncates to the parent (see `PathBuf::pop`), in O(1) and without
@@ -203,13 +189,7 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     /// assert_eq!(p, Path::new("/"));
     /// ```
     pub fn pop(&mut self) -> bool {
-        let Some(parent) = self.as_path().parent() else {
-            return false;
-        };
-        let len = parent.as_os_str().len();
-        // SAFETY: the parent is a prefix of the path
-        unsafe { self.truncate_bytes(len) };
-        true
+        ops::pop(self)
     }
 
     /// Replaces the file name (see `PathBuf::set_file_name`).
@@ -218,17 +198,9 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     pub fn set_file_name(&mut self, file_name: impl AsRef<OsStr>) {
         let file_name = file_name.as_ref();
         #[cfg(unix)]
-        {
-            // `PathBuf::set_file_name` on Unix: pop the file name, then push
-            // the new one (a path without a file name is only pushed to)
-            if self.as_path().file_name().is_some() {
-                let popped = self.pop();
-                debug_assert!(popped);
-            }
-            self.push(Path::new(file_name));
-        }
+        ops::set_file_name(self, file_name);
         #[cfg(not(unix))]
-        self.mutate().set_file_name(file_name);
+        self.with_std(|p| p.set_file_name(file_name));
     }
 
     /// Replaces the extension (see `PathBuf::set_extension`).
@@ -245,30 +217,14 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
         validate_extension(extension);
         #[cfg(unix)]
         {
-            let Some(stem) = self.as_path().file_stem() else {
-                return false;
-            };
-            // truncate just after the file stem, which drops the old extension
-            let end = self.offset_after(stem);
-            // SAFETY: what precedes the file stem ends at a separator (or is
-            // empty), any bytes being a valid OS string on Unix
-            unsafe { self.truncate_bytes(end) };
-            let extension = extension.as_encoded_bytes();
-            if !extension.is_empty() {
-                // SAFETY: any bytes are a valid OS string on Unix
-                unsafe {
-                    self.push_bytes(b".");
-                    self.push_bytes(extension);
-                }
-            }
-            true
+            ops::set_extension(self, extension)
         }
         #[cfg(not(unix))]
         {
             if self.as_path().file_name().is_none() {
                 return false;
             }
-            self.mutate().set_extension(extension)
+            self.with_std(|p| p.set_extension(extension))
         }
     }
 
@@ -286,46 +242,15 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
         validate_extension(extension);
         #[cfg(unix)]
         {
-            let Some(name) = self.as_path().file_name() else {
-                return false;
-            };
-            let extension = extension.as_encoded_bytes();
-            if !extension.is_empty() {
-                // truncate just after the file name, dropping a separator
-                let end = self.offset_after(name);
-                // SAFETY: what precedes the file name ends at a separator (or
-                // is empty), any bytes being a valid OS string on Unix
-                unsafe { self.truncate_bytes(end) };
-                // SAFETY: any bytes are a valid OS string on Unix
-                unsafe {
-                    self.push_bytes(b".");
-                    self.push_bytes(extension);
-                }
-            }
-            true
+            ops::add_extension(self, extension)
         }
         #[cfg(not(unix))]
         {
             if self.as_path().file_name().is_none() {
                 return false;
             }
-            self.mutate().add_extension(extension)
+            self.with_std(|p| p.add_extension(extension))
         }
-    }
-
-    /// The offset just past `piece`, which must be a slice of this path.
-    #[cfg(unix)]
-    #[inline]
-    fn offset_after(&self, piece: &OsStr) -> usize {
-        let outer = self.as_os_str().as_encoded_bytes();
-        let inner = piece.as_encoded_bytes();
-        // SAFETY: `piece` is a subslice of this path (`file_name` and
-        // `file_stem` return subslices of their input), so both pointers are
-        // in the same allocation and `inner` starts at or after `outer`. Unlike
-        // subtracting addresses, this states that precondition and lets Miri
-        // check it.
-        let start = unsafe { inner.as_ptr().byte_offset_from_unsigned(outer.as_ptr()) };
-        start + inner.len()
     }
 
     /// Converts into a `String` if valid UTF-8 (see `PathBuf::into_string`).
@@ -634,5 +559,174 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Small<'a, B>> {
     #[must_use]
     pub fn borrowed(value: &'a (impl AsRef<Path> + ?Sized)) -> Self {
         Self::from_inner_borrowed(value.as_ref())
+    }
+}
+
+/// The path operations, once for [`Hip`] and [`HipMut`] (see
+/// [`Buf`](crate::buf::Buf)); edited in place on Unix, through `PathBuf`
+/// elsewhere.
+pub(crate) mod ops {
+    #[cfg(unix)]
+    use std::ffi::OsStr;
+    #[cfg(unix)]
+    use std::path::Path;
+
+    use crate::buf::Buf;
+    use crate::enc;
+
+    /// The offset just past `piece`, which must be a slice of `path`.
+    #[cfg(unix)]
+    #[inline]
+    fn offset_after(path: &Path, piece: &OsStr) -> usize {
+        let outer = path.as_os_str().as_encoded_bytes();
+        let inner = piece.as_encoded_bytes();
+        // SAFETY: `piece` is a subslice of this path (`file_name` and
+        // `file_stem` return subslices of their input), so both pointers are
+        // in the same allocation and `inner` starts at or after `outer`.
+        // Unlike subtracting addresses, this states that precondition and
+        // lets Miri check it.
+        let start = unsafe { inner.as_ptr().byte_offset_from_unsigned(outer.as_ptr()) };
+        start + inner.len()
+    }
+
+    /// `PathBuf::push` on Unix: an absolute `path` replaces the current
+    /// one; otherwise a separator is added unless the current path is empty
+    /// or already ends with one.
+    #[cfg(unix)]
+    pub(crate) fn push<B: Buf<E = enc::Path>>(b: &mut B, path: &Path) {
+        let add = path.as_os_str().as_encoded_bytes();
+        if add.first() == Some(&b'/') {
+            // SAFETY: empty, then a whole OS string: valid
+            unsafe { b.truncate_bytes(0) };
+        } else if b.bytes().last().is_some_and(|&c| c != b'/') {
+            // SAFETY: any bytes are a valid OS string on Unix
+            unsafe { b.push_bytes(b"/") };
+        }
+        // SAFETY: any bytes are a valid OS string on Unix
+        unsafe { b.push_bytes(add) };
+    }
+
+    /// Truncates to the parent (see `PathBuf::pop`).
+    pub(crate) fn pop<B: Buf<E = enc::Path>>(b: &mut B) -> bool {
+        let Some(parent) = b.inner().parent() else {
+            return false;
+        };
+        let len = parent.as_os_str().len();
+        // SAFETY: the parent is a prefix of the path
+        unsafe { b.truncate_bytes(len) };
+        true
+    }
+
+    /// `PathBuf::set_file_name` on Unix: pop the file name, then push the
+    /// new one (a path without a file name is only pushed to).
+    #[cfg(unix)]
+    pub(crate) fn set_file_name<B: Buf<E = enc::Path>>(b: &mut B, file_name: &OsStr) {
+        if b.inner().file_name().is_some() {
+            let popped = pop(b);
+            debug_assert!(popped);
+        }
+        push(b, Path::new(file_name));
+    }
+
+    /// `PathBuf::set_extension` on Unix (the extension already validated).
+    #[cfg(unix)]
+    pub(crate) fn set_extension<B: Buf<E = enc::Path>>(b: &mut B, extension: &OsStr) -> bool {
+        let Some(stem) = b.inner().file_stem() else {
+            return false;
+        };
+        // truncate just after the file stem, which drops the old extension
+        let end = offset_after(b.inner(), stem);
+        // SAFETY: what precedes the file stem ends at a separator (or is
+        // empty), any bytes being a valid OS string on Unix
+        unsafe { b.truncate_bytes(end) };
+        let extension = extension.as_encoded_bytes();
+        if !extension.is_empty() {
+            // SAFETY: any bytes are a valid OS string on Unix
+            unsafe {
+                b.push_bytes(b".");
+                b.push_bytes(extension);
+            }
+        }
+        true
+    }
+
+    /// `PathBuf::add_extension` on Unix (the extension already validated).
+    #[cfg(unix)]
+    pub(crate) fn add_extension<B: Buf<E = enc::Path>>(b: &mut B, extension: &OsStr) -> bool {
+        let Some(name) = b.inner().file_name() else {
+            return false;
+        };
+        let extension = extension.as_encoded_bytes();
+        if !extension.is_empty() {
+            // truncate just after the file name, dropping a separator
+            let end = offset_after(b.inner(), name);
+            // SAFETY: what precedes the file name ends at a separator (or is
+            // empty), any bytes being a valid OS string on Unix
+            unsafe { b.truncate_bytes(end) };
+            // SAFETY: any bytes are a valid OS string on Unix
+            unsafe {
+                b.push_bytes(b".");
+                b.push_bytes(extension);
+            }
+        }
+        true
+    }
+}
+
+/// The `PathBuf` operations of the guard (see [`HipMut`]): in place on
+/// Unix; elsewhere through the value's own methods (a `PathBuf` round trip).
+impl<'a, R: Repr<'a>> HipMut<'_, 'a, enc::Path, R> {
+    /// Extends the path (see `PathBuf::push`).
+    pub fn push(&mut self, path: impl AsRef<Path>) {
+        #[cfg(unix)]
+        ops::push(self, path.as_ref());
+        #[cfg(not(unix))]
+        self.with_hip(|hip| hip.push(path));
+    }
+
+    /// Truncates to the parent (see `PathBuf::pop`); returns `false`, doing
+    /// nothing, if there is none.
+    pub fn pop(&mut self) -> bool {
+        ops::pop(self)
+    }
+
+    /// Replaces the file name (see `PathBuf::set_file_name`).
+    pub fn set_file_name(&mut self, file_name: impl AsRef<OsStr>) {
+        #[cfg(unix)]
+        ops::set_file_name(self, file_name.as_ref());
+        #[cfg(not(unix))]
+        self.with_hip(|hip| hip.set_file_name(file_name));
+    }
+
+    /// Replaces the extension (see `PathBuf::set_extension`).
+    ///
+    /// # Panics
+    ///
+    /// If the extension contains a path separator.
+    pub fn set_extension(&mut self, extension: impl AsRef<OsStr>) -> bool {
+        let extension = extension.as_ref();
+        validate_extension(extension);
+        #[cfg(unix)]
+        {
+            ops::set_extension(self, extension)
+        }
+        #[cfg(not(unix))]
+        self.with_hip(|hip| hip.set_extension(extension))
+    }
+
+    /// Appends an extension (see `PathBuf::add_extension`).
+    ///
+    /// # Panics
+    ///
+    /// If the extension contains a path separator.
+    pub fn add_extension(&mut self, extension: impl AsRef<OsStr>) -> bool {
+        let extension = extension.as_ref();
+        validate_extension(extension);
+        #[cfg(unix)]
+        {
+            ops::add_extension(self, extension)
+        }
+        #[cfg(not(unix))]
+        self.with_hip(|hip| hip.add_extension(extension))
     }
 }

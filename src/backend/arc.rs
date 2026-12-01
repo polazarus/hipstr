@@ -6,8 +6,7 @@ use const_default::ConstDefault;
 #[cfg(all(loom, feature = "loom"))]
 use loom::sync::atomic::{AtomicUsize, Ordering, fence};
 
-use super::CounterOps;
-use super::UpdateResult;
+use super::{CounterOps, UpdateResult};
 
 /// Atomic (thread-safe) counter.
 #[repr(transparent)]

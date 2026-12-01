@@ -6,10 +6,10 @@ use super::enc::Bytes;
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
-pub use crate::hip::RefMut;
+pub use crate::hip_mut::HipMut;
 pub use crate::slice::{SliceError, SliceErrorKind};
 pub use crate::std_traits::IntoIter;
-pub use crate::vec_ops::{Drain, ExtractIf, Splice};
+pub use crate::vec_ops::{ByteVec, Drain, DrainMut, ExtractIf, ExtractIfMut, Splice, SpliceMut};
 
 /// `serde` helpers.
 #[cfg(feature = "serde")]
@@ -267,9 +267,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     ///
     /// [`to_ascii_lowercase`]: Self::to_ascii_lowercase
     pub fn make_ascii_lowercase(&mut self) {
-        if self.bytes().iter().any(u8::is_ascii_uppercase) {
-            self.to_mut_slice().make_ascii_lowercase();
-        }
+        crate::vec_ops::ops::make_ascii_lowercase(self);
     }
 
     /// Converts this slice to its ASCII upper case equivalent in-place.
@@ -291,9 +289,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     ///
     /// [`to_ascii_uppercase`]: Self::to_ascii_uppercase
     pub fn make_ascii_uppercase(&mut self) {
-        if self.bytes().iter().any(u8::is_ascii_lowercase) {
-            self.to_mut_slice().make_ascii_uppercase();
-        }
+        crate::vec_ops::ops::make_ascii_uppercase(self);
     }
 
     /// Concatenates some byte slices into a single `HipBytes`.

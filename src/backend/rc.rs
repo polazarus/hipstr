@@ -5,8 +5,7 @@ use core::panic::RefUnwindSafe;
 
 use const_default::ConstDefault;
 
-use super::CounterOps;
-use super::UpdateResult;
+use super::{CounterOps, UpdateResult};
 
 /// Non-atomic (thread-unsafe) counter.
 #[repr(transparent)]

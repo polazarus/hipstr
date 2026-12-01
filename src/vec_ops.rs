@@ -11,29 +11,32 @@ use core::fmt;
 use core::iter::FusedIterator;
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
-use core::ops::{Range, RangeBounds};
+use core::ops::RangeBounds;
 
+use crate::buf::{Buf, RawDrain};
 use crate::enc::Unconstrained;
 use crate::hip::Hip;
+use crate::hip_mut::HipMut;
 use crate::repr::Repr;
 use crate::slice::range_or_panic;
 
 /// Restores the value when a compaction stops early (a panic in the
 /// predicate): the unprocessed bytes are moved next to the kept prefix.
-struct Compact<'g, 'a, E: Unconstrained, R: Repr<'a>> {
-    hip: &'g mut Hip<E, R>,
+struct Compact<'g, B: Buf<E: Unconstrained>> {
+    buf: &'g mut B,
     read: usize,
     write: usize,
     len: usize,
-    borrow: PhantomData<&'a ()>,
 }
-impl<'a, E: Unconstrained, R: Repr<'a>> Drop for Compact<'_, 'a, E, R> {
+impl<B: Buf<E: Unconstrained>> Drop for Compact<'_, B> {
     fn drop(&mut self) {
         if self.read != self.write {
-            let bytes = self.hip.raw_mut();
-            bytes.copy_within(self.read..self.len, self.write);
             // SAFETY: no invariant
-            unsafe { self.hip.truncate_bytes(self.len - (self.read - self.write)) };
+            unsafe {
+                let bytes = self.buf.bytes_mut();
+                bytes.copy_within(self.read..self.len, self.write);
+                self.buf.truncate_bytes(self.len - (self.read - self.write));
+            }
         }
     }
 }
@@ -156,12 +159,6 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         unsafe { self.bytes_mut() }
     }
 
-    #[inline]
-    fn splice_raw(&mut self, range: Range<usize>, with: &[u8]) {
-        // SAFETY: no invariant (range checked by callers)
-        unsafe { self.splice_bytes(range, with) }
-    }
-
     /// Inserts a byte at `index`, shifting the following ones to the right.
     ///
     /// # Panics
@@ -178,12 +175,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// ```
     #[track_caller]
     pub fn insert(&mut self, index: usize, element: u8) {
-        let len = self.bytes().len();
-        assert!(
-            index <= len,
-            "insertion index (is {index}) should be <= len (is {len})"
-        );
-        self.splice_raw(index..index, &[element]);
+        ops::insert(self, index, element);
     }
 
     /// Inserts a byte at `index` and returns a mutable reference to it.
@@ -193,16 +185,12 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// Panics if `index > len`.
     #[track_caller]
     pub fn insert_mut(&mut self, index: usize, element: u8) -> &mut u8 {
-        self.insert(index, element);
-        &mut self.raw_mut()[index]
+        ops::insert_mut(self, index, element)
     }
 
     /// Appends a byte and returns a mutable reference to it.
     pub fn push_mut(&mut self, value: u8) -> &mut u8 {
-        let len = self.bytes().len();
-        // SAFETY: no invariant
-        unsafe { self.repr_mut().push(value) };
-        &mut self.raw_mut()[len]
+        ops::push_mut(self, value)
     }
 
     /// Removes and returns the byte at `index`, shifting the following ones
@@ -222,14 +210,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// ```
     #[track_caller]
     pub fn remove(&mut self, index: usize) -> u8 {
-        let len = self.bytes().len();
-        assert!(
-            index < len,
-            "removal index (is {index}) should be < len (is {len})"
-        );
-        let value = self.bytes()[index];
-        self.splice_raw(index..index + 1, &[]);
-        value
+        ops::remove(self, index)
     }
 
     /// Removes the byte at `index` and returns it, replacing it by the last
@@ -240,34 +221,12 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// Panics if `index >= len`.
     #[track_caller]
     pub fn swap_remove(&mut self, index: usize) -> u8 {
-        let len = self.bytes().len();
-        assert!(
-            index < len,
-            "swap_remove index (is {index}) should be < len (is {len})"
-        );
-        let bytes = self.raw_mut();
-        let value = bytes[index];
-        bytes[index] = bytes[len - 1];
-        // SAFETY: no invariant
-        unsafe { self.truncate_bytes(len - 1) };
-        value
+        ops::swap_remove(self, index)
     }
 
     /// Removes and returns the last byte if `predicate` returns `true` for it.
     pub fn pop_if(&mut self, predicate: impl FnOnce(&mut u8) -> bool) -> Option<u8> {
-        let len = self.bytes().len();
-        if len == 0 {
-            return None;
-        }
-        let last = &mut self.raw_mut()[len - 1];
-        if predicate(last) {
-            let value = *last;
-            // SAFETY: no invariant
-            unsafe { self.truncate_bytes(len - 1) };
-            Some(value)
-        } else {
-            None
-        }
+        ops::pop_if(self, predicate)
     }
 
     /// Keeps the bytes for which `f` returns `true`, in order.
@@ -282,21 +241,14 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// b.retain(|b| b.is_ascii_alphabetic());
     /// assert_eq!(b, b"abc");
     /// ```
-    pub fn retain(&mut self, mut f: impl FnMut(&u8) -> bool) {
-        let Some(first) = self.bytes().iter().position(|b| !f(b)) else {
-            return;
-        };
-        // `f` already rejected the byte at `first`: compact after it
-        self.compact(first + 1, first, |b| f(b));
+    pub fn retain(&mut self, f: impl FnMut(&u8) -> bool) {
+        ops::retain(self, f);
     }
 
     /// Keeps the bytes for which `f` returns `true`, in order, giving `f`
     /// mutable access.
-    pub fn retain_mut(&mut self, mut f: impl FnMut(&mut u8) -> bool) {
-        if self.bytes().is_empty() {
-            return;
-        }
-        self.compact(0, 0, |b| f(b));
+    pub fn retain_mut(&mut self, f: impl FnMut(&mut u8) -> bool) {
+        ops::retain_mut(self, f);
     }
 
     /// Removes consecutive repeated bytes.
@@ -312,101 +264,18 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// assert_eq!(b, b"abca");
     /// ```
     pub fn dedup(&mut self) {
-        // first repeat, without touching the storage
-        let Some(first) = self.bytes().windows(2).position(|w| w[0] == w[1]) else {
-            return;
-        };
-        // the byte at `first + 1` repeats the last kept one
-        self.compact_prev(first + 2, first + 1, |b, last| *b == *last);
+        ops::dedup(self);
     }
 
     /// Removes consecutive bytes that map to the same key.
     pub fn dedup_by_key<K: PartialEq>(&mut self, mut key: impl FnMut(&mut u8) -> K) {
-        self.dedup_by(|a, b| key(a) == key(b));
+        ops::dedup_by(self, |a, b| key(a) == key(b));
     }
 
     /// Removes consecutive bytes for which `same_bucket(current, previous)`
     /// returns `true` (`previous` is the last byte kept).
     pub fn dedup_by(&mut self, same_bucket: impl FnMut(&mut u8, &mut u8) -> bool) {
-        if self.bytes().len() < 2 {
-            return;
-        }
-        // `compact_prev` calls its predicate as `(current, previous)`, which is
-        // the order `Vec::dedup_by` documents: pass it through unchanged
-        self.compact_prev(1, 1, same_bucket);
-    }
-
-    /// Compacts the bytes from `read` on: each byte for which `keep(byte)`
-    /// returns `true` is moved to `write`. Panic-safe: the unprocessed bytes
-    /// are kept.
-    fn compact(&mut self, read: usize, write: usize, mut keep: impl FnMut(&mut u8) -> bool) {
-        let len = self.bytes().len();
-        debug_assert!(read <= len && write <= read);
-        let mut g = Compact {
-            hip: self,
-            read,
-            write,
-            len,
-            borrow: PhantomData,
-        };
-        let bytes = g.hip.raw_mut();
-        // Raw pointers instead of `split_at_mut` and indexing: this is the loop
-        // `Vec::retain` runs, without a bounds check per byte.
-        //
-        // SAFETY: `read < len` and `write <= read`, so both reads are in
-        // bounds; the only write is at `write`, in bounds because `write <=
-        // read < len`. Nothing is written at `read`: a byte dropped from the
-        // result is never observed again, and a kept one is written at `write`.
-        unsafe {
-            let base = bytes.as_mut_ptr();
-            while g.read < len {
-                let mut b = base.add(g.read).read();
-                let keep = keep(&mut b);
-                g.read += 1;
-                if keep {
-                    base.add(g.write).write(b);
-                    g.write += 1;
-                }
-            }
-        }
-    }
-
-    /// Like [`compact`](Self::compact), for the deduplication methods: the
-    /// predicate gets the last byte kept so far and the byte being read, so no
-    /// slice has to be searched for it.
-    ///
-    /// `write >= 1` on entry, and panic-safe like `compact`.
-    fn compact_prev(
-        &mut self,
-        read: usize,
-        write: usize,
-        mut same_bucket: impl FnMut(&mut u8, &mut u8) -> bool,
-    ) {
-        let len = self.bytes().len();
-        debug_assert!(write >= 1 && write <= read && read <= len);
-        let mut g = Compact {
-            hip: self,
-            read,
-            write,
-            len,
-            borrow: PhantomData,
-        };
-        let bytes = g.hip.raw_mut();
-        // SAFETY: as in `compact`, and `write >= 1` so `write - 1 < read` is
-        // a kept byte: the two `&mut u8` cannot alias, and the single write is
-        // at `write`, where a kept byte lands once its turn comes
-        unsafe {
-            let base = bytes.as_mut_ptr();
-            while g.read < len {
-                let mut b = base.add(g.read).read();
-                let keep = !same_bucket(&mut b, &mut *base.add(g.write - 1));
-                g.read += 1;
-                if keep {
-                    base.add(g.write).write(b);
-                    g.write += 1;
-                }
-            }
-        }
+        ops::dedup_by(self, same_bucket);
     }
 
     /// Resizes to `new_len`, filling with `value` when growing.
@@ -422,24 +291,12 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// assert_eq!(b, b"a");
     /// ```
     pub fn resize(&mut self, new_len: usize, value: u8) {
-        // SAFETY: no invariant
-        unsafe { self.repr_mut() }.resize(new_len, value);
+        ops::resize(self, new_len, value);
     }
 
     /// Resizes to `new_len`, filling with the results of `f` when growing.
-    pub fn resize_with(&mut self, new_len: usize, mut f: impl FnMut() -> u8) {
-        let len = self.bytes().len();
-        if new_len <= len {
-            // SAFETY: no invariant
-            unsafe { self.truncate_bytes(new_len) };
-            return;
-        }
-        // SAFETY: no invariant
-        let repr = unsafe { self.repr_mut() };
-        repr.reserve(new_len - len);
-        for _ in len..new_len {
-            repr.push(f());
-        }
+    pub fn resize_with(&mut self, new_len: usize, f: impl FnMut() -> u8) {
+        ops::resize_with(self, new_len, f);
     }
 
     /// Appends a copy of the bytes in `src`.
@@ -458,11 +315,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// ```
     #[track_caller]
     pub fn extend_from_within(&mut self, src: impl RangeBounds<usize>) {
-        let len = self.bytes().len();
-        let src = range_or_panic(src, len);
-        let n = src.len();
-        self.resize(len + n, 0);
-        self.raw_mut().copy_within(src, len);
+        ops::extend_from_within(self, src);
     }
 
     /// Splits in two at `at`: `self` keeps `[0, at)` and the rest is
@@ -487,13 +340,36 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     }
 
     /// Moves all the bytes of `other` to the end of `self`, leaving `other`
-    /// empty.
-    pub fn append(&mut self, other: &mut Self) {
-        if self.bytes().is_empty() {
-            core::mem::swap(self, other);
+    /// empty (see `Vec::append`).
+    ///
+    /// `other` is any byte vector: a `Vec<u8>`, a byte value of any size,
+    /// backend or byte encoding, or a guard (see [`ByteVec`]). When `self` is
+    /// empty and `other`'s bytes do not fit inline, `other`'s buffer moves
+    /// over instead of being copied, whenever `self`'s representation can
+    /// hold it: a vector is adopted, and a value
+    /// is moved (changing backend in place when unique). A borrowed `other`
+    /// is copied.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::{HipBytes, SmallBytes};
+    /// let mut b = HipBytes::from(b"ab");
+    /// let mut v = b"cd".to_vec();
+    /// let mut s = SmallBytes::from(b"ef");
+    /// b.append(&mut v);
+    /// b.append(&mut s);
+    /// assert_eq!(b, b"abcdef");
+    /// assert!(v.is_empty() && s.is_empty());
+    /// ```
+    pub fn append<V: ByteVec + ?Sized>(&mut self, other: &mut V) {
+        // bytes that fit inline are copied: cheaper than moving a buffer
+        if self.bytes().is_empty() && other.appended_bytes().len() > R::INLINE_CAPACITY {
+            // SAFETY: no invariant
+            *self = unsafe { Self::from_repr(other.take_repr()) };
         } else {
-            self.extend_from_slice_inner(other.bytes());
-            other.clear();
+            self.extend_from_slice_inner(other.appended_bytes());
+            other.clear_appended();
         }
     }
 
@@ -524,12 +400,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     /// ```
     #[track_caller]
     pub fn drain(&mut self, range: impl RangeBounds<usize>) -> Drain<'_, 'a, E, R> {
-        let range = range_or_panic(range, self.bytes().len());
         Drain {
-            front: range.start,
-            back: range.end,
-            range,
-            hip: self,
+            raw: drain(self, range),
             borrow: PhantomData,
         }
     }
@@ -559,8 +431,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         replace_with: I,
     ) -> Splice<'_, 'a, E, R, I::IntoIter> {
         Splice {
-            drain: self.drain(range),
-            replace_with: replace_with.into_iter(),
+            raw: splice(self, range, replace_with),
+            borrow: PhantomData,
         }
     }
 
@@ -588,16 +460,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
         range: impl RangeBounds<usize>,
         filter: F,
     ) -> ExtractIf<'_, 'a, E, R, F> {
-        let len = self.bytes().len();
-        let range = range_or_panic(range, len);
         ExtractIf {
-            unshared: false,
-            read: range.start,
-            write: range.start,
-            end: range.end,
-            len,
-            filter,
-            hip: self,
+            raw: extract_if(self, range, filter),
             borrow: PhantomData,
         }
     }
@@ -617,118 +481,13 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
     }
 }
 
-/// Draining iterator returned by [`Hip::drain`] on byte strings.
-pub struct Drain<'h, 'a, E: Unconstrained, R: Repr<'a>> {
-    hip: &'h mut Hip<E, R>,
-    range: Range<usize>,
-    front: usize,
-    back: usize,
-    borrow: PhantomData<&'a ()>,
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>> Drain<'_, 'a, E, R> {
-    /// The bytes not yet yielded.
-    #[must_use]
-    pub fn as_slice(&self) -> &[u8] {
-        &self.hip.bytes()[self.front..self.back]
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>> fmt::Debug for Drain<'_, 'a, E, R> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Drain").field(&self.as_slice()).finish()
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>> Iterator for Drain<'_, 'a, E, R> {
-    type Item = u8;
-
-    #[inline]
-    fn next(&mut self) -> Option<u8> {
-        if self.front == self.back {
-            return None;
-        }
-        let b = self.hip.bytes()[self.front];
-        self.front += 1;
-        Some(b)
-    }
-
-    #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        let n = self.back - self.front;
-        (n, Some(n))
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>> DoubleEndedIterator for Drain<'_, 'a, E, R> {
-    #[inline]
-    fn next_back(&mut self) -> Option<u8> {
-        if self.front == self.back {
-            return None;
-        }
-        self.back -= 1;
-        Some(self.hip.bytes()[self.back])
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>> ExactSizeIterator for Drain<'_, 'a, E, R> {}
-impl<'a, E: Unconstrained, R: Repr<'a>> FusedIterator for Drain<'_, 'a, E, R> {}
-
-impl<'a, E: Unconstrained, R: Repr<'a>> Drop for Drain<'_, 'a, E, R> {
-    fn drop(&mut self) {
-        let range = core::mem::replace(&mut self.range, 0..0);
-        self.hip.splice_raw(range, &[]);
-    }
-}
-
-/// Splicing iterator returned by [`Hip::splice`] on byte strings.
-pub struct Splice<'h, 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> {
-    drain: Drain<'h, 'a, E, R>,
+/// The splicing core: drains, then inserts the replacement on drop.
+struct RawSplice<'g, B: Buf<E: Unconstrained>, I: Iterator<Item = u8>> {
+    drain: RawDrain<'g, B>,
     replace_with: I,
 }
 
-impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8> + fmt::Debug> fmt::Debug
-    for Splice<'_, 'a, E, R, I>
-{
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Splice")
-            .field("drain", &self.drain)
-            .field("replace_with", &self.replace_with)
-            .finish()
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> Iterator
-    for Splice<'_, 'a, E, R, I>
-{
-    type Item = u8;
-
-    #[inline]
-    fn next(&mut self) -> Option<u8> {
-        self.drain.next()
-    }
-
-    #[inline]
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        self.drain.size_hint()
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> DoubleEndedIterator
-    for Splice<'_, 'a, E, R, I>
-{
-    #[inline]
-    fn next_back(&mut self) -> Option<u8> {
-        self.drain.next_back()
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> ExactSizeIterator
-    for Splice<'_, 'a, E, R, I>
-{
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> Drop for Splice<'_, 'a, E, R, I> {
+impl<B: Buf<E: Unconstrained>, I: Iterator<Item = u8>> Drop for RawSplice<'_, B, I> {
     fn drop(&mut self) {
         /// Replacements up to this length are collected on the stack.
         const STACK: usize = 64;
@@ -750,53 +509,38 @@ impl<'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> Drop for Splice<
             }
         }
         let replacement = heap.as_deref().unwrap_or(&stack[..len]);
-        let range = core::mem::replace(&mut self.drain.range, 0..0);
-        self.drain.hip.splice_raw(range, replacement);
+        self.drain.finish(replacement);
     }
 }
 
-/// Iterator returned by [`Hip::extract_if`] on byte strings.
-pub struct ExtractIf<'h, 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> {
-    hip: &'h mut Hip<E, R>,
-    /// Whether the value was made unique (on the first `next`: once, and
+/// The extracting core: moves the kept bytes down as it goes, and the
+/// unvisited ones next to them on drop.
+struct RawExtractIf<'g, B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool> {
+    buf: &'g mut B,
+    /// Whether the storage was made unique (on the first `next`: once, and
     /// only if iterated). The pointer is not cached: inline bytes live in the
-    /// value, and moving the iterator retags `hip`, invalidating pointers
-    /// derived before.
+    /// value, and moving the iterator retags the reference, invalidating
+    /// pointers derived before.
     unshared: bool,
     read: usize,
     write: usize,
     end: usize,
     len: usize,
     filter: F,
-    borrow: PhantomData<&'a ()>,
 }
 
-impl<'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> fmt::Debug
-    for ExtractIf<'_, 'a, E, R, F>
-{
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ExtractIf")
-            .field("remaining", &&self.hip.bytes()[self.read..self.end])
-            .finish_non_exhaustive()
-    }
-}
-
-impl<'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> Iterator
-    for ExtractIf<'_, 'a, E, R, F>
-{
-    type Item = u8;
-
+impl<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool> RawExtractIf<'_, B, F> {
     fn next(&mut self) -> Option<u8> {
         if self.read == self.end {
             return None;
         }
         if !self.unshared {
-            self.hip.raw_mut();
+            self.buf.reserve(0);
             self.unshared = true;
         }
         // SAFETY: unique (see `unshared`), no invariant on bytes; derived
         // afresh, valid for this call (`filter` cannot reach the value)
-        let bytes = unsafe { self.hip.repr_mut().as_mut_ptr() };
+        let bytes = unsafe { self.buf.as_mut_ptr() };
         while self.read < self.end {
             // SAFETY: `write <= read < end <= len` bytes, unique
             unsafe {
@@ -813,21 +557,873 @@ impl<'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> Iterator
         }
         None
     }
+}
 
-    fn size_hint(&self) -> (usize, Option<usize>) {
-        (0, Some(self.end - self.read))
+impl<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool> Drop for RawExtractIf<'_, B, F> {
+    fn drop(&mut self) {
+        if self.read != self.write {
+            // SAFETY: no invariant
+            unsafe {
+                self.buf
+                    .bytes_mut()
+                    .copy_within(self.read..self.len, self.write);
+                self.buf.truncate_bytes(self.len - (self.read - self.write));
+            }
+        }
     }
 }
 
-impl<'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> Drop
-    for ExtractIf<'_, 'a, E, R, F>
-{
-    fn drop(&mut self) {
-        if self.read != self.write {
-            let bytes = self.hip.raw_mut();
-            bytes.copy_within(self.read..self.len, self.write);
+/// Public draining, splicing and extracting iterators over a core.
+macro_rules! byte_iterators {
+    (
+        owner: $owner:literal,
+        lifetimes: [$($lt:lifetime),*],
+        buf: $buf:ty,
+        drain: $drain:ident,
+        splice: $splice:ident,
+        extract_if: $extract:ident $(,)?
+    ) => {
+        #[doc = concat!("Draining iterator returned by [`", $owner, "::drain`] on byte strings.")]
+        pub struct $drain<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> {
+            raw: RawDrain<'g, $buf>,
+            borrow: PhantomData<&'a ()>,
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> $drain<$($lt,)* 'a, E, R> {
+            /// The bytes not yet yielded.
+            #[must_use]
+            pub fn as_slice(&self) -> &[u8] {
+                self.raw.as_slice()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> AsRef<[u8]> for $drain<$($lt,)* 'a, E, R> {
+            fn as_ref(&self) -> &[u8] {
+                self.as_slice()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> fmt::Debug for $drain<$($lt,)* 'a, E, R> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.debug_tuple("Drain").field(&self.as_slice()).finish()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> Iterator for $drain<$($lt,)* 'a, E, R> {
+            type Item = u8;
+
+            #[inline]
+            fn next(&mut self) -> Option<u8> {
+                self.raw.next()
+            }
+
+            #[inline]
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                let n = self.raw.as_slice().len();
+                (n, Some(n))
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> DoubleEndedIterator
+            for $drain<$($lt,)* 'a, E, R>
+        {
+            #[inline]
+            fn next_back(&mut self) -> Option<u8> {
+                self.raw.next_back()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> ExactSizeIterator
+            for $drain<$($lt,)* 'a, E, R>
+        {
+        }
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> FusedIterator
+            for $drain<$($lt,)* 'a, E, R>
+        {
+        }
+
+        #[doc = concat!("Splicing iterator returned by [`", $owner, "::splice`] on byte strings.")]
+        pub struct $splice<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> {
+            raw: RawSplice<'g, $buf, I>,
+            borrow: PhantomData<&'a ()>,
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8> + fmt::Debug>
+            fmt::Debug for $splice<$($lt,)* 'a, E, R, I>
+        {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.debug_struct("Splice")
+                    .field("drain", &format_args!("Drain({:?})", self.raw.drain.as_slice()))
+                    .field("replace_with", &self.raw.replace_with)
+                    .finish()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> Iterator
+            for $splice<$($lt,)* 'a, E, R, I>
+        {
+            type Item = u8;
+
+            #[inline]
+            fn next(&mut self) -> Option<u8> {
+                self.raw.drain.next()
+            }
+
+            #[inline]
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                let n = self.raw.drain.as_slice().len();
+                (n, Some(n))
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>>
+            DoubleEndedIterator for $splice<$($lt,)* 'a, E, R, I>
+        {
+            #[inline]
+            fn next_back(&mut self) -> Option<u8> {
+                self.raw.drain.next_back()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>>
+            ExactSizeIterator for $splice<$($lt,)* 'a, E, R, I>
+        {
+        }
+
+        #[doc = concat!("Iterator returned by [`", $owner, "::extract_if`] on byte strings.")]
+        pub struct $extract<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> {
+            raw: RawExtractIf<'g, $buf, F>,
+            borrow: PhantomData<&'a ()>,
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> fmt::Debug
+            for $extract<$($lt,)* 'a, E, R, F>
+        {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                let raw = &self.raw;
+                f.debug_struct("ExtractIf")
+                    .field("remaining", &&raw.buf.bytes()[raw.read..raw.end])
+                    .finish_non_exhaustive()
+            }
+        }
+
+        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> Iterator
+            for $extract<$($lt,)* 'a, E, R, F>
+        {
+            type Item = u8;
+
+            #[inline]
+            fn next(&mut self) -> Option<u8> {
+                self.raw.next()
+            }
+
+            #[inline]
+            fn size_hint(&self) -> (usize, Option<usize>) {
+                (0, Some(self.raw.end - self.raw.read))
+            }
+        }
+    };
+}
+
+byte_iterators! {
+    owner: "Hip",
+    lifetimes: ['g],
+    buf: Hip<E, R>,
+    drain: Drain,
+    splice: Splice,
+    extract_if: ExtractIf,
+}
+
+byte_iterators! {
+    owner: "HipMut",
+    lifetimes: ['g, 'h],
+    buf: HipMut<'h, 'a, E, R>,
+    drain: DrainMut,
+    splice: SpliceMut,
+    extract_if: ExtractIfMut,
+}
+
+/// Draining.
+#[track_caller]
+fn drain<B: Buf<E: Unconstrained>>(buf: &mut B, range: impl RangeBounds<usize>) -> RawDrain<'_, B> {
+    let range = range_or_panic(range, buf.bytes().len());
+    // SAFETY: in bounds, no invariant
+    unsafe { RawDrain::new(buf, range) }
+}
+
+#[track_caller]
+fn splice<B: Buf<E: Unconstrained>, I: IntoIterator<Item = u8>>(
+    buf: &mut B,
+    range: impl RangeBounds<usize>,
+    replace_with: I,
+) -> RawSplice<'_, B, I::IntoIter> {
+    RawSplice {
+        drain: drain(buf, range),
+        replace_with: replace_with.into_iter(),
+    }
+}
+
+#[track_caller]
+fn extract_if<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool>(
+    buf: &mut B,
+    range: impl RangeBounds<usize>,
+    filter: F,
+) -> RawExtractIf<'_, B, F> {
+    let len = buf.bytes().len();
+    let range = range_or_panic(range, len);
+    RawExtractIf {
+        buf,
+        unshared: false,
+        read: range.start,
+        write: range.start,
+        end: range.end,
+        len,
+        filter,
+    }
+}
+
+/// A byte vector that [`HipMut::append`] can empty into a value: a
+/// `Vec<u8>`, a byte [`Hip`] of any representation and backend
+/// ([`HipBytes`](crate::HipBytes), `SmallBytes`, `HipBStr`, …), or another
+/// byte guard.
+///
+/// Sealed: implemented by the crate only.
+pub trait ByteVec: sealed::ByteVec {
+    /// The bytes.
+    #[doc(hidden)]
+    fn appended_bytes(&self) -> &[u8];
+
+    /// Empties the vector.
+    #[doc(hidden)]
+    fn clear_appended(&mut self);
+
+    /// Takes the bytes out as a representation, leaving the vector empty:
+    /// the buffer moves when `R` can hold it (a vector is adopted, a value
+    /// changes representation or backend in place when unique), it is copied
+    /// otherwise.
+    #[doc(hidden)]
+    fn take_repr<'r, R: Repr<'r>>(&mut self) -> R;
+}
+
+/// Seals [`ByteVec`].
+mod sealed {
+    pub trait ByteVec {}
+}
+
+impl sealed::ByteVec for Vec<u8> {}
+impl ByteVec for Vec<u8> {
+    #[inline]
+    fn appended_bytes(&self) -> &[u8] {
+        self
+    }
+
+    #[inline]
+    fn clear_appended(&mut self) {
+        self.clear();
+    }
+
+    #[inline]
+    fn take_repr<'r, R: Repr<'r>>(&mut self) -> R {
+        R::from_vec(core::mem::take(self))
+    }
+}
+
+impl<'a, E: Unconstrained, R: Repr<'a>> sealed::ByteVec for Hip<E, R> {}
+impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for Hip<E, R> {
+    #[inline]
+    fn appended_bytes(&self) -> &[u8] {
+        self.bytes()
+    }
+
+    #[inline]
+    fn clear_appended(&mut self) {
+        self.clear();
+    }
+
+    fn take_repr<'r, R2: Repr<'r>>(&mut self) -> R2 {
+        // the lifetime goes (`'a` and `'r` are unrelated): a borrowed value
+        // is copied, any other moves
+        let owned = core::mem::take(self).into_repr().into_owned();
+        #[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
+        return crate::repr::parts::from_owned(crate::repr::parts::convert::<R::Owned, R2::Owned>(
+            owned,
+        ));
+        // no representation is compiled in, so no `Repr` type exists
+        #[cfg(not(any(feature = "hip", feature = "small", feature = "tiny")))]
+        {
+            drop(owned);
+            unreachable!("no representation")
+        }
+    }
+}
+
+impl<'a, E: Unconstrained, R: Repr<'a>> sealed::ByteVec for HipMut<'_, 'a, E, R> {}
+impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for HipMut<'_, 'a, E, R> {
+    #[inline]
+    fn appended_bytes(&self) -> &[u8] {
+        self.bytes()
+    }
+
+    #[inline]
+    fn clear_appended(&mut self) {
+        self.clear();
+    }
+
+    fn take_repr<'r, R2: Repr<'r>>(&mut self) -> R2 {
+        self.with_hip(ByteVec::take_repr)
+    }
+}
+
+/// The byte-string operations, once for [`Hip`] and [`HipMut`] (see
+/// [`Buf`]).
+pub(crate) mod ops {
+    use core::ops::RangeBounds;
+
+    use super::Compact;
+    use crate::buf::Buf;
+    use crate::enc::Unconstrained;
+    use crate::slice::range_or_panic;
+
+    #[track_caller]
+    pub(crate) fn insert<B: Buf<E: Unconstrained>>(b: &mut B, index: usize, element: u8) {
+        let len = b.bytes().len();
+        assert!(
+            index <= len,
+            "insertion index (is {index}) should be <= len (is {len})"
+        );
+        // SAFETY: no invariant, in bounds
+        unsafe { b.splice_bytes(index..index, &[element]) };
+    }
+
+    #[track_caller]
+    pub(crate) fn insert_mut<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        index: usize,
+        element: u8,
+    ) -> &mut u8 {
+        insert(b, index, element);
+        // SAFETY: no invariant
+        let bytes = unsafe { b.bytes_mut() };
+        &mut bytes[index]
+    }
+
+    pub(crate) fn push_mut<B: Buf<E: Unconstrained>>(b: &mut B, value: u8) -> &mut u8 {
+        let len = b.bytes().len();
+        // SAFETY: no invariant
+        unsafe {
+            b.push_byte(value);
+            &mut b.bytes_mut()[len]
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn remove<B: Buf<E: Unconstrained>>(b: &mut B, index: usize) -> u8 {
+        let len = b.bytes().len();
+        assert!(
+            index < len,
+            "removal index (is {index}) should be < len (is {len})"
+        );
+        let value = b.bytes()[index];
+        // SAFETY: no invariant, in bounds
+        unsafe { b.splice_bytes(index..index + 1, &[]) };
+        value
+    }
+
+    #[track_caller]
+    pub(crate) fn swap_remove<B: Buf<E: Unconstrained>>(b: &mut B, index: usize) -> u8 {
+        let len = b.bytes().len();
+        assert!(
+            index < len,
+            "swap_remove index (is {index}) should be < len (is {len})"
+        );
+        // SAFETY: no invariant
+        unsafe {
+            let bytes = b.bytes_mut();
+            let value = bytes[index];
+            bytes[index] = bytes[len - 1];
+            b.truncate_bytes(len - 1);
+            value
+        }
+    }
+
+    pub(crate) fn pop_if<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        predicate: impl FnOnce(&mut u8) -> bool,
+    ) -> Option<u8> {
+        let len = b.bytes().len();
+        if len == 0 {
+            return None;
+        }
+        // SAFETY: no invariant
+        let last = &mut unsafe { b.bytes_mut() }[len - 1];
+        if predicate(last) {
+            let value = *last;
             // SAFETY: no invariant
-            unsafe { self.hip.truncate_bytes(self.len - (self.read - self.write)) };
+            unsafe { b.truncate_bytes(len - 1) };
+            Some(value)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn retain<B: Buf<E: Unconstrained>>(b: &mut B, mut f: impl FnMut(&u8) -> bool) {
+        // first rejected byte, without touching the storage (a borrowed or
+        // shared `Hip` stays so when nothing is removed)
+        let Some(first) = b.bytes().iter().position(|byte| !f(byte)) else {
+            return;
+        };
+        // `f` already rejected the byte at `first`: compact after it
+        compact(b, first + 1, first, |byte| f(byte));
+    }
+
+    pub(crate) fn retain_mut<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        mut f: impl FnMut(&mut u8) -> bool,
+    ) {
+        if b.bytes().is_empty() {
+            return;
+        }
+        compact(b, 0, 0, |byte| f(byte));
+    }
+
+    pub(crate) fn dedup<B: Buf<E: Unconstrained>>(b: &mut B) {
+        // first repeat, without touching the storage
+        let Some(first) = b.bytes().windows(2).position(|w| w[0] == w[1]) else {
+            return;
+        };
+        // the byte at `first + 1` repeats the last kept one
+        compact_prev(b, first + 2, first + 1, |byte, last| *byte == *last);
+    }
+
+    pub(crate) fn dedup_by<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        same_bucket: impl FnMut(&mut u8, &mut u8) -> bool,
+    ) {
+        if b.bytes().len() < 2 {
+            return;
+        }
+        // `compact_prev` calls its predicate as `(current, previous)`, which
+        // is the order `Vec::dedup_by` documents: pass it through unchanged
+        compact_prev(b, 1, 1, same_bucket);
+    }
+
+    /// Compacts the bytes from `read` on: each byte for which `keep(byte)`
+    /// returns `true` is moved to `write`. Panic-safe: the unprocessed bytes
+    /// are kept.
+    fn compact<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        read: usize,
+        write: usize,
+        mut keep: impl FnMut(&mut u8) -> bool,
+    ) {
+        let len = b.bytes().len();
+        debug_assert!(read <= len && write <= read);
+        // unique once, before the loop (`keep` cannot reach the value)
+        let mut g = Compact {
+            buf: b,
+            read,
+            write,
+            len,
+        };
+        // derived from the guard's reference, after it is built: moving `b`
+        // into the guard reborrows it, which would invalidate a pointer into
+        // an inline value taken before
+        // SAFETY: no invariant
+        let base = unsafe { g.buf.bytes_mut() }.as_mut_ptr();
+        // Raw pointers instead of `split_at_mut` and indexing: this is the
+        // loop `Vec::retain` runs, without a bounds check per byte.
+        //
+        // SAFETY: `read < len` and `write <= read`, so both reads are in
+        // bounds; the only write is at `write`, in bounds because `write <=
+        // read < len`. Nothing is written at `read`: a byte dropped from the
+        // result is never observed again, and a kept one is written at
+        // `write`.
+        unsafe {
+            while g.read < len {
+                let mut byte = base.add(g.read).read();
+                let keep = keep(&mut byte);
+                g.read += 1;
+                if keep {
+                    base.add(g.write).write(byte);
+                    g.write += 1;
+                }
+            }
+        }
+    }
+
+    /// Like [`compact`], the predicate seeing each byte with the last kept
+    /// one: `same_bucket(byte, last)`.
+    fn compact_prev<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        read: usize,
+        write: usize,
+        mut same_bucket: impl FnMut(&mut u8, &mut u8) -> bool,
+    ) {
+        let len = b.bytes().len();
+        debug_assert!(write >= 1 && write <= read && read <= len);
+        let mut g = Compact {
+            buf: b,
+            read,
+            write,
+            len,
+        };
+        // derived from the guard's reference, after it is built: moving `b`
+        // into the guard reborrows it, which would invalidate a pointer into
+        // an inline value taken before
+        // SAFETY: no invariant
+        let base = unsafe { g.buf.bytes_mut() }.as_mut_ptr();
+        // SAFETY: as in `compact`, and `write >= 1` so `write - 1 < read` is
+        // a kept byte: the two `&mut u8` cannot alias, and the single write
+        // is at `write`, where a kept byte lands once its turn comes
+        unsafe {
+            while g.read < len {
+                let mut byte = base.add(g.read).read();
+                let keep = !same_bucket(&mut byte, &mut *base.add(g.write - 1));
+                g.read += 1;
+                if keep {
+                    base.add(g.write).write(byte);
+                    g.write += 1;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn resize<B: Buf<E: Unconstrained>>(b: &mut B, new_len: usize, value: u8) {
+        // SAFETY: no invariant
+        unsafe { b.resize_bytes(new_len, value) };
+    }
+
+    pub(crate) fn resize_with<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        new_len: usize,
+        mut f: impl FnMut() -> u8,
+    ) {
+        let len = b.bytes().len();
+        if new_len <= len {
+            // SAFETY: no invariant
+            unsafe { b.truncate_bytes(new_len) };
+            return;
+        }
+        b.reserve(new_len - len);
+        for _ in len..new_len {
+            // SAFETY: no invariant
+            unsafe { b.push_byte(f()) };
+        }
+    }
+
+    #[track_caller]
+    pub(crate) fn extend_from_within<B: Buf<E: Unconstrained>>(
+        b: &mut B,
+        src: impl RangeBounds<usize>,
+    ) {
+        let len = b.bytes().len();
+        let src = range_or_panic(src, len);
+        let n = src.len();
+        resize(b, len + n, 0);
+        // SAFETY: no invariant
+        unsafe { b.bytes_mut() }.copy_within(src, len);
+    }
+
+    pub(crate) fn make_ascii_lowercase<B: Buf<E: Unconstrained>>(b: &mut B) {
+        // a borrowed or shared `Hip` with nothing to change stays so
+        if b.bytes().iter().any(u8::is_ascii_uppercase) {
+            // SAFETY: no invariant
+            unsafe { b.bytes_mut() }.make_ascii_lowercase();
+        }
+    }
+
+    pub(crate) fn make_ascii_uppercase<B: Buf<E: Unconstrained>>(b: &mut B) {
+        if b.bytes().iter().any(u8::is_ascii_lowercase) {
+            // SAFETY: no invariant
+            unsafe { b.bytes_mut() }.make_ascii_uppercase();
+        }
+    }
+}
+
+/// The `Vec<u8>` operations of the guard (see [`HipMut`]): the value is
+/// unique while it lives, so none of them copies the storage first.
+impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
+    /// Inserts a byte at `index` (see `Vec::insert`).
+    ///
+    /// # Panics
+    ///
+    /// If `index > len`.
+    #[track_caller]
+    #[inline]
+    pub fn insert(&mut self, index: usize, element: u8) {
+        ops::insert(self, index, element);
+    }
+
+    /// Inserts a byte at `index` and returns a reference to it (see
+    /// `Vec::insert_mut`).
+    ///
+    /// # Panics
+    ///
+    /// If `index > len`.
+    #[track_caller]
+    #[inline]
+    pub fn insert_mut(&mut self, index: usize, element: u8) -> &mut u8 {
+        ops::insert_mut(self, index, element)
+    }
+
+    /// Appends a byte and returns a reference to it (see `Vec::push_mut`).
+    #[inline]
+    pub fn push_mut(&mut self, value: u8) -> &mut u8 {
+        ops::push_mut(self, value)
+    }
+
+    /// Moves all the bytes of `other` to the end of the value, leaving
+    /// `other` empty (see `Vec::append`).
+    ///
+    /// `other` is any byte vector: a `Vec<u8>`, a byte value of any size,
+    /// backend or byte encoding, or another guard (see [`ByteVec`]). When the
+    /// guard is empty, `other`'s buffer moves over as in [`Hip::append`]
+    /// (then made unique: a shared buffer is copied).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::{HipBytes, SmallBytes};
+    /// let mut b = HipBytes::from(b"ab");
+    /// let mut v = b"cd".to_vec();
+    /// let mut s = SmallBytes::from(b"ef");
+    /// let mut m = b.mutate();
+    /// m.append(&mut v);
+    /// m.append(&mut s);
+    /// assert_eq!(m.as_slice(), b"abcdef");
+    /// assert!(v.is_empty() && s.is_empty());
+    /// ```
+    #[inline]
+    pub fn append<V: ByteVec + ?Sized>(&mut self, other: &mut V) {
+        // bytes that fit inline are copied: cheaper than moving a buffer
+        if self.is_empty() && other.appended_bytes().len() > R::INLINE_CAPACITY {
+            // the guard makes the buffer unique again (copying a shared one)
+            // SAFETY: no invariant
+            self.with_hip(|h| *h = unsafe { Hip::from_repr(other.take_repr()) });
+        } else {
+            self.push_slice(other.appended_bytes());
+            other.clear_appended();
+        }
+    }
+
+    /// Appends bytes (see `Vec::extend_from_slice`).
+    #[inline]
+    pub fn push_slice(&mut self, addition: &[u8]) {
+        self.extend_from_slice(addition);
+    }
+
+    /// Removes and returns the byte at `index`, shifting the following ones
+    /// (see `Vec::remove`).
+    ///
+    /// # Panics
+    ///
+    /// If `index >= len`.
+    #[track_caller]
+    #[inline]
+    pub fn remove(&mut self, index: usize) -> u8 {
+        ops::remove(self, index)
+    }
+
+    /// Removes and returns the byte at `index`, replaced by the last one
+    /// (see `Vec::swap_remove`).
+    ///
+    /// # Panics
+    ///
+    /// If `index >= len`.
+    #[track_caller]
+    #[inline]
+    pub fn swap_remove(&mut self, index: usize) -> u8 {
+        ops::swap_remove(self, index)
+    }
+
+    /// Removes and returns the last byte if `predicate` accepts it (see
+    /// `Vec::pop_if`).
+    #[inline]
+    pub fn pop_if(&mut self, predicate: impl FnOnce(&mut u8) -> bool) -> Option<u8> {
+        ops::pop_if(self, predicate)
+    }
+
+    /// Keeps the bytes for which `f` returns `true` (see `Vec::retain`).
+    #[inline]
+    pub fn retain(&mut self, f: impl FnMut(&u8) -> bool) {
+        ops::retain(self, f);
+    }
+
+    /// Keeps the bytes for which `f` returns `true`, letting it modify them
+    /// (see `Vec::retain_mut`).
+    #[inline]
+    pub fn retain_mut(&mut self, f: impl FnMut(&mut u8) -> bool) {
+        ops::retain_mut(self, f);
+    }
+
+    /// Removes consecutive repeated bytes (see `Vec::dedup`).
+    #[inline]
+    pub fn dedup(&mut self) {
+        ops::dedup(self);
+    }
+
+    /// Removes consecutive bytes with the same key (see `Vec::dedup_by_key`).
+    #[inline]
+    pub fn dedup_by_key<K: PartialEq>(&mut self, mut key: impl FnMut(&mut u8) -> K) {
+        ops::dedup_by(self, |a, b| key(a) == key(b));
+    }
+
+    /// Removes consecutive bytes that `same_bucket` puts together (see
+    /// `Vec::dedup_by`).
+    #[inline]
+    pub fn dedup_by(&mut self, same_bucket: impl FnMut(&mut u8, &mut u8) -> bool) {
+        ops::dedup_by(self, same_bucket);
+    }
+
+    /// Resizes to `new_len` bytes, filling with `value` (see `Vec::resize`).
+    #[inline]
+    pub fn resize(&mut self, new_len: usize, value: u8) {
+        ops::resize(self, new_len, value);
+    }
+
+    /// Resizes to `new_len` bytes, filling with the results of `f` (see
+    /// `Vec::resize_with`).
+    #[inline]
+    pub fn resize_with(&mut self, new_len: usize, f: impl FnMut() -> u8) {
+        ops::resize_with(self, new_len, f);
+    }
+
+    /// Appends a copy of the bytes in `src` (see `Vec::extend_from_within`).
+    ///
+    /// # Panics
+    ///
+    /// If `src` is out of bounds.
+    #[track_caller]
+    #[inline]
+    pub fn extend_from_within(&mut self, src: impl RangeBounds<usize>) {
+        ops::extend_from_within(self, src);
+    }
+
+    /// Splits off the bytes from `at` on, as a new value (see
+    /// `Vec::split_off`); this guard keeps its capacity.
+    ///
+    /// # Panics
+    ///
+    /// If `at > len`.
+    #[track_caller]
+    #[must_use = "use `.truncate()` if you don't need the other half"]
+    pub fn split_off(&mut self, at: usize) -> Hip<E, R> {
+        let len = self.len();
+        assert!(
+            at <= len,
+            "`at` split index (is {at}) should be <= len (is {len})"
+        );
+        // SAFETY: no invariant
+        let tail = unsafe { Hip::from_repr(R::from_slice(&self.as_slice()[at..])) };
+        self.truncate(at);
+        tail
+    }
+
+    /// Lowercases the ASCII letters in place (see
+    /// `[u8]::make_ascii_lowercase`).
+    #[inline]
+    pub const fn make_ascii_lowercase(&mut self) {
+        self.as_mut_slice().make_ascii_lowercase();
+    }
+
+    /// Uppercases the ASCII letters in place (see
+    /// `[u8]::make_ascii_uppercase`).
+    #[inline]
+    pub const fn make_ascii_uppercase(&mut self) {
+        self.as_mut_slice().make_ascii_uppercase();
+    }
+}
+
+/// The iterator operations of the guard (see [`HipMut`]).
+impl<'h, 'a, E: Unconstrained, R: Repr<'a>> HipMut<'h, 'a, E, R> {
+    /// Removes the bytes in `range`, returning them as an iterator (see
+    /// `Vec::drain`).
+    ///
+    /// The bytes are removed when the iterator is dropped, even if it was
+    /// not fully consumed.
+    ///
+    /// # Panics
+    ///
+    /// If the range is out of bounds.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abcdef");
+    /// let mut m = b.mutate();
+    /// let drained: Vec<u8> = m.drain(1..3).collect();
+    /// assert_eq!(drained, b"bc");
+    /// drop(m);
+    /// assert_eq!(b, b"adef");
+    /// ```
+    #[track_caller]
+    pub fn drain(&mut self, range: impl RangeBounds<usize>) -> DrainMut<'_, 'h, 'a, E, R> {
+        DrainMut {
+            raw: drain(self, range),
+            borrow: PhantomData,
+        }
+    }
+
+    /// Replaces the bytes in `range` by those of `replace_with`, returning
+    /// the removed bytes as an iterator (see `Vec::splice`).
+    ///
+    /// The replacement happens when the iterator is dropped.
+    ///
+    /// # Panics
+    ///
+    /// If the range is out of bounds.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"abcdef");
+    /// let mut m = b.mutate();
+    /// let removed: Vec<u8> = m.splice(1..3, *b"XYZ").collect();
+    /// assert_eq!(removed, b"bc");
+    /// assert_eq!(m.as_slice(), b"aXYZdef");
+    /// ```
+    #[track_caller]
+    pub fn splice<I: IntoIterator<Item = u8>>(
+        &mut self,
+        range: impl RangeBounds<usize>,
+        replace_with: I,
+    ) -> SpliceMut<'_, 'h, 'a, E, R, I::IntoIter> {
+        SpliceMut {
+            raw: splice(self, range, replace_with),
+            borrow: PhantomData,
+        }
+    }
+
+    /// Removes and yields the bytes in `range` for which `filter` returns
+    /// `true`, keeping the others in order (see `Vec::extract_if`).
+    ///
+    /// Bytes not yet visited when the iterator is dropped are kept.
+    ///
+    /// # Panics
+    ///
+    /// If the range is out of bounds.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use hipstr::HipBytes;
+    /// let mut b = HipBytes::from(b"a1b2c3");
+    /// let mut m = b.mutate();
+    /// let digits: Vec<u8> = m.extract_if(.., |b| b.is_ascii_digit()).collect();
+    /// assert_eq!(digits, b"123");
+    /// assert_eq!(m.as_slice(), b"abc");
+    /// ```
+    #[track_caller]
+    pub fn extract_if<F: FnMut(&mut u8) -> bool>(
+        &mut self,
+        range: impl RangeBounds<usize>,
+        filter: F,
+    ) -> ExtractIfMut<'_, 'h, 'a, E, R, F> {
+        ExtractIfMut {
+            raw: extract_if(self, range, filter),
+            borrow: PhantomData,
         }
     }
 }

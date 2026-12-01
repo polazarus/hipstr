@@ -15,11 +15,7 @@ pub struct TryReserveError(pub(crate) TryReserveErrorKind);
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TryReserveErrorKind {
     CapacityOverflow,
-    AllocError {
-        layout: core::alloc::Layout,
-    },
-    /// From an adopted `Vec`'s own `try_reserve`.
-    Std(alloc::collections::TryReserveError),
+    AllocError { layout: core::alloc::Layout },
 }
 
 impl TryReserveError {
@@ -37,7 +33,6 @@ impl TryReserveError {
                 .try_reserve_exact(layout.size())
                 .err()
                 .unwrap_or_else(overflow),
-            TryReserveErrorKind::Std(e) => e,
         }
     }
 }
@@ -49,7 +44,6 @@ impl fmt::Display for TryReserveError {
             TryReserveErrorKind::AllocError { layout } => {
                 write!(f, "allocation error: layout {layout:?}")
             }
-            TryReserveErrorKind::Std(ref e) => fmt::Display::fmt(e, f),
         }
     }
 }
@@ -57,7 +51,7 @@ impl fmt::Display for TryReserveError {
 pub(crate) fn unwrap_or_oom<T>(result: Result<T, TryReserveError>) -> T {
     match result {
         Ok(value) => value,
-        Err(e) => oom(e),
+        Err(e) => oom(&e),
     }
 }
 
@@ -66,11 +60,10 @@ pub(crate) fn unwrap_or_oom<T>(result: Result<T, TryReserveError>) -> T {
 #[cold]
 #[track_caller]
 #[cfg_attr(coverage_nightly, coverage(off))]
-fn oom(e: TryReserveError) -> ! {
+fn oom(e: &TryReserveError) -> ! {
     match e.0 {
         TryReserveErrorKind::CapacityOverflow => panic!("capacity overflow"),
         TryReserveErrorKind::AllocError { layout } => alloc::alloc::handle_alloc_error(layout),
-        TryReserveErrorKind::Std(e) => panic!("{e}"),
     }
 }
 
@@ -87,9 +80,6 @@ mod tests {
         let std_e = alloc::vec::Vec::<u8>::new()
             .try_reserve(usize::MAX)
             .unwrap_err();
-        let e = TryReserveError(TryReserveErrorKind::Std(std_e.clone()));
-        assert_eq!(e.to_string(), std_e.to_string());
-        assert_eq!(e.into_std(), std_e);
         assert_eq!(overflow.into_std(), std_e);
     }
 

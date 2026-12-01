@@ -28,9 +28,9 @@ use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 use super::repr::Repr;
-pub use crate::hip::RefMut;
+pub use crate::hip_mut::HipMut;
 pub use crate::std_traits::IntoIter;
-pub use crate::vec_ops::{Drain, ExtractIf, Splice};
+pub use crate::vec_ops::{ByteVec, Drain, DrainMut, ExtractIf, ExtractIfMut, Splice, SpliceMut};
 
 super::generic_aliases!(
     enc::BStr,
@@ -183,20 +183,15 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
     /// ```
     #[inline]
     pub fn make_ascii_lowercase(&mut self) {
-        // SAFETY: no invariant on bytes
-        unsafe { self.repr_mut() }
-            .to_mut_slice()
-            .make_ascii_lowercase();
+        // only copies a borrowed or shared value when a byte changes
+        crate::vec_ops::ops::make_ascii_lowercase(self);
     }
 
     /// Converts ASCII letters to uppercase in place, copying a borrowed or
     /// shared value first (see `[u8]::make_ascii_uppercase`).
     #[inline]
     pub fn make_ascii_uppercase(&mut self) {
-        // SAFETY: no invariant on bytes
-        unsafe { self.repr_mut() }
-            .to_mut_slice()
-            .make_ascii_uppercase();
+        crate::vec_ops::ops::make_ascii_uppercase(self);
     }
 
     /// A new `HipBStr` with ASCII letters in lowercase (see
@@ -330,20 +325,20 @@ impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
 }
 
 impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::sync::Arc<[u8]> {
-    /// Copies the bytes into a shared slice (`HipBStr`'s own buffer cannot be
-    /// adopted by std's pointer).
+    /// Copies the bytes into a shared slice, once (`HipBStr`'s own buffer
+    /// cannot be adopted by std's pointer).
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {
-        Self::from(Vec::from(value.into_bstring()))
+        Self::from(value.repr().as_slice())
     }
 }
 
 impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::rc::Rc<[u8]> {
-    /// Copies the bytes into a shared slice (`HipBStr`'s own buffer cannot be
-    /// adopted by std's pointer).
+    /// Copies the bytes into a shared slice, once (`HipBStr`'s own buffer
+    /// cannot be adopted by std's pointer).
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {
-        Self::from(Vec::from(value.into_bstring()))
+        Self::from(value.repr().as_slice())
     }
 }
 
@@ -493,5 +488,22 @@ mod tests {
     fn into_vec() {
         let v: Vec<u8> = TinyBStr::from(LONG).into();
         assert_eq!(v, LONG);
+    }
+
+    #[test]
+    fn into_shared_slices() {
+        let shared = HipBStr::from(LONG);
+        for b in [
+            HipBStr::from(&b"ab"[..]),
+            HipBStr::borrowed(LONG.as_bstr()),
+            HipBStr::from(LONG.to_vec()),
+            shared.clone(),
+        ] {
+            let want = b.as_bytes().to_vec();
+            let arc: alloc::sync::Arc<[u8]> = b.clone().into();
+            let rc: alloc::rc::Rc<[u8]> = SmallBStr::from(&want[..]).into();
+            assert_eq!((&*arc, &*rc), (&want[..], &want[..]));
+        }
+        assert_eq!(shared, LONG);
     }
 }

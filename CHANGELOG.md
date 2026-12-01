@@ -2,6 +2,66 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Changed
+
+- **breaking**: `mutate()` returns `HipMut`, a guard that edits the value in
+  place instead of round-tripping through the std owned type. It makes the
+  value unique once (copying a borrowed or shared value to a thin buffer),
+  caches the storage's start, length and capacity like a `Vec`, and on drop
+  writes the length back and moves a short heap value inline; `truncate` and
+  `clear` keep the capacity while it lives. A leaked guard leaves an empty
+  value. `RefMut` is gone, and so is `HipCStr::mutate`. Building a 4096-char
+  string with `mutate().push` is 7–9× faster than `push` on the value, and
+  faster than `String::push`.
+- an adopted vector (`From<String>`, `From<Vec<u8>>`, …) that has to grow is
+  moved to a thin buffer rather than grown as a `Vec`: thin buffers are
+  preferred whenever the bytes are reallocated anyway.
+- `HipMut` has the mutating API of its family, written once and shared with
+  the value's own methods (one implementation, two entry points): the
+  `Vec<u8>` operations for bytes and `HipBStr` (`insert`, `remove`,
+  `retain`, `dedup*`, `resize*`, `split_off`, `spare_capacity_mut`,
+  `set_len`, `drain`, `splice`, `extract_if`, `append`, …), the `String` ones for
+  strings (`insert_str`, `replace_range`, `retain`, `drain`, …), `push` and
+  ASCII case for OS strings, and
+  the path edits (in place on Unix). Prefer it for several edits in a row:
+  for a single edit, the value's own method is as fast or faster (no guard to
+  enter and leave, and a shrinking edit of a borrowed or shared value stays
+  O(1)).
+- `HipStr::push` (and the other string sizes) appends an ASCII character
+  through the representation's fused fast path: up to 2× faster.
+- `HipBStr::make_ascii_lowercase`/`make_ascii_uppercase` leave a borrowed or
+  shared value as it is when no byte changes, like `HipBytes`'s.
+- the guard's iterators are `DrainMut`, `SpliceMut` and `ExtractIfMut` (in
+  `hipstr::bytes` and `hipstr::bstr`) and `DrainMut` (in `hipstr::str`).
+  They share their implementation with the value's `Drain`, `Splice` and
+  `ExtractIf`, whose behaviour is unchanged; those now implement
+  `AsRef<[u8]>` on byte strings, like `vec::Drain`.
+- `append` on byte strings (the value's and the guard's) takes any byte
+  vector: a `Vec<u8>`, a byte value of any size, backend or byte encoding,
+  or a guard (the sealed `ByteVec` trait, in `hipstr::bytes` and
+  `hipstr::bstr`). Into an empty value, a source longer than the inline
+  capacity has its buffer moved rather than copied whenever the target can
+  hold it (4–15× faster than copying, and faster than `Vec::append`): a value of the same
+  representation is moved (recognized by type at run time), a unique buffer
+  changes backend in place, and a vector is adopted. A borrowed source is
+  now copied, where `append(&mut Self)` used to swap it in for free.
+- strings the library builds itself are written straight into the value
+  instead of through a `String` that was then adopted (Wide, with its boxed
+  header and spare capacity) or copied again (Small, Tiny):
+  `from_utf16*` (1.4–2× faster), `replace`/`replacen` (up to 2× on short
+  strings), and `to_lowercase`/`to_uppercase` of ASCII strings (copied once,
+  then mapped in place: 1.1–2.7×). Non-ASCII case mapping still goes through
+  std's loop, which is faster than mapping char by char.
+- `into_vec` (and `From<Hip> for Vec`) of a Wide view starting inside a
+  uniquely owned adopted vector reuses the vector (bytes moved to the front)
+  instead of copying.
+- `TryFrom<HipBytes> for String` checks the UTF-8 before taking the vector,
+  so invalid bytes are no longer copied first.
+- `From<HipBStr>` for `Arc<[u8]>` and `Rc<[u8]>` copies the bytes once, not
+  twice.
+
 ## [0.10.0-alpha.2] - 2026-11-30
 
 No API change. Two internal refactors, both using pointer APIs the crate's
