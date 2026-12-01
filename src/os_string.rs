@@ -1,4 +1,44 @@
 //! Platform strings: [`HipOsStr`], [`SmallOsStr`], [`TinyOsStr`].
+//!
+//! An OS string holds the platform's encoding of a string (WTF-8 on Windows,
+//! arbitrary bytes elsewhere), so its bytes are not necessarily UTF-8. The API
+//! mirrors `OsString`, the values dereference to `OsStr`, `to_str` is the
+//! checked way to read them as text, and `to_str_lossy` replaces whatever is
+//! not UTF-8. Conversions keep the storage: `into_os_string` hands back the
+//! adopted buffer, `into_str` and `into_bytes` pass the same bytes to another
+//! family.
+//!
+//! The three sizes trade the same things as the string ones (see the
+//! [three sizes](crate#three-sizes) table). The aliases here are generic over
+//! the [backend](crate::backend); [`HipOsStr`](crate::HipOsStr) at the crate
+//! root is the thread-safe `Arc` one.
+//!
+//! This family needs `std`: the `osstr` feature enables it (`path` enables
+//! `osstr`). `mutate` returns a [`HipMut`] guard that edits the value in place
+//! (`push`, `make_ascii_lowercase`, …), like an `OsString`. Values that never
+//! allocate are in [`inline`](crate::inline), as
+//! [`InlineOsStr`](crate::InlineOsStr).
+//!
+//! # Examples
+//!
+//! ```
+//! use std::ffi::OsStr;
+//!
+//! use hipstr::HipOsStr;
+//!
+//! // A `const` borrowed literal: no allocation, no copy.
+//! const CONFIG: HipOsStr = HipOsStr::from_static("config");
+//! assert_eq!(CONFIG, OsStr::new("config"));
+//!
+//! // `push` appends like `OsString::push`: no separator is added.
+//! let mut name = HipOsStr::from("cargo");
+//! name.push(".toml");
+//! assert_eq!(name, OsStr::new("cargo.toml"));
+//!
+//! // The bytes are the platform's, not necessarily UTF-8: `to_str` is the
+//! // checked way to read them as text.
+//! assert_eq!(name.to_str(), Some("cargo.toml"));
+//! ```
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
@@ -391,8 +431,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
 
     /// Converts a `HipOsStr` into a `HipBytes`.
     ///
-    /// It consumes the `HipOsStr` without copying the content
-    /// (if [shared][Self::is_allocated] or [borrowed][Self::is_borrowed]).
+    /// It consumes the `HipOsStr` without copying the content.
     ///
     /// # Examples
     ///
@@ -421,7 +460,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
     ///
     /// # Examples
     ///
-    /// Calling `to_str_lossy` on an `HipStr` with invalid unicode:
+    /// Calling `to_str_lossy` on an `HipOsStr` with invalid unicode:
     ///
     /// ```
     /// # use hipstr::HipOsStr;

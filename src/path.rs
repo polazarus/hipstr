@@ -1,4 +1,43 @@
 //! Paths: [`HipPath`], [`SmallPath`], [`TinyPath`].
+//!
+//! A path is an OS string read as a sequence of components: the API mirrors
+//! `PathBuf` (`push`, `pop`, `set_file_name`, `set_extension`, `add_extension`)
+//! and the values dereference to `Path`. The edits are made on the bytes
+//! directly on Unix, and through a `PathBuf` elsewhere; `pop` shrinks the view
+//! without copying, even on a borrowed value. Conversions with the OS strings
+//! and the strings keep the storage (`into_os_str`, `into_str`).
+//!
+//! The three sizes trade the same things as the string ones (see the
+//! [three sizes](crate#three-sizes) table). The aliases here are generic over
+//! the [backend](crate::backend); [`HipPath`](crate::HipPath) at the crate root
+//! is the thread-safe `Arc` one.
+//!
+//! The `path` feature implies `osstr`, which implies `std`: paths need the
+//! platform's OS string encoding. `mutate` returns a [`HipMut`] guard that
+//! edits the path in place. Values that never allocate are in
+//! [`inline`](crate::inline), as [`InlinePath`](crate::InlinePath).
+//!
+//! # Examples
+//!
+//! ```
+//! use std::path::Path;
+//!
+//! use hipstr::HipPath;
+//!
+//! // A borrowed path: `pop` shrinks it without copying.
+//! let mut p = HipPath::borrowed("/usr/local/bin");
+//! assert!(p.pop());
+//! assert!(p.is_borrowed()); // still the same borrowed bytes
+//! assert_eq!(p, Path::new("/usr/local"));
+//!
+//! // `push` and `set_extension` edit the path like `PathBuf` does.
+//! p.push("cargo");
+//! assert_eq!(p, Path::new("/usr/local/cargo"));
+//!
+//! let mut file = HipPath::from(String::from("/tmp/report.md"));
+//! assert!(file.set_extension("txt"));
+//! assert_eq!(file, Path::new("/tmp/report.txt"));
+//! ```
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
@@ -170,8 +209,8 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
         self.with_std(|p| p.push(path));
     }
 
-    /// Truncates to the parent (see `PathBuf::pop`), in O(1) and without
-    /// copying a borrowed or shared value.
+    /// Truncates to the parent (see `PathBuf::pop`), without copying a
+    /// borrowed or shared value.
     ///
     /// Returns `false` and does nothing if there is no parent.
     ///
@@ -292,8 +331,7 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
 
     /// Converts a `HipPath` into a `HipOsStr`.
     ///
-    /// It consumes the `HipPath` without copying the content
-    /// (if [shared][HipPath::is_allocated] or [borrowed][HipPath::is_borrowed]).
+    /// It consumes the `HipPath` without copying the content.
     ///
     /// # Examples
     ///
@@ -301,11 +339,11 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     ///
     /// ```
     /// # use hipstr::HipPath;
-    /// # use std::path::Path;
+    /// # use std::ffi::OsStr;
     /// let s = HipPath::from("hello");
     /// let b = s.into_os_str();
     ///
-    /// assert_eq!(b, Path::new("hello"));
+    /// assert_eq!(b, OsStr::new("hello"));
     /// ```
     #[inline]
     #[must_use]
@@ -407,8 +445,8 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     ///
     /// ```
     /// # use hipstr::{HipStr,HipPath};
-    /// let os = HipPath::from("foo");
-    /// let s = os.into_str();
+    /// let p = HipPath::from("foo");
+    /// let s = p.into_str();
     /// assert_eq!(s, Ok(HipStr::from("foo")));
     /// ```
     pub fn into_str(self) -> Result<Hip<Str, R>, Self> {

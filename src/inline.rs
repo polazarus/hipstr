@@ -27,6 +27,8 @@
 //! };
 //! assert_eq!(GREETING, "Hello, world!");
 //! assert_eq!(size_of::<InlineStr>(), 24);
+//! // the length byte has a niche: no room is needed for an `Option`
+//! assert_eq!(size_of::<Option<InlineStr>>(), size_of::<InlineStr>());
 //!
 //! // any capacity, up to 254 bytes
 //! let mut tiny = hipstr::inline::InlineStr::<4>::new();

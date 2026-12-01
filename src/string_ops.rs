@@ -267,6 +267,11 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
 macro_rules! str_drain {
     (owner: $owner:literal, lifetimes: [$($lt:lifetime),*], buf: $buf:ty, drain: $drain:ident $(,)?) => {
         #[doc = concat!("Draining iterator returned by [`", $owner, "::drain`] on strings.")]
+        #[doc = ""]
+        #[doc = "Yields `char`s from the front or from the back, and removes the range from"]
+        #[doc = "the value when dropped, even if it was not fully consumed; leaking it"]
+        #[doc = "leaves the value unchanged. [`as_str`](Self::as_str) is the characters not"]
+        #[doc = "yet yielded."]
         pub struct $drain<$($lt,)* 'a, R: Repr<'a>> {
             raw: RawDrain<'g, $buf>,
             borrow: PhantomData<&'a ()>,

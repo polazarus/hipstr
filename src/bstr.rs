@@ -171,7 +171,7 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
     }
 
     /// Converts ASCII letters to lowercase in place, copying a borrowed or
-    /// shared value first (see `[u8]::make_ascii_lowercase`).
+    /// shared value first when a byte changes (see `[u8]::make_ascii_lowercase`).
     ///
     /// # Examples
     ///
@@ -188,7 +188,7 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
     }
 
     /// Converts ASCII letters to uppercase in place, copying a borrowed or
-    /// shared value first (see `[u8]::make_ascii_uppercase`).
+    /// shared value first when a byte changes (see `[u8]::make_ascii_uppercase`).
     #[inline]
     pub fn make_ascii_uppercase(&mut self) {
         crate::vec_ops::ops::make_ascii_uppercase(self);
@@ -317,7 +317,8 @@ impl<'a, R: Repr<'a>, const N: usize> From<&[u8; N]> for Hip<enc::BStr, R> {
 }
 
 impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
-    /// The bytes, reusing the buffer (like `HipBytes`'s conversion).
+    /// The bytes, reusing the buffer when the value uniquely owns it, copying
+    /// otherwise (like `HipBytes`'s conversion).
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {
         Vec::from(value.into_bstring()).into_boxed_slice()

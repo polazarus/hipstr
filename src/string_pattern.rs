@@ -84,7 +84,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::split`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::split`], for examples and possible patterns.
+    /// See [`str::split`] for examples and possible patterns.
     #[inline]
     pub fn split<P: Pattern>(&self, pattern: P) -> IterWrapper<'_, 'a, B, P::Split<'_>> {
         IterWrapper::new(self, pattern.split(self.as_str()))
@@ -97,7 +97,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::split_inclusive`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::split_inclusive`], for examples and possible patterns.
+    /// See [`str::split_inclusive`] for examples and possible patterns.
     #[inline]
     pub fn split_inclusive<P: Pattern>(
         &self,
@@ -111,7 +111,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::rsplit`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::rsplit`], for examples and possible patterns.
+    /// See [`str::rsplit`] for examples and possible patterns.
     #[inline]
     pub fn rsplit<P: ReversePattern>(&self, pattern: P) -> IterWrapper<'_, 'a, B, P::RSplit<'_>> {
         IterWrapper::new(self, pattern.rsplit(self.as_str()))
@@ -128,7 +128,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::split_terminator`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::split_terminator`], for examples and possible patterns.
+    /// See [`str::split_terminator`] for examples and possible patterns.
     #[inline]
     pub fn split_terminator<P: Pattern>(
         &self,
@@ -148,7 +148,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::rsplit_terminator`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::rsplit_terminator`], for examples and possible patterns.
+    /// See [`str::rsplit_terminator`] for examples and possible patterns.
     #[inline]
     pub fn rsplit_terminator<P: ReversePattern>(
         &self,
@@ -165,7 +165,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::splitn`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::splitn`], for examples and possible patterns.
+    /// See [`str::splitn`] for examples and possible patterns.
     #[inline]
     pub fn splitn<P: Pattern>(
         &self,
@@ -184,7 +184,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::rsplitn`], but yields `HipStr`s rather than string slices.
     ///
-    /// See [`str::rsplitn`], for examples and possible patterns.
+    /// See [`str::rsplitn`] for examples and possible patterns.
     #[inline]
     pub fn rsplitn<P: ReversePattern>(
         &self,
@@ -224,7 +224,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// ```
     /// # use hipstr::HipStr;
-    /// assert_eq!(HipStr::from("cfg").split_once('='), None);
+    /// assert_eq!(HipStr::from("cfg").rsplit_once('='), None);
     /// assert_eq!(HipStr::from("cfg=foo").rsplit_once('='), Some(("cfg".into(), "foo".into())));
     /// assert_eq!(HipStr::from("cfg=foo=bar").rsplit_once('='), Some(("cfg=foo".into(), "bar".into())));
     /// ```
@@ -240,7 +240,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::matches`], but yields `HipStr` rather than string slices.
     ///
-    /// See [`str::matches`], for examples and possible patterns.
+    /// See [`str::matches`] for examples and possible patterns.
     #[inline]
     pub fn matches<P: Pattern>(&self, pattern: P) -> IterWrapper<'_, 'a, B, P::Matches<'_>> {
         IterWrapper::new(self, pattern.matches(self.as_str()))
@@ -251,7 +251,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
     ///
     /// Works like [`str::rmatches`], but yields `HipStr` rather than string slices.
     ///
-    /// See [`str::rmatches`], for examples and possible patterns.
+    /// See [`str::rmatches`] for examples and possible patterns.
     #[inline]
     pub fn rmatches<P: ReversePattern>(
         &self,
@@ -290,7 +290,8 @@ impl<'a, B: Backend> HipStr<'a, B> {
         IterWrapper::new(self, pattern.rmatch_indices(self.as_str()))
     }
 
-    /// Returns a new `HipStr` with leading and trailing whitespace removed.
+    /// Returns a `HipStr` with every leading and trailing match of the pattern
+    /// removed.
     ///
     /// Works like [`str::trim_matches`], but returns a `HipStr` rather than a string slice.
     ///
@@ -302,7 +303,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
         self.piece(s)
     }
 
-    /// Returns a string slice with leading whitespace removed.
+    /// Returns a `HipStr` with every leading match of the pattern removed.
     ///
     /// Works like [`str::trim_start_matches`], but returns a `HipStr` rather than a string slice.
     ///
@@ -314,7 +315,7 @@ impl<'a, B: Backend> HipStr<'a, B> {
         self.piece(s)
     }
 
-    /// Returns a string slice with trailing whitespace removed.
+    /// Returns a `HipStr` with every trailing match of the pattern removed.
     ///
     /// Works like [`str::trim_end_matches`], but returns a `HipStr` rather than a string slice.
     ///
@@ -379,12 +380,12 @@ impl<'a, B: Backend> HipStr<'a, B> {
         IterWrapper::new(self, self.as_str().split_ascii_whitespace())
     }
 
-    /// An iterator over the lines of a string.
+    /// An iterator over the lines of a string, without the line terminators.
     ///
-    /// Works like [`str::split_ascii_whitespace`], but yields `HipStr`s rather than
-    /// string slices.
+    /// Works like [`str::lines`], but yields `HipStr`s rather than string
+    /// slices.
     ///
-    /// See [`str::split_ascii_whitespace`] for examples.
+    /// See [`str::lines`] for examples.
     #[inline]
     pub fn lines(&self) -> IterWrapper<'_, 'a, B, Lines<'_>> {
         IterWrapper::new(self, self.as_str().lines())

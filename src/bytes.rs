@@ -1,4 +1,48 @@
 //! Byte strings: [`HipBytes`], [`SmallBytes`], [`TinyBytes`].
+//!
+//! The bytes are unconstrained: no UTF-8 check, no NUL terminator. The API
+//! mirrors `Vec<u8>` (`push`, `push_slice`, `insert`, `splice`, `retain`, …)
+//! and the values dereference to `[u8]`; a byte string only becomes text when
+//! the bytes are checked, with `HipStr::from_utf8` or
+//! `HipStr::from_utf8_lossy`.
+//!
+//! The three sizes trade the same things as the string ones (see the
+//! [three sizes](crate#three-sizes) table): `HipBytes` is 3 words (up to 23
+//! bytes inline on 64-bit platforms), borrows a `&[u8]` and adopts a
+//! `Vec<u8>` without copying; `SmallBytes` is 2 words (15 bytes inline) and
+//! borrows; `TinyBytes` is 1 word (7 bytes inline) and never borrows. The
+//! aliases here are generic over the [backend](crate::backend);
+//! [`HipBytes`](crate::HipBytes) at the crate root is the thread-safe `Arc`
+//! one.
+//!
+//! `mutate` returns a [`HipMut`] guard that edits the bytes in place, like a
+//! `Vec<u8>`. Values that never allocate are in [`inline`](crate::inline), as
+//! [`InlineBytes`](crate::InlineBytes).
+//!
+//! The types of the vector operations ([`Drain`], [`DrainMut`], [`Splice`],
+//! [`SpliceMut`], [`ExtractIf`], [`ExtractIfMut`], [`IntoIter`], [`ByteVec`])
+//! and the slicing errors ([`SliceError`], [`SliceErrorKind`]) are re-exported
+//! here.
+//!
+//! # Examples
+//!
+//! ```
+//! use hipstr::HipBytes;
+//!
+//! // A `const` borrowed byte string: no allocation, no copy.
+//! const MAGIC: HipBytes = HipBytes::borrowed(b"\x89PNG\r\n\x1a\n");
+//! assert!(MAGIC.starts_with(b"\x89PNG"));
+//!
+//! // An owned value adopts the `Vec<u8>` buffer instead of copying it.
+//! let data = b"a header that does not fit inline".to_vec();
+//! let ptr = data.as_ptr();
+//! let mut bytes = HipBytes::from(data);
+//! assert_eq!(bytes.as_ptr(), ptr);
+//!
+//! // The `Vec<u8>` API edits the value in place.
+//! bytes.push_slice(b" and a body");
+//! assert_eq!(bytes, b"a header that does not fit inline and a body");
+//! ```
 
 use alloc::vec::Vec;
 

@@ -189,9 +189,11 @@ mod byte_strings {
         [const N: usize] &mut [u8; N] => |v| Self::from_inner(v);
         [const N: usize] [u8; N] => |v| Self::from_inner(&v);
         [] &str => |v| Self::from_inner(v.as_bytes());
-        /// Adopts the string's buffer when it does not fit inline.
+        /// Adopts the string's buffer when it does not fit inline (the 2- and
+        /// 1-word types copy).
         [] String => |v| Self::from_owned(v.into_bytes());
-        /// Adopts the string's buffer (without the NUL) when it does not fit inline.
+        /// Adopts the string's buffer (without the NUL) when it does not fit
+        /// inline (the 2- and 1-word types copy).
         [] CString => |v| Self::from_owned(v.into_bytes());
     }
 
@@ -227,6 +229,19 @@ mod byte_strings {
 
     /// Owning iterator over the bytes of a byte string, returned by
     /// `IntoIterator::into_iter`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hipstr::HipBytes;
+    ///
+    /// let mut iter = HipBytes::from(b"abc".as_slice()).into_iter();
+    /// assert_eq!(iter.as_slice(), b"abc");
+    /// assert_eq!(iter.next(), Some(b'a'));
+    /// assert_eq!(iter.next_back(), Some(b'c'));
+    /// assert_eq!(iter.len(), 1);
+    /// assert_eq!(iter.as_slice(), b"b");
+    /// ```
     pub struct IntoIter<E: Unconstrained, R> {
         hip: Hip<E, R>,
         front: usize,
@@ -393,7 +408,8 @@ mod strings {
     impl<'a, R: Repr<'a>> TryFrom<CString> for Hip<Str, R> {
         type Error = alloc::ffi::IntoStringError;
 
-        /// Reuses the buffer (without the NUL) when valid UTF-8.
+        /// Reuses the buffer (without the NUL) when valid UTF-8 (the 2- and
+        /// 1-word types copy).
         #[inline]
         fn try_from(value: CString) -> Result<Self, Self::Error> {
             value.into_string().map(Self::from)
@@ -445,7 +461,8 @@ mod c_strings {
     use crate::repr::Repr;
 
     impl<'a, R: Repr<'a>> From<Vec<NonZero<u8>>> for Hip<enc::CStr, R> {
-        /// Appends the terminator, reusing the buffer when it does not fit inline.
+        /// Appends the terminator, reusing the buffer when it does not fit
+        /// inline (the 2- and 1-word types copy).
         #[inline]
         fn from(value: Vec<NonZero<u8>>) -> Self {
             Self::from_owned(CString::from(value))

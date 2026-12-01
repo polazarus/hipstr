@@ -1,4 +1,51 @@
-//! Backend traits for smart pointers and the built-in implementations.
+//! Backends: how the heap buffer of a value is counted, and shared.
+//!
+//! | Alias      | Counting   | `Send + Sync` | Clone of a heap value |
+//! |------------|------------|---------------|-----------------------|
+//! | [`Arc`]    | atomic     | yes           | shares the buffer     |
+//! | [`Rc`]     | non-atomic | no            | shares the buffer     |
+//! | [`Unique`] | none       | yes           | copies the buffer     |
+//!
+//! [`Arc`] is what the crate-root aliases use ([`HipStr`](crate::HipStr), …);
+//! the `Local*` aliases use [`Rc`], and each family module has backend-generic
+//! aliases, e.g. [`str::HipStr<'a, B>`](crate::str::HipStr).
+//!
+//! The backend is part of the value's type.
+//! [`Hip::convert`](crate::Hip::convert) changes it, keeping a uniquely owned
+//! buffer (the counter is rewritten in place) and copying a shared one (see
+//! the [`convert`](crate::convert) module).
+//!
+//! [`Backend`] and [`Counter`] are sealed: the three aliases above are the
+//! only backends, and no implementation outside this crate is possible.
+//! [`InitPrefix`] and [`UpdateResult`] are the counter pieces they are built
+//! from.
+//!
+//! # Examples
+//!
+//! ```
+//! use hipstr::{HipStr, LocalHipStr, Unique};
+//!
+//! // `Arc`: clones share the buffer.
+//! let s = HipStr::from("a string that does not fit inline, on the heap");
+//! let ptr = s.as_ptr();
+//! assert_eq!(s.clone().as_ptr(), ptr);
+//!
+//! // `Rc`: the same sharing, without atomics; its values are then neither
+//! // `Send` nor `Sync`.
+//! let local: LocalHipStr<'_> = s.convert();
+//! assert_eq!(local.as_ptr(), ptr);
+//!
+//! // `Unique`: no counter at all; clones copy.
+//! let unique: hipstr::str::HipStr<'static, Unique> =
+//!     hipstr::str::HipStr::from("a string that does not fit inline, on the heap");
+//! let copy = unique.clone();
+//! assert_ne!(copy.as_ptr(), unique.as_ptr());
+//!
+//! // Only the thread-safe backends are `Send + Sync`.
+//! fn assert_send_sync<T: Send + Sync>() {}
+//! assert_send_sync::<HipStr<'static>>();
+//! assert_send_sync::<hipstr::str::HipStr<'static, Unique>>();
+//! ```
 
 use core::marker::PhantomData;
 
@@ -38,11 +85,13 @@ pub trait Backend: Sealed + 'static {
     /// The counter type.
     type Counter: Counter;
 
-    /// Whether to panic when the counter overflows.
+    /// Whether to panic when the counter overflows (otherwise the clone that
+    /// would overflow copies the value instead, as the `Unique` backend does).
     const PANIC_ON_OVERFLOW: bool;
 }
 
-/// Actual backend configuration type.
+/// The type the backend aliases name: a counter type, and whether it panics
+/// on overflow.
 #[derive(Clone, Copy, Debug)]
 #[repr(transparent)]
 pub struct BackendImpl<C: Counter, const PANIC_ON_OVERFLOW: bool>(PhantomData<C>);
@@ -58,6 +107,9 @@ impl<C: Counter, const PANIC_ON_OVERFLOW: bool> Sealed for BackendImpl<C, PANIC_
 /// Initial value of a vector header prefix, such as a fresh counter.
 ///
 /// Deliberately not `const`: loom's atomics cannot be built in a const context.
+///
+/// It exists for [`Counter`], which is sealed: implementing it for another
+/// type has no use.
 pub trait InitPrefix {
     /// The initial value (for a counter: a single owner).
     fn init() -> Self;

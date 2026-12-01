@@ -7,7 +7,23 @@
 //! the borrow lifetime.
 //!
 //! This module holds what is written once for all encodings and sizes:
-//! constructors, accessors, conversions with the std owned type, and the comparison/hash/format traits.
+//! constructors, accessors, conversions with the std owned type, and the
+//! comparison/hash/format traits.
+//!
+//! # Examples
+//!
+//! ```
+//! use hipstr::{HipBytes, HipStr, SmallStr, TinyStr};
+//!
+//! // one type, three representations: the size follows the representation
+//! assert_eq!(size_of::<HipStr<'_>>(), 3 * size_of::<usize>());
+//! assert_eq!(size_of::<SmallStr<'_>>(), 2 * size_of::<usize>());
+//! assert_eq!(size_of::<TinyStr>(), size_of::<usize>());
+//!
+//! // the encoding is a type parameter too: the same type holds bytes
+//! let bytes: HipBytes = HipStr::from("abc").convert();
+//! assert_eq!(bytes, b"abc");
+//! ```
 
 use alloc::borrow::Cow;
 use core::cmp::Ordering;
@@ -28,8 +44,10 @@ use super::repr::{Kind, Repr};
 
 /// Copy-on-write sequence of bytes with encoding `E` stored as `R`.
 ///
-/// See the crate aliases ([`HipStr`](super::HipStr), [`SmallStr`](super::SmallStr),
-/// [`TinyStr`](super::TinyStr), …) for documentation and examples.
+/// The types of the three sizes are this one under another name: `HipStr` is
+/// `Hip<Str, Wide<'a, Arc>>`, `HipBytes` is `Hip<Bytes, Wide<'a, Arc>>`,
+/// `SmallStr` is `Hip<Str, Small<'a, Arc>>`, and so on. The aliases' pages
+/// document this type, whose [module](self) has an example.
 #[repr(transparent)]
 pub struct Hip<E: Encoding, R> {
     repr: R,
@@ -213,8 +231,13 @@ macro_rules! impl_const_accessors {
             ///
             /// ```
             /// # use hipstr::HipStr;
+            /// // a borrowed value points into the borrowed storage
+            /// let s = HipStr::borrowed("Hello");
+            /// assert!(std::ptr::eq(s.as_ptr(), "Hello".as_ptr()));
+            ///
+            /// // a copied one owns its bytes (inline here)
             /// let s = HipStr::from("Hello");
-            /// let ptr = s.as_ptr();
+            /// assert!(!std::ptr::eq(s.as_ptr(), "Hello".as_ptr()));
             /// ```
             #[inline]
             #[must_use]
@@ -586,6 +609,10 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
     /// to be exact. However, the returned `HipStr` will be able to hold at
     /// least `capacity` bytes without reallocating or changing representation.
     ///
+    /// # Panics
+    ///
+    /// Panics if the new capacity overflows (see [`reserve`](Self::reserve)).
+    ///
     /// # Representation
     ///
     /// If the capacity is less or equal to the inline capacity, the
@@ -638,6 +665,8 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
     }
 
     /// Makes the string owned, copying the data if it is actually borrowed.
+    ///
+    /// # Examples
     ///
     /// ```
     /// # use hipstr::HipStr;
