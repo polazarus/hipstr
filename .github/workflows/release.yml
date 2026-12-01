@@ -42,7 +42,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - uses: Swatinem/rust-cache@v2
+      # No cache: a cache saved by a tag run is scoped to that tag, which never
+      # runs again (each release left a dead 70 MB entry), and its key is not
+      # one `main` saves, so it never restored anything either (the job takes
+      # under a minute cold).
 
       - name: Check the tag
         id: tag

@@ -53,6 +53,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.toolchain }}
+          # restore everywhere, save from `main` only (see the `lint` job)
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Show version
         run: cargo version
@@ -158,7 +160,13 @@ jobs:
         with:
           components: clippy, rustfmt
 
+      # Pull requests restore `main`'s cache but do not save their own: a
+      # pull request's entries (~600 MB for this workflow) are only readable
+      # by later runs of that same pull request, and they evict `main`'s from
+      # the repository's 10 GB, which every pull request starts from.
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
         run: cargo fmt --all --check
@@ -223,6 +231,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: msrv
+          # restore everywhere, save from `main` only (see the `lint` job)
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build
         run: cargo build --verbose --release --all-features

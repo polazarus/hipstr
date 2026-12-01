@@ -23,14 +23,28 @@ env:
 
 jobs:
   miri:
-    # the scheduled and release sweeps run five targets with many seeds
-    timeout-minutes: 180
+    # A single-seed run takes ~8 minutes. With many seeds, each shard runs 16
+    # of the 64 seeds (~35 minutes on a 4-vCPU runner; one unsharded job took
+    # up to 2 h 20 min, close to the old 180-minute limit).
+    timeout-minutes: ${{ inputs.many-seeds && 120 || 45 }}
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(inputs.targets) }}
+        # `-Zmiri-many-seeds` already runs its seeds in parallel threads and
+        # keeps every core of a runner busy: more runners is the only way to
+        # go faster. The seeds are independent, so they are split by range
+        # (5 targets × 4 shards = 20 jobs, the concurrency of a free plan).
+        seeds: >-
+          ${{ fromJSON(inputs.many-seeds
+          && '["0..16","16..32","32..48","48..64"]'
+          || '["single"]') }}
+
+    name: >-
+      miri (${{ matrix.platform }}${{ matrix.seeds != 'single'
+      && format(', seeds {0}', matrix.seeds) || '' }})
 
     steps:
       - uses: actions/checkout@v7
@@ -40,14 +54,15 @@ jobs:
         with:
           components: miri, rust-src
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          # the Miri sysroot is rebuilt per target after each nightly bump
-          key: miri-${{ matrix.platform }}
+      # No `Swatinem/rust-cache`: the dependencies build in ~15 s (under 4% of
+      # a single-seed run, 0.2% of a sweep), every nightly changes the cache
+      # key (so the weekly sweep never hit it), and the Miri sysroot, which
+      # takes as long, is not in the cached paths anyway. The entries only
+      # crowded better caches out of the repository's 10 GB.
 
       - name: Run tests under Miri
         env:
           MIRIFLAGS: >-
             -Zmiri-permissive-provenance
-            ${{ inputs.many-seeds && '-Zmiri-many-seeds' || '' }}
+            ${{ matrix.seeds != 'single' && format('-Zmiri-many-seeds={0}', matrix.seeds) || '' }}
         run: cargo +nightly miri test --verbose --target ${{ matrix.platform }} --all-features
