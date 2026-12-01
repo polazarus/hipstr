@@ -3,7 +3,7 @@
 //! Requires the `bstr` feature. These types dereference to [`BStr`], so they
 //! get `bstr`'s string-like API (`find`, `lines`, `to_str_lossy`, …) and its
 //! `Debug`/`Display`, which show the bytes as text. Conversions with the other
-//! byte families ([`HipBytes`](crate::HipBytes), [`HipStr`](crate::HipStr), …)
+//! byte families ([`HipBytes`], [`HipStr`], …)
 //! keep the storage.
 //!
 //! # Examples
@@ -16,6 +16,12 @@
 //! assert_eq!(GREETING.find("!"), Some(11));
 //! assert_eq!(format!("{GREETING}"), "Hello, 🦀!");
 //! ```
+//!
+#![doc = bstr_hip!()]
+#![doc = bstr_small!()]
+#![doc = bstr_tiny!()]
+#![doc = hip_bytes!()]
+#![doc = hip_str!()]
 
 use alloc::boxed::Box;
 use alloc::string::String;

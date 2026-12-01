@@ -1,6 +1,6 @@
 //! In-place mutation guard: [`HipMut`].
 //!
-//! [`mutate`](Hip::mutate) makes the value uniquely owned once (a borrowed or
+//! [`mutate`] makes the value uniquely owned once (a borrowed or
 //! shared value is copied to a new buffer) and returns a guard that edits it
 //! in place, like a `Vec` or a `String`: no copy-on-write check per
 //! operation, the start pointer, length and capacity of the storage being
@@ -44,6 +44,8 @@
 //! - While the guard lives, the representation's own length is 0: a leaked
 //!   guard (`mem::forget`) leaves an empty, valid value, never stale bytes
 //!   that could break the encoding's invariant.
+//!
+#![doc = mutate!()]
 
 use core::fmt;
 use core::marker::PhantomData;

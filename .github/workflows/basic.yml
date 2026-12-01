@@ -171,10 +171,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
-      - name: Install clippy-sarif and sarif-fmt
+      - name: Install clippy-sarif, sarif-fmt and cargo-hack
         uses: taiki-e/install-action@v2
         with:
-          tool: clippy-sarif,sarif-fmt
+          tool: clippy-sarif,sarif-fmt,cargo-hack
 
       # No `--all-targets`: it compiles the test harnesses, so the scan would
       # also report `#[cfg(test)]` code, `tests/` and `benches/`. The library
@@ -201,6 +201,18 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --document-private-items --all-features
+
+      # The docs link items across features (the crate page lists every size,
+      # each family names the others). A link to an item that the feature set
+      # leaves out goes to docs.rs instead (see `src/doc_links.rs`): build the
+      # docs of every feature alone and every pair, as the `build` job checks
+      # the code (~1 min).
+      - name: Check documentation (features alone and in pairs)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: >-
+          cargo hack doc --lib --no-deps --no-dev-deps --feature-powerset
+          --depth 2 --exclude-features loom
 
       # as docs.rs builds: nightly, `--cfg docsrs`, all features
       - uses: dtolnay/rust-toolchain@nightly

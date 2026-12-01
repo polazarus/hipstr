@@ -4,11 +4,11 @@
 //! There are two ways in:
 //!
 //! - a range: `slice`, `try_slice` and `slice_unchecked`, for
-//!   [`HipBytes`](crate::HipBytes) and [`HipStr`](crate::HipStr) only (UTF-8
+//!   [`HipBytes`] and [`HipStr`] only (UTF-8
 //!   must be cut at char boundaries, bytes have no such rule);
-//! - a subslice of the value: [`slice_ref`](Hip::slice_ref),
-//!   [`try_slice_ref`](Hip::try_slice_ref) and
-//!   [`slice_ref_unchecked`](Hip::slice_ref_unchecked), for every family, C
+//! - a subslice of the value: [`slice_ref`],
+//!   [`try_slice_ref`] and
+//!   [`slice_ref_unchecked`], for every family, C
 //!   strings, OS strings, paths and `bstr` byte strings included.
 //!
 //! `slice` and `slice_ref` panic on an invalid request; `try_slice` and
@@ -61,6 +61,12 @@
 //! // SAFETY: `&s[5..]` points inside `s`, and 5 is a char boundary
 //! assert_eq!(unsafe { s.slice_ref_unchecked(&s[5..]) }, "\u{1F980}");
 //! ```
+//!
+#![doc = hip_bytes!()]
+#![doc = hip_str!()]
+#![doc = slice_ref!()]
+#![doc = try_slice_ref!()]
+#![doc = slice_ref_unchecked!()]
 
 use core::fmt;
 use core::ops::{Bound, Range, RangeBounds};

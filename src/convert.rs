@@ -75,10 +75,10 @@
 //! assert_eq!(error.into_source().as_slice(), b"caf\xe9");
 //! ```
 //!
-//! [`Hip::convert`]: crate::Hip::convert
-//! [`Hip::try_convert`]: crate::Hip::try_convert
-//! [`Hip::to_converted`]: crate::Hip::to_converted
-//! [`Hip::try_to_converted`]: crate::Hip::try_to_converted
+#![doc = hip_convert!()]
+#![doc = hip_try_convert!()]
+#![doc = hip_to_converted!()]
+#![doc = hip_try_to_converted!()]
 
 use core::convert::Infallible;
 use core::fmt;

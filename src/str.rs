@@ -9,12 +9,12 @@
 //! borrows; `TinyStr` is 1 word (7 bytes inline) and never borrows.
 //!
 //! The aliases here are generic over the [backend](crate::backend): the crate
-//! root's [`HipStr`](crate::HipStr) is the thread-safe `Arc` one,
-//! [`LocalHipStr`](crate::LocalHipStr) the `Rc` one.
+//! root's [`HipStr`][crate::HipStr] is the thread-safe `Arc` one,
+//! [`LocalHipStr`] the `Rc` one.
 //!
 //! `mutate` returns a [`HipMut`] guard that edits the value in place, like a
-//! `String`. [`Hip::convert`](crate::Hip::convert) and
-//! [`Hip::try_convert`](crate::Hip::try_convert) move a value to another size,
+//! `String`. [`Hip::convert`] and
+//! [`Hip::try_convert`] move a value to another size,
 //! backend or family, keeping the buffer when the target can hold it (see
 //! [`convert`](crate::convert)). Values that never allocate are in
 //! [`inline`](crate::inline), as [`InlineStr`](crate::InlineStr).
@@ -40,6 +40,16 @@
 //! assert_eq!(tail, "quick brown fox jumps over the lazy dog");
 //! assert_eq!(tail.as_ptr(), text.as_ptr().wrapping_add(4));
 //! ```
+//!
+#![doc = str_hip!()]
+#![doc = str_small!()]
+#![doc = str_tiny!()]
+#![doc = hip_str!("crate::HipStr")]
+#![doc = local_hip_str!()]
+#![doc = pattern!()]
+#![doc = double_ended_pattern!()]
+#![doc = hip_convert!()]
+#![doc = hip_try_convert!()]
 
 use alloc::borrow::Cow;
 use alloc::string::String;
@@ -213,8 +223,8 @@ macro_rules! impl_const_str {
             /// See the docs for [`FromUtf8Error`] for more details on what you can do
             /// with this error.
             ///
-            /// [`from_utf8_unchecked`]: HipStr::from_utf8_unchecked
-            /// [`into_bytes`]: HipStr::into_bytes
+            /// [`from_utf8_unchecked`]: Self::from_utf8_unchecked
+            /// [`into_bytes`]: Self::into_bytes
             pub const fn from_utf8(bytes: Hip<Bytes, $repr>) -> Result<Self, FromUtf8Error<$repr>> {
                 match core::str::from_utf8(bytes.repr().as_slice()) {
                     // SAFETY: checked
@@ -226,7 +236,7 @@ macro_rules! impl_const_str {
             /// Converts a `HipBytes` to a `HipStr` without checking that the
             /// string contains valid UTF-8.
             ///
-            /// See the safe version, [`from_utf8`](HipStr::from_utf8), for more details.
+            /// See the safe version, [`from_utf8`](Self::from_utf8), for more details.
             ///
             /// # Safety
             ///
@@ -447,7 +457,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// of this function, [`from_utf8_unchecked`], which has the same behavior
     /// but skips the checks.
     ///
-    /// [`from_utf8_unchecked`]: HipStr::from_utf8_unchecked
+    #[doc = str_from_utf8_unchecked!()]
     ///
     /// If our byte sequence is invalid UTF-8, then we need to insert the
     /// replacement characters, which will change the size of the string, and
@@ -494,7 +504,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     ///
     /// Returns an [`FromUtf16Error`] if `v` contains any invalid data.
     ///
-    /// [`FromUtf16Error`]: std::string::FromUtf16Error
+    /// [`FromUtf16Error`]: alloc::string::FromUtf16Error
     ///
     /// # Examples
     ///
@@ -867,7 +877,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
 
     /// Concatenates some string slices into a single `HipStr`.
     ///
-    /// The related constructor [`HipStr::concat`] is more general but may be
+    /// The related constructor [`concat`](Self::concat) is more general but may be
     /// less efficient due to the absence of specialization in Rust.
     ///
     /// # Examples
@@ -893,7 +903,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// than the expected length, the function panics (before actually
     /// overflowing).
     ///
-    /// This behavior differs from [`std::slice::Concat`] that reallocates when
+    /// This behavior differs from [`Concat`](alloc::slice::Concat) that reallocates when
     /// needed.
     ///
     /// # Examples
@@ -928,7 +938,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// new `HipStr`, that is, concatenates the strings inserting the
     /// separator between each pair of adjacent strings.
     ///
-    /// The related constructor [`HipStr::join`] is more general but may be less
+    /// The related constructor [`join`](Self::join) is more general but may be less
     /// efficient due to the absence of specialization in Rust.
     ///
     /// # Examples
@@ -955,7 +965,7 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     /// than the expected length, the function panics (before actually
     /// overflowing).
     ///
-    /// This behavior differs from [`std::slice::Join`] that reallocates if needed.
+    /// This behavior differs from [`Join`](alloc::slice::Join) that reallocates if needed.
     ///
     /// # Examples
     ///
@@ -1129,6 +1139,8 @@ impl<'a, R: Repr<'a>> FromIterator<char> for Hip<Str, R> {
 }
 
 /// Error of [`Hip::<Str, _>::from_utf8`], giving the bytes back.
+///
+#[doc = str_from_utf8!("`Hip::<Str, _>::from_utf8`")]
 pub struct FromUtf8Error<R> {
     bytes: Hip<Bytes, R>,
     error: Utf8Error,

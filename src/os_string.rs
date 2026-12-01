@@ -10,7 +10,7 @@
 //!
 //! The three sizes trade the same things as the string ones (see the
 //! [three sizes](crate#three-sizes) table). The aliases here are generic over
-//! the [backend](crate::backend); [`HipOsStr`](crate::HipOsStr) at the crate
+//! the [backend](crate::backend); [`HipOsStr`][crate::HipOsStr] at the crate
 //! root is the thread-safe `Arc` one.
 //!
 //! This family needs `std`: the `osstr` feature enables it (`path` enables
@@ -39,6 +39,11 @@
 //! // checked way to read them as text.
 //! assert_eq!(name.to_str(), Some("cargo.toml"));
 //! ```
+//!
+#![doc = os_string_hip!()]
+#![doc = os_string_small!()]
+#![doc = os_string_tiny!()]
+#![doc = hip_os_str!("crate::HipOsStr")]
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
@@ -571,7 +576,7 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Wide<'a, B>> {
     /// `&Path` for instance.
     ///
     /// To create a `HipOsStr` from a `'static` string slice `const`-ly, see
-    /// [`HipOsStr::from_static`].
+    /// [`from_static`].
     ///
     /// # Representation
     ///
@@ -586,6 +591,8 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Wide<'a, B>> {
     /// let s = HipOsStr::borrowed("hello");
     /// assert_eq!(s.len(), 5);
     /// ```
+    ///
+    #[doc = os_str_from_static!()]
     #[inline]
     #[must_use]
     pub fn borrowed(value: &'a (impl AsRef<OsStr> + ?Sized)) -> Self {
@@ -624,7 +631,7 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Small<'a, B>> 
     /// `&Path` for instance.
     ///
     /// To create a `HipOsStr` from a `'static` string slice `const`-ly, see
-    /// [`HipOsStr::from_static`].
+    /// [`from_static`].
     ///
     /// # Representation
     ///
@@ -639,6 +646,8 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Small<'a, B>> 
     /// let s = HipOsStr::borrowed("hello");
     /// assert_eq!(s.len(), 5);
     /// ```
+    ///
+    #[doc = os_str_from_static!()]
     #[inline]
     #[must_use]
     pub fn borrowed(value: &'a (impl AsRef<OsStr> + ?Sized)) -> Self {
