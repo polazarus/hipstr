@@ -14,10 +14,9 @@ use core::marker::PhantomData;
 use core::mem::{MaybeUninit, offset_of, transmute};
 use core::ptr::NonNull;
 
-use super::HeapKind;
 use super::owner::Owner;
 use super::parts::{InlineBytes, Parts, ThinView, VecView, view_ptr};
-use super::{Kind, Repr, capacity_overflow};
+use super::{HeapKind, Kind, Repr, capacity_overflow};
 use crate::backend::Backend;
 use crate::thin::TryReserveError;
 
@@ -447,20 +446,15 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         self.len()
     }
 
-    #[expect(
-        clippy::suspicious_operation_groupings,
-        reason = "the slice's start is compared with the owner's data start on purpose: that is what tells a whole allocation from a suffix"
-    )]
     fn into_vec(self) -> Vec<u8> {
         if !self.is_inline() {
             let sliced = *self.sliced();
-            // the whole allocation is this value: unique, and not a suffix
-            let whole = sliced.owner.is_some()
-                && sliced.owner.is_unique()
-                && sliced.slice.cast() == sliced.owner.data();
-            if whole {
+            if sliced.owner.is_some() {
+                // the view may start anywhere in the buffer: a unique vec
+                // owner moves it to the front, any other owner copies it
+                let start = Self::offset(&sliced);
                 let this = core::mem::ManuallyDrop::new(self);
-                return sliced.owner.into_vec_prefix(this.len());
+                return sliced.owner.into_vec_range(start, this.len());
             }
         }
         self.as_slice().to_vec()
@@ -718,6 +712,31 @@ mod tests {
             w.as_slice(),
             &(10..100u8).collect::<alloc::vec::Vec<_>>()[..]
         );
+    }
+
+    /// `into_vec` of a view at an offset of a unique adopted vector reuses
+    /// the vector (moved to the front); a shared or thin one is copied.
+    #[test]
+    fn into_vec_at_an_offset() {
+        let want: alloc::vec::Vec<u8> = (100..140u8).collect();
+        let whole = W::from_vec((0..200u8).collect());
+        let base = whole.as_slice().as_ptr();
+        let w = whole.slice(100..140);
+        drop(whole);
+        let v = w.into_vec();
+        assert_eq!((&v[..], v.as_ptr()), (&want[..], base), "reused");
+
+        let whole = W::from_vec((0..200u8).collect());
+        let w = whole.slice(100..140);
+        let v = w.into_vec();
+        assert_eq!(v, want);
+        assert_ne!(v.as_ptr(), whole.as_slice().as_ptr().wrapping_add(100));
+        assert_eq!(whole.len(), 200, "the other handle is untouched");
+
+        let whole = W::from_slice(&(0..200u8).collect::<alloc::vec::Vec<_>>());
+        let w = whole.slice(100..140);
+        drop(whole);
+        assert_eq!(w.into_vec(), want);
     }
 
     #[test]

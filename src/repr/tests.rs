@@ -177,11 +177,26 @@ fn growth_transitions<R: Repr<'static>>() {
     }
     assert!(matches!(r.kind(), Kind::Heap(_)));
 
-    // adopted vectors grow in place, keeping their buffer adopted
-    let mut r = R::from_vec(data(R::INLINE_CAPACITY + 1));
-    r.extend_from_slice(&data(1000));
+    // adopted vectors keep their buffer while it has room...
+    let mut v = data(R::INLINE_CAPACITY + 1);
+    v.reserve_exact(10);
+    let mut r = R::from_vec(v);
+    r.extend_from_slice(&data(10));
     assert_eq!(r.kind(), Kind::Heap(vec_kind::<R>()));
-    assert_eq!(r.len(), R::INLINE_CAPACITY + 1001);
+    // ...and move to a thin buffer when they must grow (thin is preferred)
+    r.extend_from_slice(&data(1000));
+    assert_eq!(r.kind(), Kind::Heap(HeapKind::Thin));
+    assert_eq!(r.len(), R::INLINE_CAPACITY + 1011);
+    let mut expected = data(R::INLINE_CAPACITY + 1);
+    expected.extend_from_slice(&data(10));
+    expected.extend_from_slice(&data(1000));
+    assert_eq!(r.as_slice(), expected.as_slice());
+    // exact growth too
+    let mut r = R::from_vec(data(R::INLINE_CAPACITY + 1));
+    r.try_reserve_exact(7).unwrap();
+    assert_eq!(r.kind(), Kind::Heap(HeapKind::Thin));
+    assert!(r.capacity() >= R::INLINE_CAPACITY + 8);
+    assert_eq!(r.as_slice(), data(R::INLINE_CAPACITY + 1).as_slice());
 }
 
 fn truncate_and_pop<R: Repr<'static>>() {

@@ -214,6 +214,7 @@ pub mod convert;
 pub mod cstr;
 pub mod enc;
 pub mod hip;
+pub mod hip_mut;
 pub mod inline;
 #[cfg(feature = "osstr")]
 pub mod os_string;
@@ -245,6 +246,7 @@ mod vec_ops;
 
 // Internal vector machinery (ported from the `hipvec` branch, copy-only).
 // Its doc examples are `ignore`d: the items are not public.
+mod buf;
 mod common;
 mod inline_buf;
 mod thin;
@@ -276,6 +278,7 @@ compile_error!("the test suite needs the default features (narrower sets are onl
 
 pub use backend::{Arc, Backend, Rc, Unique};
 pub use hip::Hip;
+pub use hip_mut::HipMut;
 pub use inline::{CapacityError, Inline};
 pub use repr::Repr;
 

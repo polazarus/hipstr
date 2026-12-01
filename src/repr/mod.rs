@@ -86,6 +86,38 @@ mod sealed {
     impl<B: crate::backend::Backend> Sealed for super::Tiny<B> {}
 }
 
+/// Compile-time checks of the [`Repr::Owned`] contract (see the safety
+/// section of [`Repr`]): each `Owned` is the representation at `'static`,
+/// and each representation is covariant in its lifetime. A wrong `Owned` or
+/// an invariant field fails to type-check here.
+#[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
+#[expect(dead_code, reason = "type-checked, never called")]
+mod owned_contract {
+    use super::Repr;
+    use crate::backend::Backend;
+
+    #[cfg(feature = "hip")]
+    const fn wide<'a, B: Backend>(
+        owned: <super::Wide<'a, B> as Repr<'a>>::Owned,
+    ) -> super::Wide<'a, B> {
+        let same: super::Wide<'static, B> = owned;
+        same // covariance: `'static` shortens to `'a`
+    }
+
+    #[cfg(feature = "small")]
+    const fn small<'a, B: Backend>(
+        owned: <super::Small<'a, B> as Repr<'a>>::Owned,
+    ) -> super::Small<'a, B> {
+        let same: super::Small<'static, B> = owned;
+        same
+    }
+
+    #[cfg(feature = "tiny")]
+    const fn tiny<B: Backend>(owned: <super::Tiny<B> as Repr<'static>>::Owned) -> super::Tiny<B> {
+        owned
+    }
+}
+
 /// A representation of a copy-on-write sequence of `u8`.
 ///
 /// # Safety
@@ -95,6 +127,19 @@ mod sealed {
 /// first [`len`] are initialized, and [`set_len`] updates the length seen by
 /// [`as_slice`]. Those guarantees hold until the next call to a method taking
 /// `&self` that may share the value (namely [`Clone::clone`]).
+///
+/// Implementors also guarantee that [`Owned`](Repr::Owned) is the same type
+/// with `'a` replaced by `'static` (same layout and invariants), and that
+/// the type is covariant in `'a`. The crate moves values across lifetimes
+/// by reinterpreting them, which relies on both:
+///
+/// - from `'a` to `'static`, when the value is not borrowed (nothing in it
+///   depends on `'a`): `into_owned`, and the conversions between
+///   representations (`parts::convert`);
+/// - from `'static` back to any `'a` (`parts::from_owned`), sound by
+///   covariance.
+///
+/// Both are checked at compile time for the crate's representations.
 ///
 /// [`try_reserve`]: Repr::try_reserve
 /// [`as_mut_ptr`]: Repr::as_mut_ptr
@@ -106,7 +151,8 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// Size in words.
     const WORDS: usize;
 
-    /// The same representation, without the borrow lifetime.
+    /// The same representation with the lifetime `'static`: the same type
+    /// with `'a` replaced (see the trait's safety section).
     type Owned: Repr<'static, Owned = Self::Owned> + 'static;
 
     /// The backend of the heap buffers.
@@ -290,6 +336,33 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// Must follow a successful [`try_reserve`](Repr::try_reserve), with
     /// `len <= capacity` and the first `len` elements initialized.
     unsafe fn set_len(&mut self, len: usize);
+
+    /// The owned storage as `(elements, len, capacity)`, the capacity
+    /// counted from the first element: what a mutation guard caches.
+    ///
+    /// # Safety
+    ///
+    /// Must follow a successful [`try_reserve`](Repr::try_reserve).
+    #[doc(hidden)]
+    #[inline]
+    unsafe fn raw_parts(&mut self) -> (core::ptr::NonNull<u8>, usize, usize) {
+        let len = self.len();
+        let capacity = self.capacity();
+        debug_assert!(len <= capacity);
+        // SAFETY: unique storage (precondition), inline or heap: never null
+        let ptr = unsafe { core::ptr::NonNull::new_unchecked(self.as_mut_ptr()) };
+        (ptr, len, capacity)
+    }
+
+    /// Moves a heap value that fits inline to the inline storage (the
+    /// normalization a mutation guard defers to its drop).
+    #[doc(hidden)]
+    #[inline]
+    fn normalize(&mut self) {
+        if matches!(self.kind(), Kind::Heap(_)) && self.len() <= Self::INLINE_CAPACITY {
+            *self = Self::from_slice(self.as_slice());
+        }
+    }
 
     // ----- provided methods, written once for every representation -----
 

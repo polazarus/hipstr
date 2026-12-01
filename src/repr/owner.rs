@@ -7,7 +7,7 @@
 //!   (`header.ptr` is `None`), or
 //! - **vec**: the header is boxed separately and points to the buffer of an
 //!   adopted [`Vec`] (`header.ptr` is `Some`), which keeps `From<Vec<u8>>` and
-//!   [`Owner::into_vec_prefix`] in O(1).
+//!   [`Owner::into_vec_range`] in O(1).
 //!
 //! The pointer is tagged with `0b10`: bit 0 is always clear so the word can
 //! share its slot with a "low" inline layout, and the word is never zero, which
@@ -24,7 +24,7 @@ use super::HeapKind;
 use crate::backend::{Backend, CounterOps, UpdateResult};
 use crate::common::header::{Header, ThinHeader};
 use crate::common::tagged_pointer::TaggedPointer;
-use crate::thin::{self, TryReserveError, TryReserveErrorKind};
+use crate::thin::{self, TryReserveError};
 
 /// Owner tag.
 pub(crate) const TAG: usize = 0b10;
@@ -254,19 +254,21 @@ impl<B: Backend> Owner<B> {
         }
     }
 
-    /// Converts the first `len` elements into a vector: in O(1) for a unique
-    /// vec owner (truncated), otherwise by copying only those.
-    pub(crate) fn into_vec_prefix(self, len: usize) -> Vec<u8> {
-        debug_assert!(len <= self.len());
+    /// Converts the `len` elements from `start` on into a vector: reusing
+    /// the buffer of a unique vec owner (the elements moved to the front if
+    /// needed, then truncated), otherwise by copying only those.
+    pub(crate) fn into_vec_range(self, start: usize, len: usize) -> Vec<u8> {
+        debug_assert!(start + len <= self.len());
         if self.kind() == HeapKind::Vec && self.is_unique() {
             // SAFETY: unique vec owner, the header was boxed by `Header::from_vec`
             let header = unsafe { Box::from_raw(self.header_ptr().as_ptr()) };
             // SAFETY: rebuilds the adopted vector with its current length
             let mut vec = unsafe { Vec::from_parts(header.ptr.unwrap(), header.len, header.cap) };
+            vec.copy_within(start..start + len, 0);
             vec.truncate(len);
             vec
         } else {
-            let vec = self.as_slice()[..len].to_vec();
+            let vec = self.as_slice()[start..start + len].to_vec();
             // SAFETY: the handle is consumed
             unsafe { self.release() };
             vec
@@ -322,9 +324,7 @@ impl<B: Backend> Owner<B> {
     /// On capacity overflow or allocation failure; the buffer is then
     /// unchanged.
     ///
-    /// # Panics
-    ///
-    /// Never: a vec header always has a pointer.
+    /// An adopted vector is not grown: it is moved to a new thin buffer.
     ///
     /// # Safety
     ///
@@ -336,7 +336,6 @@ impl<B: Backend> Owner<B> {
         exact: bool,
     ) -> Result<(), TryReserveError> {
         debug_assert!(required > self.capacity());
-        let additional = required - self.len();
         match self.kind() {
             HeapKind::Thin => {
                 // SAFETY: same representation, unique access
@@ -345,29 +344,32 @@ impl<B: Backend> Owner<B> {
                     // SAFETY: `required > capacity >= len`
                     unsafe { thin.try_realloc(required) }
                 } else {
-                    thin.try_reserve(additional)
+                    thin.try_reserve(required - thin.len())
                 }
             }
             HeapKind::Vec => {
-                let mut header = self.header_ptr();
-                // SAFETY: unique access to a vec header
-                let header = unsafe { header.as_mut() };
-                // SAFETY: rebuilds the adopted vector temporarily
-                let mut vec =
-                    unsafe { Vec::from_parts(header.ptr.unwrap(), header.len, header.cap) };
-                let result = if exact {
-                    vec.try_reserve_exact(additional)
+                // thin buffers are preferred: the adopted vector is not grown
+                // in place but moved to a thin buffer (one allocation, data
+                // next to the header), at the cost of the copy a realloc may
+                // do anyway
+                let capacity = if exact {
+                    required
                 } else {
-                    vec.try_reserve(additional)
+                    required.max(self.capacity().saturating_mul(2))
+                };
+                let mut thin = ThinBase::<B>::try_with_capacity(capacity)?;
+                let len = self.len();
+                // SAFETY: fresh buffer with room for `len` elements,
+                // which cannot overlap the vector's
+                unsafe {
+                    thin.as_mut_ptr()
+                        .copy_from_nonoverlapping(self.data().as_ptr(), len);
+                    thin.set_len(len);
                 }
-                .map_err(|e| TryReserveError(TryReserveErrorKind::Std(e)));
-                // `into_parts` hands the allocation back without dropping it,
-                // even when the reservation failed
-                let (ptr, len, cap) = vec.into_parts();
-                header.ptr = Some(ptr);
-                header.len = len;
-                header.cap = cap;
-                result
+                let old = core::mem::replace(self, Self::from_thin(thin));
+                // SAFETY: unique, the last handle to the vector, not used again
+                unsafe { old.free() };
+                Ok(())
             }
         }
     }

@@ -207,7 +207,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `str::as_bytes_mut` | deref |
 | `str::as_mut_ptr` | done |
 | `String::as_mut_str` | done |
-| `String::as_mut_vec` | n/a: there is no `Vec` inside; use `mutate()` for a `&mut String`, or `to_mut_str` |
+| `String::as_mut_vec` | n/a: there is no `Vec` inside; use `mutate()` for in-place edits (`HipMut`), or `to_mut_str` |
 | `str::as_ptr` | done |
 | `String::as_str` | done |
 | `str::bytes` | deref |
@@ -403,8 +403,8 @@ the end: they never allocate, so most of the std API is absent by design.
 |---|---|
 | `PathBuf::add_extension` | done |
 | `Path::ancestors` | deref |
-| `Path::as_mut_os_str` | n/a: no mutable dereference to `Path`; use `mutate()` for a `&mut PathBuf` |
-| `PathBuf::as_mut_os_string` | n/a: there is no `OsString` inside; use `mutate()` for a `&mut PathBuf` |
+| `Path::as_mut_os_str` | n/a: no mutable dereference to `Path`; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf` |
+| `PathBuf::as_mut_os_string` | n/a: there is no `OsString` inside; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf` |
 | `Path::as_os_str` | done |
 | `PathBuf::as_path` | done |
 | `Path::canonicalize` | deref |
