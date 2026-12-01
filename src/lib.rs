@@ -97,7 +97,7 @@
 //! - `hipstr::LocalHipStr`, `hipstr::LocalSmallStr`, … with `Rc`.
 //!
 //! Each family module also has backend-generic aliases, e.g.
-//! [`str::HipStr<'a, B>`](str::HipStr).
+//! [`str::HipStr<'a, B>`][str::HipStr].
 //!
 //! # Std Compatibility
 //!
@@ -146,7 +146,9 @@
 //!
 //! A family's types exist in each enabled representation, and conversions
 //! between two families need both. The fixed-capacity inline types are always
-//! available for the enabled families.
+//! available for the enabled families. Docs built with fewer features still
+//! mention the items they leave out, and link them to their page on docs.rs,
+//! which is built with every feature.
 //!
 //! Other features:
 //!
@@ -161,7 +163,19 @@
 //! * `loom`: testing only, for the [loom](https://docs.rs/loom) tests, run
 //!   with `RUSTFLAGS="--cfg loom"`; without that flag it has no effect and
 //!   builds nothing
-
+//!
+#![doc = crate::doc_links::hip_str!()]
+#![doc = crate::doc_links::hip_bytes!()]
+#![doc = crate::doc_links::small_str!()]
+#![doc = crate::doc_links::small_bytes!()]
+#![doc = crate::doc_links::tiny_str!()]
+#![doc = crate::doc_links::tiny_bytes!()]
+#![doc = crate::doc_links::inline_str!()]
+#![doc = crate::doc_links::inline_bytes!()]
+#![doc = crate::doc_links::inline_cstr!()]
+#![doc = crate::doc_links::str_hip!("str::HipStr")]
+#![doc = crate::doc_links::hip_convert!()]
+#![doc = crate::doc_links::hip_try_convert!()]
 #![no_std]
 #![cfg_attr(coverage_nightly, feature(coverage_attribute))]
 // docs.rs: feature labels on gated items (`doc_cfg` includes the former
@@ -207,6 +221,10 @@
 extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
+
+// first: the macros are in scope for the modules declared after
+#[macro_use]
+mod doc_links;
 
 pub mod backend;
 #[cfg(feature = "bstr")]

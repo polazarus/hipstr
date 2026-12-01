@@ -18,6 +18,10 @@
 //! assert_eq!(owned, c"world");
 //! assert!(HipCStr::try_from("nul\0inside").is_err());
 //! ```
+//!
+#![doc = cstr_hip!()]
+#![doc = cstr_small!()]
+#![doc = cstr_tiny!()]
 
 use alloc::boxed::Box;
 use alloc::ffi::{CString, NulError};

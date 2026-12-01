@@ -12,7 +12,7 @@
 //! `Vec<u8>` without copying; `SmallBytes` is 2 words (15 bytes inline) and
 //! borrows; `TinyBytes` is 1 word (7 bytes inline) and never borrows. The
 //! aliases here are generic over the [backend](crate::backend);
-//! [`HipBytes`](crate::HipBytes) at the crate root is the thread-safe `Arc`
+//! [`HipBytes`][crate::HipBytes] at the crate root is the thread-safe `Arc`
 //! one.
 //!
 //! `mutate` returns a [`HipMut`] guard that edits the bytes in place, like a
@@ -43,6 +43,11 @@
 //! bytes.push_slice(b" and a body");
 //! assert_eq!(bytes, b"a header that does not fit inline and a body");
 //! ```
+//!
+#![doc = bytes_hip!()]
+#![doc = bytes_small!()]
+#![doc = bytes_tiny!()]
+#![doc = hip_bytes!("crate::HipBytes")]
 
 use alloc::vec::Vec;
 
@@ -338,7 +343,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
 
     /// Concatenates some byte slices into a single `HipBytes`.
     ///
-    /// The related constructor [`HipBytes::concat`] is more general but may be
+    /// The related constructor [`concat`](Self::concat) is more general but may be
     /// less efficient due to the absence of specialization in Rust.
     ///
     /// # Examples
@@ -363,7 +368,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// than the expected length, the function panics (before actually
     /// overflowing).
     ///
-    /// This behavior differs from [`std::slice::Concat`] that reallocates when
+    /// This behavior differs from [`Concat`](alloc::slice::Concat) that reallocates when
     /// needed.
     ///
     /// # Examples
@@ -398,7 +403,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// concatenates some byte slices, with a separator byte inserted between
     /// each pair of byte slices.
     ///
-    /// The related constructor [`HipBytes::join`] is more general but may be less
+    /// The related constructor [`join`](Self::join) is more general but may be less
     /// efficient due to the absence of specialization in Rust.
     ///
     /// # Examples
@@ -427,7 +432,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     /// than the expected length, the function panics (before actually
     /// overflowing).
     ///
-    /// This behavior differs from [`std::slice::Join`] that reallocates if needed.
+    /// This behavior differs from [`Join`](alloc::slice::Join) that reallocates if needed.
     ///
     /// # Examples
     ///

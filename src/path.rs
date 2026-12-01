@@ -9,7 +9,7 @@
 //!
 //! The three sizes trade the same things as the string ones (see the
 //! [three sizes](crate#three-sizes) table). The aliases here are generic over
-//! the [backend](crate::backend); [`HipPath`](crate::HipPath) at the crate root
+//! the [backend](crate::backend); [`HipPath`][crate::HipPath] at the crate root
 //! is the thread-safe `Arc` one.
 //!
 //! The `path` feature implies `osstr`, which implies `std`: paths need the
@@ -38,6 +38,11 @@
 //! assert!(file.set_extension("txt"));
 //! assert_eq!(file, Path::new("/tmp/report.txt"));
 //! ```
+//!
+#![doc = path_hip!()]
+#![doc = path_small!()]
+#![doc = path_tiny!()]
+#![doc = hip_path!("crate::HipPath")]
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
@@ -523,7 +528,7 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Wide<'a, B>> {
     /// `&Path` for instance.
     ///
     /// To create a `HipPath` from a `'static` string slice `const`-ly, see
-    /// [`HipPath::from_static`].
+    /// [`from_static`].
     ///
     /// # Representation
     ///
@@ -539,6 +544,8 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Wide<'a, B>> {
     /// let s = HipPath::borrowed("hello");
     /// assert_eq!(s, Path::new("hello"));
     /// ```
+    ///
+    #[doc = path_from_static!()]
     #[inline]
     #[must_use]
     pub fn borrowed(value: &'a (impl AsRef<Path> + ?Sized)) -> Self {
@@ -577,7 +584,7 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Small<'a, B>> {
     /// `&Path` for instance.
     ///
     /// To create a `HipPath` from a `'static` string slice `const`-ly, see
-    /// [`HipPath::from_static`].
+    /// [`from_static`].
     ///
     /// # Representation
     ///
@@ -593,6 +600,8 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Small<'a, B>> {
     /// let s = HipPath::borrowed("hello");
     /// assert_eq!(s, Path::new("hello"));
     /// ```
+    ///
+    #[doc = path_from_static!()]
     #[inline]
     #[must_use]
     pub fn borrowed(value: &'a (impl AsRef<Path> + ?Sized)) -> Self {

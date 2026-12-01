@@ -5,17 +5,27 @@
 //!
 //! | Marker | Family | Borrowed form | Owned form | Stored terminator |
 //! |--------|--------|---------------|------------|-------------------|
-//! | [`Bytes`] | [`bytes`](crate::bytes) | `[u8]` | `Vec<u8>` | none |
-//! | [`Str`] | [`str`](crate::str) | `str` | `String` | none |
-//! | `BStr` (feature `bstr`) | `bstr` | `bstr::BStr` | `bstr::BString` | none |
-//! | [`CStr`] | [`cstr`](crate::cstr) | `CStr` | `CString` | one NUL |
-//! | [`OsStr`] | [`os_string`](crate::os_string) | `OsStr` | `OsString` | none |
-//! | [`Path`] | [`path`](crate::path) | `Path` | `PathBuf` | none |
+//! | [`Bytes`] | [`bytes`][crate::bytes] | `[u8]` | `Vec<u8>` | none |
+//! | [`Str`] | [`str`][crate::str] | `str` | `String` | none |
+//! | [`BStr`] (feature `bstr`) | [`bstr`][crate::bstr] | `bstr::BStr` | `bstr::BString` | none |
+//! | [`CStr`] | [`cstr`][crate::cstr] | `CStr` | `CString` | one NUL |
+//! | [`OsStr`] | [`os_string`][crate::os_string] | `OsStr` | `OsString` | none |
+//! | [`Path`] | [`path`][crate::path] | `Path` | `PathBuf` | none |
 //!
 //! The marker is the `E` of [`Hip<E, R>`](crate::Hip) and
 //! [`Inline<E, N>`](crate::Inline): naming one is how generic code spans
 //! families. Conversions between families, representations and backends are
 //! in the [`convert`](crate::convert) module.
+//!
+#![doc = enc_os_str!()]
+#![doc = enc_path!()]
+#![doc = enc_bstr!()]
+#![doc = mod_bytes!()]
+#![doc = mod_str!()]
+#![doc = mod_bstr!()]
+#![doc = mod_cstr!()]
+#![doc = mod_os_string!()]
+#![doc = mod_path!()]
 
 use alloc::string::String;
 use alloc::vec::Vec;

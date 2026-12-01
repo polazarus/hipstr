@@ -1,5 +1,5 @@
-//! Fixed-capacity, always-inline values: [`InlineStr`](crate::InlineStr),
-//! [`InlineBytes`](crate::InlineBytes), [`InlineCStr`](crate::InlineCStr), ….
+//! Fixed-capacity, always-inline values: [`InlineStr`],
+//! [`InlineBytes`], [`InlineCStr`], ….
 //!
 //! An [`Inline<E, N>`] holds up to `N` bytes in place, never allocates, never
 //! borrows, and is `Copy`. Most of its API is `const`: construction,
@@ -36,6 +36,10 @@
 //! tiny.push_str("hey");
 //! assert_eq!(tiny.remaining_capacity(), 1);
 //! ```
+//!
+#![doc = inline_str!()]
+#![doc = inline_bytes!()]
+#![doc = inline_cstr!()]
 
 use core::borrow::Borrow;
 use core::cmp::Ordering;

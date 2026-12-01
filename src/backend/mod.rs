@@ -6,12 +6,12 @@
 //! | [`Rc`]     | non-atomic | no            | shares the buffer     |
 //! | [`Unique`] | none       | yes           | copies the buffer     |
 //!
-//! [`Arc`] is what the crate-root aliases use ([`HipStr`](crate::HipStr), …);
+//! [`Arc`] is what the crate-root aliases use ([`HipStr`], …);
 //! the `Local*` aliases use [`Rc`], and each family module has backend-generic
-//! aliases, e.g. [`str::HipStr<'a, B>`](crate::str::HipStr).
+//! aliases, e.g. [`str::HipStr<'a, B>`][str::HipStr].
 //!
 //! The backend is part of the value's type.
-//! [`Hip::convert`](crate::Hip::convert) changes it, keeping a uniquely owned
+//! [`Hip::convert`] changes it, keeping a uniquely owned
 //! buffer (the counter is rewritten in place) and copying a shared one (see
 //! the [`convert`](crate::convert) module).
 //!
@@ -46,6 +46,10 @@
 //! assert_send_sync::<HipStr<'static>>();
 //! assert_send_sync::<hipstr::str::HipStr<'static, Unique>>();
 //! ```
+//!
+#![doc = hip_str!()]
+#![doc = hip_convert!()]
+#![doc = str_hip!("str::HipStr")]
 
 use core::marker::PhantomData;
 

@@ -798,10 +798,12 @@ fn extract_if<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool>(
 
 /// A byte vector that [`Hip::append`] and [`HipMut::append`] can empty into a
 /// value: a `Vec<u8>`, a byte [`Hip`] of any representation and backend
-/// ([`HipBytes`](crate::HipBytes), `SmallBytes`, `HipBStr`, …), or another
+/// ([`HipBytes`], `SmallBytes`, `HipBStr`, …), or another
 /// byte guard.
 ///
 /// Sealed: implemented by the crate only.
+///
+#[doc = hip_bytes!()]
 pub trait ByteVec: sealed::ByteVec {
     /// The bytes.
     #[doc(hidden)]
