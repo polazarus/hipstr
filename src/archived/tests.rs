@@ -362,8 +362,11 @@ fn empty_range_of_a_heap_buffer() {
 
 #[test]
 fn errors_say_why() {
+    // `rancor::Error` keeps the message only with debug assertions
+    use rkyv::rancor::BoxedError;
+
     let bytes = to_bytes(&HipBytes::from(&b"caf\xe9 au lait"[..]));
-    let error = rkyv::access::<ArchivedHipStr, Error>(&bytes).unwrap_err();
+    let error = rkyv::access::<ArchivedHipStr, BoxedError>(&bytes).unwrap_err();
     assert!(
         alloc::format!("{error}").contains("invalid UTF-8"),
         "{error}"
@@ -371,14 +374,14 @@ fn errors_say_why() {
 
     let mut bytes = to_bytes(&HipStr::from(LONG));
     set_word(root_words(&mut bytes), 3, 1000);
-    let error = rkyv::access::<ArchivedHipStr, Error>(&bytes).unwrap_err();
+    let error = rkyv::access::<ArchivedHipStr, BoxedError>(&bytes).unwrap_err();
     assert!(
         alloc::format!("{error}").contains("outside its buffer"),
         "{error}"
     );
 
     let bytes = to_bytes(&HipBytes::from(&b"no nul"[..]));
-    let error = rkyv::access::<super::ArchivedHipCStr, Error>(&bytes).unwrap_err();
+    let error = rkyv::access::<super::ArchivedHipCStr, BoxedError>(&bytes).unwrap_err();
     assert!(alloc::format!("{error}").contains("C string"), "{error}");
 }
 
@@ -431,4 +434,129 @@ fn comparisons_with_bstr() {
     let archived = access::<HipBStr>(&bytes);
     assert!(*archived == *bstr::BStr::new(LONG));
     assert!(*archived == bstr::BStr::new(LONG));
+}
+
+#[test]
+fn validation_checks_the_buffer_pointer() {
+    let mut bytes = to_bytes(&shared(LONG));
+    set_word(root_words(&mut bytes), 0, 0x4000_0000); // out of the archive
+    assert!(rkyv::access::<ArchivedHipStr, Error>(&bytes).is_err());
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn lengths_must_fit_the_pointers() {
+    assert!(super::fits::<Error>(u32::MAX as usize).is_ok());
+    assert!(super::fits::<Error>(u32::MAX as usize + 1).is_err());
+}
+
+/// A serializer and deserializer whose writes, sharing or pooling fail on
+/// demand.
+#[derive(Clone, Copy, Default)]
+struct Failing {
+    pos: usize,
+    write: bool,
+    share: bool,
+}
+
+fn fail() -> rkyv::rancor::BoxedError {
+    use rkyv::rancor::Source;
+    Source::new(super::ArchiveError("failing on purpose"))
+}
+
+impl rkyv::ser::Positional for Failing {
+    fn pos(&self) -> usize {
+        self.pos
+    }
+}
+
+impl rkyv::ser::Writer<rkyv::rancor::BoxedError> for Failing {
+    fn write(&mut self, bytes: &[u8]) -> Result<(), rkyv::rancor::BoxedError> {
+        // empty writes pass, so that the padding of an empty value fails
+        if self.write && !bytes.is_empty() {
+            return Err(fail());
+        }
+        self.pos += bytes.len();
+        Ok(())
+    }
+}
+
+impl rkyv::ser::Sharing<rkyv::rancor::BoxedError> for Failing {
+    fn start_sharing(&mut self, _: usize) -> rkyv::ser::sharing::SharingState {
+        rkyv::ser::sharing::SharingState::Started
+    }
+
+    fn finish_sharing(&mut self, _: usize, _: usize) -> Result<(), rkyv::rancor::BoxedError> {
+        if self.share { Err(fail()) } else { Ok(()) }
+    }
+}
+
+impl rkyv::de::Pooling<rkyv::rancor::BoxedError> for Failing {
+    fn start_pooling(&mut self, _: usize) -> rkyv::de::PoolingState {
+        rkyv::de::PoolingState::Started
+    }
+
+    unsafe fn finish_pooling(
+        &mut self,
+        _: usize,
+        ptr: rkyv::de::ErasedPtr,
+        drop: unsafe fn(rkyv::de::ErasedPtr),
+    ) -> Result<(), rkyv::rancor::BoxedError> {
+        // this pool owns what it is given, and lets it go at once
+        // SAFETY: `drop` takes `ptr` (contract of `finish_pooling`)
+        unsafe { drop(ptr) };
+        Err(fail())
+    }
+}
+
+type FailingSerializer<'a> =
+    rkyv::ser::Serializer<Failing, rkyv::ser::allocator::ArenaHandle<'a>, Failing>;
+
+fn serialize_with<T>(value: &T, failing: Failing) -> Result<(), rkyv::rancor::BoxedError>
+where
+    T: for<'a> rkyv::Serialize<
+            rkyv::rancor::Strategy<FailingSerializer<'a>, rkyv::rancor::BoxedError>,
+        >,
+{
+    let mut arena = rkyv::ser::allocator::Arena::new();
+    // the writer and the sharing state, each failing as told
+    let mut serializer = rkyv::ser::Serializer::new(failing, arena.acquire(), failing);
+    value
+        .serialize(rkyv::rancor::Strategy::wrap(&mut serializer))
+        .map(drop)
+}
+
+#[test]
+fn serializer_errors_are_passed_on() {
+    let writes = || Failing {
+        write: true,
+        ..Failing::default()
+    };
+    let shares = || Failing {
+        share: true,
+        ..Failing::default()
+    };
+    let heap = shared(LONG);
+    let clone = heap.clone();
+
+    // own bytes, and the padding of an empty value
+    assert!(serialize_with(&HipStr::borrowed(LONG), writes()).is_err());
+    assert!(serialize_with(&HipStr::new(), writes()).is_err());
+    assert!(serialize_with(&InlineStr::<16>::new(), writes()).is_err());
+    // a shared buffer
+    assert!(serialize_with(&heap, writes()).is_err());
+    assert!(serialize_with(&heap, shares()).is_err());
+    assert!(serialize_with(&heap, Failing::default()).is_ok());
+    drop(clone);
+}
+
+#[test]
+fn deserializer_errors_are_passed_on() {
+    let bytes = to_bytes(&shared(LONG));
+    let archived = access::<HipStr>(&bytes);
+    let result: Result<HipStr, _> = rkyv::Deserialize::deserialize(
+        archived,
+        rkyv::rancor::Strategy::wrap(&mut Failing::default()),
+    );
+    assert!(result.is_err());
 }

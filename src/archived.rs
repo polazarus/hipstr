@@ -358,13 +358,9 @@ where
 {
     unsafe fn check_bytes(value: *const Self, context: &mut C) -> Result<(), C::Error> {
         // SAFETY: `value` is aligned and points to `size_of::<Self>()`
-        // readable bytes (contract of `check_bytes`), so are its fields
-        unsafe {
-            ArchivedRc::<[u8], HipFlavor>::check_bytes(&raw const (*value).buf, context)?;
-            ArchivedUsize::check_bytes(&raw const (*value).start, context)?;
-            ArchivedUsize::check_bytes(&raw const (*value).len, context)?;
-        }
-        // SAFETY: every field is valid
+        // readable bytes (contract of `check_bytes`), so does its field
+        unsafe { ArchivedRc::<[u8], HipFlavor>::check_bytes(&raw const (*value).buf, context)? };
+        // SAFETY: every field is valid (any bytes are a valid `ArchivedUsize`)
         let this = unsafe { &*value };
         let start = this.start.to_native() as usize;
         let end = start.saturating_add(this.len.to_native() as usize);
@@ -443,6 +439,15 @@ pub struct HipResolver {
     pos: usize,
 }
 
+/// Checks that the archive's pointers can hold `len`.
+fn fits<E: Source>(len: usize) -> Result<(), E> {
+    FixedUsize::try_from(len).map(drop).map_err(|_| {
+        E::new(ArchiveError(
+            "value too long for the archive's pointer width",
+        ))
+    })
+}
+
 /// Writes `bytes` and returns their position, unique among the archived
 /// buffers (so that validation never takes two buffers for one).
 fn write_bytes<S>(bytes: &[u8], serializer: &mut S) -> Result<usize, S::Error>
@@ -451,7 +456,7 @@ where
     S::Error: Source,
     [u8]: SerializeUnsized<S>,
 {
-    let pos = bytes.serialize_unsized(serializer)?;
+    let pos = fits(bytes.len()).and_then(|()| bytes.serialize_unsized(serializer))?;
     if serializer.pos() == pos {
         serializer.pad(1)?;
     }
@@ -464,8 +469,6 @@ where
     S::Error: Source,
     [u8]: SerializeUnsized<S>,
 {
-    let too_long = ArchiveError("value too long for the archive's pointer width");
-    FixedUsize::try_from(origin.written().len()).map_err(|_| S::Error::new(too_long))?;
     let pos = match *origin {
         Origin::Shared { buf, .. } => {
             // keyed by the buffer's first byte, which identifies the
@@ -492,7 +495,7 @@ fn resolve_origin<E>(origin: &Origin<'_>, pos: usize, out: Place<ArchivedHip<E>>
     ArchivedRc::resolve_from_ref(origin.written(), RcResolver::from_pos(pos), buf);
     let (value_start, value_len) = origin.range();
     // they fit: the range lies in the written bytes, checked by
-    // `serialize_origin`
+    // `write_bytes` (`fits`)
     #[allow(clippy::cast_possible_truncation)]
     {
         start.write(ArchivedUsize::from_native(value_start as FixedUsize));
