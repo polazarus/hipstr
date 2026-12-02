@@ -66,6 +66,7 @@ Opt-in:
   [`bstr`](https://github.com/BurntSushi/bstr)
 - `serde`: [`serde`](https://serde.rs) support
 - `borsh`: [`borsh`](https://borsh.io) support
+- `rkyv`: [`rkyv`](https://rkyv.org) support, including shared archive pointers
 - `loom`: testing only, for the loom tests
   (`RUSTFLAGS='--cfg loom' cargo test --release --features loom loom`)
 

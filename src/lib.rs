@@ -156,6 +156,7 @@
 //!   provides more trait implementations (for comparison, conversions)
 //! * `serde`: provides serialization/deserialization support with [`serde`](https://serde.rs)
 //! * `borsh`: provides serialization/deserialization support with [`borsh`](https://borsh.io)
+//! * `rkyv`: provides serialization/deserialization support with [`rkyv`](https://rkyv.org)
 //! * `bstr`: provides compatibility with [BurntSushi's bstr
 //!   crate](https://github.com/BurntSushi/bstr), and the `HipBStr`,
 //!   `SmallBStr` and `TinyBStr` byte strings, which dereference to
@@ -258,6 +259,8 @@ mod cmp;
 mod family;
 #[cfg(feature = "serde")]
 mod serde_impl;
+#[cfg(feature = "rkyv")]
+mod rkyv_impl;
 mod std_traits;
 #[cfg(feature = "str")]
 mod string_ops;
