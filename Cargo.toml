@@ -48,7 +48,7 @@ loom = ["dep:loom"]
 serde = ["dep:serde"]
 bstr = ["dep:bstr"]
 borsh = ["dep:borsh"]
-rkyv = ["dep:rkyv", "dep:rancor"]
+rkyv = ["dep:rkyv", "dep:ptr_meta"]
 
 [dev-dependencies]
 fastrand = "2.3.0"
@@ -86,13 +86,16 @@ default-features = false
 features = []
 
 [dependencies.rkyv]
-version = "0.8"
+version = "0.8.18"
 optional = true
 default-features = false
 features = ["alloc", "bytecheck"]
 
-[dependencies.rancor]
-version = "0.1"
+# not used directly: a floor for rkyv's own requirement (`ptr_meta::pointee`
+# from 0.3.1 and earlier fails to expand in `rancor`), checked by
+# `cargo minimal-versions`
+[dependencies.ptr_meta]
+version = "0.3.2"
 optional = true
 default-features = false
 

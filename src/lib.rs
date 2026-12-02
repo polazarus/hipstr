@@ -156,7 +156,10 @@
 //!   provides more trait implementations (for comparison, conversions)
 //! * `serde`: provides serialization/deserialization support with [`serde`](https://serde.rs)
 //! * `borsh`: provides serialization/deserialization support with [`borsh`](https://borsh.io)
-//! * `rkyv`: provides serialization/deserialization support with [`rkyv`](https://rkyv.org)
+//! * `rkyv`: provides zero-copy serialization with [`rkyv`](https://rkyv.org),
+//!   for every family but OS strings and paths; a heap buffer shared by
+//!   several values is archived once, and deserialized once (see
+//!   [`archived`])
 //! * `bstr`: provides compatibility with [BurntSushi's bstr
 //!   crate](https://github.com/BurntSushi/bstr), and the `HipBStr`,
 //!   `SmallBStr` and `TinyBStr` byte strings, which dereference to
@@ -177,12 +180,20 @@
 #![doc = crate::doc_links::str_hip!("str::HipStr")]
 #![doc = crate::doc_links::hip_convert!()]
 #![doc = crate::doc_links::hip_try_convert!()]
+#![doc = crate::doc_links::mod_archived!()]
 #![no_std]
 #![cfg_attr(coverage_nightly, feature(coverage_attribute))]
 // docs.rs: feature labels on gated items (`doc_cfg` includes the former
 // `doc_auto_cfg`, removed in Rust 1.92)
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(clippy::pedantic, clippy::nursery, clippy::cargo)]
+// rkyv's own dependencies use two versions of `syn` (2 for `munge`, 3 for
+// `bytecheck` and `ptr_meta`), nothing this crate can change; the lint reads
+// every dependency, optional ones included, whatever the features
+#![allow(
+    clippy::multiple_crate_versions,
+    reason = "two `syn` inside rkyv's dependencies"
+)]
 // `pub(crate)` inside a private module is deliberate: the item is internal to
 // the crate, and `pub` would read as public API. Every internal helper is
 // marked with the narrowest visibility it compiles with, `#[cfg(test)]` where
@@ -227,6 +238,8 @@ extern crate std;
 #[macro_use]
 mod doc_links;
 
+#[cfg(feature = "rkyv")]
+pub mod archived;
 pub mod backend;
 #[cfg(feature = "bstr")]
 pub mod bstr;
@@ -259,8 +272,6 @@ mod cmp;
 mod family;
 #[cfg(feature = "serde")]
 mod serde_impl;
-#[cfg(feature = "rkyv")]
-mod rkyv_impl;
 mod std_traits;
 #[cfg(feature = "str")]
 mod string_ops;

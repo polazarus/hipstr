@@ -78,6 +78,8 @@ doc_links! {
     small_bytes: "`SmallBytes`" => "crate::SmallBytes" if all(feature = "small", feature = "bytes"), else "type.SmallBytes.html";
     tiny_bytes: "`TinyBytes`" => "crate::TinyBytes" if all(feature = "tiny", feature = "bytes"), else "type.TinyBytes.html";
     hip_os_str: "`HipOsStr`" => "crate::HipOsStr" if all(feature = "hip", feature = "osstr"), else "type.HipOsStr.html";
+    hip_cstr: "`HipCStr`" => "crate::HipCStr" if all(feature = "hip", feature = "cstr"), else "type.HipCStr.html";
+    hip_bstr: "`HipBStr`" => "crate::HipBStr" if all(feature = "hip", feature = "bstr"), else "type.HipBStr.html";
     hip_path: "`HipPath`" => "crate::HipPath" if all(feature = "hip", feature = "path"), else "type.HipPath.html";
     inline_str: "`InlineStr`" => "crate::InlineStr" if feature = "str", else "type.InlineStr.html";
     inline_bytes: "`InlineBytes`" => "crate::InlineBytes" if feature = "bytes", else "type.InlineBytes.html";
@@ -93,6 +95,7 @@ doc_links! {
     mod_cstr: "crate::cstr" => "crate::cstr" if feature = "cstr", else "cstr/index.html";
     mod_os_string: "crate::os_string" => "crate::os_string" if feature = "osstr", else "os_string/index.html";
     mod_path: "crate::path" => "crate::path" if feature = "path", else "path/index.html";
+    mod_archived: "`archived`" => "crate::archived" if feature = "rkyv", else "archived/index.html";
 
     // backend-generic aliases, for the family's own module page
     str_hip: "`HipStr`" => "crate::str::HipStr" if all(feature = "hip", feature = "str"), else "str/type.HipStr.html";
