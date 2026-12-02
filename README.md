@@ -66,6 +66,8 @@ Opt-in:
   [`bstr`](https://github.com/BurntSushi/bstr)
 - `serde`: [`serde`](https://serde.rs) support
 - `borsh`: [`borsh`](https://borsh.io) support
+- `rkyv`: [`rkyv`](https://rkyv.org) support; a heap buffer shared by several
+  values (clones, slices) is archived once
 - `loom`: testing only, for the loom tests
   (`RUSTFLAGS='--cfg loom' cargo test --release --features loom loom`)
 

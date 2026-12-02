@@ -2,6 +2,21 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Added
+
+- `rkyv` feature: zero-copy serialization with rkyv 0.8 for the strings,
+  byte strings, C strings and `bstr` byte strings of every size and backend,
+  and their inline types (OS strings and paths are left out: their bytes are
+  in the platform's encoding). They all archive to `archived::ArchivedHip<E>`,
+  which dereferences to the borrowed form. A heap buffer shared by several
+  values (clones, slices, a string and its bytes) is written once and each
+  value points into it; deserializing with a pool rebuilds one buffer and
+  gives each value a view of it when its type can hold one. Validation
+  checks the range and the encoding (UTF-8, the C string's NUL). Requested
+  in #49.
+
 ## [0.10.0-alpha.3] - 2026-12-01
 
 `mutate()` edits the value in place through a `HipMut` guard, which carries

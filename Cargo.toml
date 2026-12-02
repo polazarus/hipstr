@@ -31,7 +31,7 @@ all-features = true
 
 [features]
 default = ["std", "hip", "small", "tiny", "bytes", "str", "cstr", "osstr", "path"]
-std = ["serde?/std"]
+std = ["serde?/std", "rkyv?/std"]
 # representations
 hip = []
 small = []
@@ -48,6 +48,7 @@ loom = ["dep:loom"]
 serde = ["dep:serde"]
 bstr = ["dep:bstr"]
 borsh = ["dep:borsh"]
+rkyv = ["dep:rkyv", "dep:ptr_meta"]
 
 [dev-dependencies]
 fastrand = "2.3.0"
@@ -83,6 +84,20 @@ version = "1.5"
 optional = true
 default-features = false
 features = []
+
+[dependencies.rkyv]
+version = "0.8.18"
+optional = true
+default-features = false
+features = ["alloc", "bytecheck"]
+
+# not used directly: a floor for rkyv's own requirement (`ptr_meta::pointee`
+# from 0.3.1 and earlier fails to expand in `rancor`), checked by
+# `cargo minimal-versions`
+[dependencies.ptr_meta]
+version = "0.3.2"
+optional = true
+default-features = false
 
 [target.'cfg(loom)'.dependencies]
 loom = { version = "0.7", optional = true }

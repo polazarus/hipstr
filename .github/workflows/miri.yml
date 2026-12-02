@@ -65,4 +65,19 @@ jobs:
           MIRIFLAGS: >-
             -Zmiri-permissive-provenance
             ${{ matrix.seeds != 'single' && format('-Zmiri-many-seeds={0}', matrix.seeds) || '' }}
-        run: cargo +nightly miri test --verbose --target ${{ matrix.platform }} --all-features
+        # every feature but `rkyv`, whose tests are the next step's
+        run: >-
+          cargo +nightly miri test --verbose --target ${{ matrix.platform }}
+          --features serde,bstr,borsh
+
+      # rkyv dereferences its relative pointers from a reference to the
+      # pointer alone, which Stacked Borrows rejects (rkyv's own `String`
+      # does too): its code is checked under Tree Borrows
+      - name: Run the rkyv tests under Miri (Tree Borrows)
+        env:
+          MIRIFLAGS: >-
+            -Zmiri-permissive-provenance -Zmiri-tree-borrows
+            ${{ matrix.seeds != 'single' && format('-Zmiri-many-seeds={0}', matrix.seeds) || '' }}
+        run: >-
+          cargo +nightly miri test --verbose --target ${{ matrix.platform }}
+          --all-features archived
