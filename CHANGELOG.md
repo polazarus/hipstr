@@ -2,6 +2,16 @@
 
 Notable changes only.
 
+## [0.6.1] - 2026-12-03
+
+### Fixed
+
+- **soundness**: values with the thread-local `Local` (`Rc`) backend were
+  `Send`, so a clone sent to another thread could race on the reference
+  count (undefined behavior). They are no longer `Send`; use the default
+  thread-safe types to share across threads. Reported and fixed by
+  Ollie-Pearce in [#54](https://github.com/polazarus/hipstr/pull/54).
+
 ## [0.6.0] - 2024-10-08
 
 ### Changed
@@ -127,6 +137,7 @@ Most of those addition are breaking because they shadows `str`'s methods.
 Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.6.1...HEAD -->
+[0.6.1]: https://github.com/polazarus/hipstr/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/polazarus/hipstr/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/polazarus/hipstr/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/polazarus/hipstr/compare/0.4.0...0.5.0
