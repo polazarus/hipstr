@@ -73,7 +73,7 @@ struct Pivot {
 }
 
 unsafe impl<B: Backend + Sync> Sync for Raw<'_, B> {}
-unsafe impl<B: Backend + Send> Send for Raw<'_, B> {}
+unsafe impl<B: Backend + Send + Sync> Send for Raw<'_, B> {}
 
 /// Equivalent union representation.
 ///
