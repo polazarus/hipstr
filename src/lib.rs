@@ -116,3 +116,44 @@ pub type LocalHipOsStr<'borrow> = os_string::HipOsStr<'borrow, Local>;
 /// Thread-local byte sequence.
 #[cfg(feature = "std")]
 pub type LocalHipPath<'borrow> = path::HipPath<'borrow, Local>;
+
+/// Values with the `Local` backend are not `Send`: a clone sent to another
+/// thread would race on the reference count
+/// ([#54](https://github.com/polazarus/hipstr/pull/54)).
+///
+/// ```compile_fail
+/// fn is_send<T: Send>() {}
+/// is_send::<hipstr::LocalHipByt<'static>>();
+/// ```
+///
+/// ```compile_fail
+/// fn is_send<T: Send>() {}
+/// is_send::<hipstr::LocalHipStr<'static>>();
+/// ```
+///
+/// ```compile_fail
+/// fn is_send<T: Send>() {}
+/// is_send::<hipstr::LocalHipOsStr<'static>>();
+/// ```
+///
+/// ```compile_fail
+/// fn is_send<T: Send>() {}
+/// is_send::<hipstr::LocalHipPath<'static>>();
+/// ```
+#[cfg(doctest)]
+pub struct LocalIsNotSend;
+
+#[cfg(test)]
+mod thread_safety {
+    fn is_send_sync<T: Send + Sync>() {}
+
+    #[test]
+    fn thread_safe_values_are_send_and_sync() {
+        is_send_sync::<crate::HipByt<'static>>();
+        is_send_sync::<crate::HipStr<'static>>();
+        #[cfg(feature = "std")]
+        is_send_sync::<crate::HipOsStr<'static>>();
+        #[cfg(feature = "std")]
+        is_send_sync::<crate::HipPath<'static>>();
+    }
+}

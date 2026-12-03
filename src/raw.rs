@@ -66,7 +66,7 @@ pub struct Raw<'borrow, B: Backend> {
 }
 
 unsafe impl<'borrow, B: Backend + Sync> Sync for Raw<'borrow, B> {}
-unsafe impl<'borrow, B: Backend + Send> Send for Raw<'borrow, B> {}
+unsafe impl<'borrow, B: Backend + Send + Sync> Send for Raw<'borrow, B> {}
 
 /// Equivalent union representation.
 ///
