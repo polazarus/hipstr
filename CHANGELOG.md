@@ -2,6 +2,18 @@
 
 Notable changes only.
 
+## [0.7.1] - 2026-12-03
+
+### Fixed
+
+- **soundness**: values with the thread-local `Local` (`Rc`) backend were
+  `Send`, so a clone sent to another thread could race on the reference
+  count (undefined behavior). They are no longer `Send`; use the default
+  thread-safe types to share across threads. Reported and fixed by
+  Ollie-Pearce in [#54](https://github.com/polazarus/hipstr/pull/54).
+- the docs.rs build, which fails since Rust 1.92 removed the `doc_auto_cfg`
+  feature
+
 ## [0.7.0] - 2025-01-10
 
 ### Added
@@ -153,7 +165,8 @@ Most of those addition are breaking because they shadows `str`'s methods.
 
 Initial release
 
-<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.7.0...HEAD -->
+<!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.7.1...HEAD -->
+[0.7.1]: https://github.com/polazarus/hipstr/compare/0.7.0...0.7.1
 
 [0.7.0]: https://github.com/polazarus/hipstr/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/polazarus/hipstr/compare/0.5.1...0.6.0
