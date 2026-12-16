@@ -492,3 +492,478 @@ fn shared_bytes_compare_equal_without_reading() {
         assert!(path == os && os == path);
     }
 }
+
+#[cfg(all(
+    feature = "std",
+    feature = "hip",
+    feature = "small",
+    feature = "tiny",
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr"
+))]
+mod shared_conversions {
+    use std::sync::{Arc as StdArc, Barrier};
+    use std::thread;
+
+    use super::*;
+
+    type LW = crate::LocalHipByt<'static>;
+    type LS = crate::LocalSmallByt<'static>;
+    type LT = crate::LocalTinyByt;
+
+    type StrW = crate::HipStr<'static>;
+    type StrS = crate::SmallStr<'static>;
+    type StrT = crate::TinyStr;
+    type LStrW = crate::LocalHipStr<'static>;
+    type LStrS = crate::LocalSmallStr<'static>;
+    type LStrT = crate::LocalTinyStr;
+
+    type CStrW = crate::HipCStr<'static>;
+    type CStrS = crate::SmallCStr<'static>;
+    type CStrT = crate::TinyCStr;
+    type LCStrW = crate::LocalHipCStr<'static>;
+    type LCStrS = crate::LocalSmallCStr<'static>;
+    type LCStrT = crate::LocalTinyCStr;
+
+    macro_rules! same_backend_shared {
+        ($src:ty, $dst:ty) => {{
+            let source = <$src>::from(LONG);
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let by_value: $dst = source.convert();
+            assert_eq!(by_value.as_slice(), LONG);
+            assert_eq!(
+                by_value.as_ptr(),
+                ptr,
+                "by value: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_slice(), LONG);
+
+            let source = <$src>::from(LONG);
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let by_ref: $dst = (&source).to_converted();
+            assert_eq!(by_ref.as_slice(), LONG);
+            assert_eq!(
+                by_ref.as_ptr(),
+                ptr,
+                "by ref: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_slice(), LONG);
+        }};
+    }
+
+    macro_rules! all_same_backend_shared {
+        ($w:ty, $s:ty, $t:ty) => {
+            same_backend_shared!($w, $w);
+            same_backend_shared!($w, $s);
+            same_backend_shared!($w, $t);
+            same_backend_shared!($s, $w);
+            same_backend_shared!($s, $s);
+            same_backend_shared!($s, $t);
+            same_backend_shared!($t, $w);
+            same_backend_shared!($t, $s);
+            same_backend_shared!($t, $t);
+        };
+    }
+
+    #[test]
+    fn shared_thin_buffer_same_backend_matrix() {
+        all_same_backend_shared!(W, S, T);
+        all_same_backend_shared!(LW, LS, LT);
+    }
+
+    macro_rules! cross_backend_shared {
+        ($src:ty, $dst:ty) => {{
+            let source = <$src>::from(LONG);
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let by_value: $dst = source.convert();
+            assert_eq!(by_value.as_slice(), LONG);
+            assert_ne!(
+                by_value.as_ptr(),
+                ptr,
+                "shared cross-backend must copy: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_slice(), LONG);
+
+            let source = <$src>::from(LONG);
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let by_ref: $dst = (&source).to_converted();
+            assert_eq!(by_ref.as_slice(), LONG);
+            assert_ne!(
+                by_ref.as_ptr(),
+                ptr,
+                "by ref shared cross-backend must copy: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_slice(), LONG);
+        }};
+    }
+
+    macro_rules! all_cross_backend_shared {
+        ($sw:ty, $ss:ty, $st:ty => $dw:ty, $ds:ty, $dt:ty) => {
+            cross_backend_shared!($sw, $dw);
+            cross_backend_shared!($sw, $ds);
+            cross_backend_shared!($sw, $dt);
+            cross_backend_shared!($ss, $dw);
+            cross_backend_shared!($ss, $ds);
+            cross_backend_shared!($ss, $dt);
+            cross_backend_shared!($st, $dw);
+            cross_backend_shared!($st, $ds);
+            cross_backend_shared!($st, $dt);
+        };
+    }
+
+    #[test]
+    fn shared_thin_buffer_cross_backend_matrix() {
+        all_cross_backend_shared!(W, S, T => LW, LS, LT);
+        all_cross_backend_shared!(LW, LS, LT => W, S, T);
+    }
+
+    macro_rules! shared_str_to_bytes {
+        ($src:ty, $dst:ty) => {{
+            let text = core::str::from_utf8(LONG).unwrap();
+            let source = <$src>::from(text);
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let out: $dst = source.convert();
+            assert_eq!(out.as_slice(), LONG);
+            assert_eq!(out.as_ptr(), ptr);
+            assert_eq!(keep.as_str(), text);
+
+            let source = <$src>::from(text);
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let out: $dst = (&source).to_converted();
+            assert_eq!(out.as_slice(), LONG);
+            assert_eq!(out.as_ptr(), ptr);
+            assert_eq!(keep.as_str(), text);
+        }};
+    }
+
+    macro_rules! shared_bytes_to_str {
+        ($src:ty, $dst:ty) => {{
+            let text = core::str::from_utf8(LONG).unwrap();
+            let source = <$src>::from(LONG);
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let out: Result<$dst, _> = source.try_convert();
+            let out = out.unwrap();
+            assert_eq!(out.as_str(), text);
+            assert_eq!(out.as_ptr(), ptr);
+            assert_eq!(keep.as_slice(), LONG);
+
+            let source = <$src>::from(LONG);
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let out: Result<$dst, _> = (&source).try_to_converted();
+            let out = out.unwrap();
+            assert_eq!(out.as_str(), text);
+            assert_eq!(out.as_ptr(), ptr);
+            assert_eq!(keep.as_slice(), LONG);
+        }};
+    }
+
+    macro_rules! all_family_matrix {
+        ($sw:ty, $ss:ty, $st:ty; $bw:ty, $bs:ty, $bt:ty) => {
+            shared_str_to_bytes!($sw, $bw);
+            shared_str_to_bytes!($sw, $bs);
+            shared_str_to_bytes!($sw, $bt);
+            shared_str_to_bytes!($ss, $bw);
+            shared_str_to_bytes!($ss, $bs);
+            shared_str_to_bytes!($ss, $bt);
+            shared_str_to_bytes!($st, $bw);
+            shared_str_to_bytes!($st, $bs);
+            shared_str_to_bytes!($st, $bt);
+            shared_bytes_to_str!($bw, $sw);
+            shared_bytes_to_str!($bw, $ss);
+            shared_bytes_to_str!($bw, $st);
+            shared_bytes_to_str!($bs, $sw);
+            shared_bytes_to_str!($bs, $ss);
+            shared_bytes_to_str!($bs, $st);
+            shared_bytes_to_str!($bt, $sw);
+            shared_bytes_to_str!($bt, $ss);
+            shared_bytes_to_str!($bt, $st);
+        };
+    }
+
+    #[test]
+    fn shared_str_bytes_family_matrix() {
+        all_family_matrix!(StrW, StrS, StrT; W, S, T);
+        all_family_matrix!(LStrW, LStrS, LStrT; LW, LS, LT);
+    }
+
+    macro_rules! shared_cstr_to_bytes {
+        ($src:ty, $dst:ty, $shares:expr) => {{
+            let source = <$src>::try_from(LONG).unwrap();
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let out: $dst = (&source).to_converted();
+            assert_eq!(out.as_slice(), LONG);
+            assert_eq!(
+                out.as_ptr() == ptr,
+                $shares,
+                "by ref: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_bytes(), LONG);
+
+            let out: $dst = source.convert();
+            assert_eq!(out.as_slice(), LONG);
+            assert_eq!(
+                out.as_ptr() == ptr,
+                $shares,
+                "by value: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_bytes(), LONG);
+        }};
+    }
+
+    macro_rules! all_cstr_to_bytes {
+        ($src:ty; $w:ty, $s:ty, $t:ty) => {
+            shared_cstr_to_bytes!($src, $w, true);
+            shared_cstr_to_bytes!($src, $s, true);
+            shared_cstr_to_bytes!($src, $t, false);
+        };
+    }
+
+    #[test]
+    fn shared_cstr_drop_nul_matrix() {
+        all_cstr_to_bytes!(CStrW; W, S, T);
+        all_cstr_to_bytes!(CStrS; W, S, T);
+        all_cstr_to_bytes!(CStrT; W, S, T);
+        all_cstr_to_bytes!(LCStrW; LW, LS, LT);
+        all_cstr_to_bytes!(LCStrS; LW, LS, LT);
+        all_cstr_to_bytes!(LCStrT; LW, LS, LT);
+    }
+
+    macro_rules! shared_bytes_to_cstr {
+        ($src:ty, $dst:ty) => {{
+            let source = <$src>::from(LONG);
+            assert!(source.is_allocated());
+            let ptr = source.as_ptr();
+            let keep = source.clone();
+            let out: Result<$dst, _> = (&source).try_to_converted();
+            let out = out.unwrap();
+            assert_eq!(out.to_bytes(), LONG);
+            assert_eq!(out.to_bytes_with_nul().len(), LONG.len() + 1);
+            assert_eq!(&out.to_bytes_with_nul()[..LONG.len()], LONG);
+            assert_eq!(*out.to_bytes_with_nul().last().unwrap(), 0);
+            assert_ne!(
+                out.as_ptr(),
+                ptr,
+                "adding the NUL copies a shared buffer: {} -> {}",
+                stringify!($src),
+                stringify!($dst)
+            );
+            assert_eq!(keep.as_slice(), LONG);
+
+            let out: Result<$dst, _> = source.try_convert();
+            let out = out.unwrap();
+            assert_eq!(out.to_bytes(), LONG);
+            assert_eq!(&out.to_bytes_with_nul()[..LONG.len()], LONG);
+            assert_ne!(out.as_ptr(), ptr);
+            assert_eq!(keep.as_slice(), LONG);
+        }};
+    }
+
+    macro_rules! all_bytes_to_cstr {
+        ($src:ty; $w:ty, $s:ty, $t:ty) => {
+            shared_bytes_to_cstr!($src, $w);
+            shared_bytes_to_cstr!($src, $s);
+            shared_bytes_to_cstr!($src, $t);
+        };
+    }
+
+    #[test]
+    fn shared_add_nul_matrix() {
+        all_bytes_to_cstr!(W; CStrW, CStrS, CStrT);
+        all_bytes_to_cstr!(S; CStrW, CStrS, CStrT);
+        all_bytes_to_cstr!(T; CStrW, CStrS, CStrT);
+        all_bytes_to_cstr!(LW; LCStrW, LCStrS, LCStrT);
+        all_bytes_to_cstr!(LS; LCStrW, LCStrS, LCStrT);
+        all_bytes_to_cstr!(LT; LCStrW, LCStrS, LCStrT);
+    }
+
+    #[test]
+    fn shared_partial_and_offset_views() {
+        // shared prefix of a Thin heap (owner longer than the view)
+        let base = W::from(LONG);
+        let view = base.slice(0..30);
+        let ptr = view.as_ptr();
+        let keep = view.clone();
+        let w: W = view.clone().convert();
+        assert_eq!((w.as_ptr(), w.as_slice()), (ptr, &LONG[..30]));
+        let s: S = view.clone().convert();
+        assert_eq!((s.as_ptr(), s.as_slice()), (ptr, &LONG[..30]));
+        let t: T = view.clone().convert();
+        assert_ne!(t.as_ptr(), ptr, "partial shared view: Tiny copies");
+        assert_eq!(t.as_slice(), &LONG[..30]);
+        assert_eq!(keep.as_slice(), &LONG[..30]);
+        drop(base);
+
+        // shared offset view: only Wide can share a subslice not at the start
+        let base = W::from(LONG);
+        let view = base.slice(5..35);
+        let ptr = view.as_ptr();
+        let keep = view.clone();
+        let w: W = view.clone().convert();
+        assert_eq!((w.as_ptr(), w.as_slice()), (ptr, &LONG[5..35]));
+        let s: S = view.clone().convert();
+        assert_ne!(s.as_ptr(), ptr);
+        assert_eq!(s.as_slice(), &LONG[5..35]);
+        let t: T = view.clone().convert();
+        assert_ne!(t.as_ptr(), ptr);
+        assert_eq!(t.as_slice(), &LONG[5..35]);
+        assert_eq!(keep.as_slice(), &LONG[5..35]);
+        drop(base);
+
+        // shared adopted vector: only Wide keeps it (Start 0 view)
+        let base = W::from(LONG.to_vec());
+        let view = base.slice(0..30);
+        let ptr = view.as_ptr();
+        let keep = view.clone();
+        let w: W = view.clone().convert();
+        assert_eq!((w.as_ptr(), w.as_slice()), (ptr, &LONG[..30]));
+        let s: S = view.clone().convert();
+        assert_ne!(s.as_ptr(), ptr);
+        assert_eq!(s.as_slice(), &LONG[..30]);
+        let t: T = view.clone().convert();
+        assert_ne!(t.as_ptr(), ptr);
+        assert_eq!(t.as_slice(), &LONG[..30]);
+        assert_eq!(keep.as_slice(), &LONG[..30]);
+
+        // shared adopted vector behind a C string: dropping the NUL is a view
+        // change and keeps the Vec for Wide, while Small/Tiny copy
+        let c = CStrW::from(alloc::ffi::CString::new(LONG).unwrap());
+        let ptr = c.as_ptr();
+        let keep = c.clone();
+        let b: W = c.convert();
+        assert_eq!((b.as_ptr(), b.as_slice()), (ptr, LONG));
+        assert_eq!(keep.as_bytes(), LONG);
+        let b2: W = (&keep).to_converted();
+        assert_eq!((b2.as_ptr(), b2.as_slice()), (ptr, LONG));
+    }
+
+    #[cfg(all(feature = "osstr", feature = "path"))]
+    #[test]
+    fn shared_os_str_and_path_family_conversions() {
+        let text = core::str::from_utf8(LONG).unwrap();
+        macro_rules! chain {
+            ($sw:ty, $osw:ty, $pw:ty, $bw:ty) => {{
+                let source = <$sw>::from(text);
+                assert!(source.is_allocated());
+                let ptr = source.as_ptr();
+                let keep = source.clone();
+                let os: $osw = source.convert();
+                assert_eq!(os.as_encoded_bytes(), LONG);
+                assert_eq!(os.as_encoded_bytes().as_ptr(), ptr);
+                assert_eq!(keep.as_str(), text);
+
+                let path: $pw = (&os).to_converted();
+                assert_eq!(path.as_os_str().as_encoded_bytes(), LONG);
+                assert_eq!(path.as_os_str().as_encoded_bytes().as_ptr(), ptr);
+
+                let bytes: $bw = path.convert();
+                assert_eq!(bytes.as_slice(), LONG);
+                assert_eq!(bytes.as_ptr(), ptr);
+                assert_eq!(keep.as_str(), text);
+            }};
+        }
+        chain!(StrW, crate::HipOsStr<'static>, crate::HipPath<'static>, W);
+        chain!(
+            StrS,
+            crate::SmallOsStr<'static>,
+            crate::SmallPath<'static>,
+            S
+        );
+        chain!(StrT, crate::TinyOsStr, crate::TinyPath, T);
+        chain!(
+            LStrW,
+            crate::LocalHipOsStr<'static>,
+            crate::LocalHipPath<'static>,
+            LW
+        );
+        chain!(
+            LStrS,
+            crate::LocalSmallOsStr<'static>,
+            crate::LocalSmallPath<'static>,
+            LS
+        );
+        chain!(LStrT, crate::LocalTinyOsStr, crate::LocalTinyPath, LT);
+    }
+
+    #[cfg(feature = "bstr")]
+    #[test]
+    fn shared_bstr_conversions() {
+        macro_rules! bstr_pair {
+            ($bytes:ty, $bstr:ty) => {{
+                let source = <$bytes>::from(LONG);
+                assert!(source.is_allocated());
+                let ptr = source.as_ptr();
+                let keep = source.clone();
+                let bstr: $bstr = (&source).to_converted();
+                assert_eq!(bstr.as_bytes(), LONG);
+                assert_eq!(bstr.as_ptr(), ptr);
+                assert_eq!(keep.as_slice(), LONG);
+
+                let bytes: $bytes = bstr.convert();
+                assert_eq!(bytes.as_slice(), LONG);
+                assert_eq!(bytes.as_ptr(), ptr);
+                assert_eq!(keep.as_slice(), LONG);
+            }};
+        }
+        bstr_pair!(W, crate::HipBStr<'static>);
+        bstr_pair!(S, crate::SmallBStr<'static>);
+        bstr_pair!(T, crate::TinyBStr);
+        bstr_pair!(LW, crate::LocalHipBStr<'static>);
+        bstr_pair!(LS, crate::LocalSmallBStr<'static>);
+        bstr_pair!(LT, crate::LocalTinyBStr);
+    }
+
+    macro_rules! shared_to_tiny_race {
+        ($name:ident, $src:ty) => {
+            #[test]
+            fn $name() {
+                let source = <$src>::from(LONG);
+                let reader = source.clone();
+                let barrier = StdArc::new(Barrier::new(2));
+                let reader_barrier = StdArc::clone(&barrier);
+                let handle = thread::spawn(move || {
+                    reader_barrier.wait();
+                    assert_eq!(reader.clone().into_vec(), LONG);
+                    drop(reader);
+                });
+                barrier.wait();
+                let tiny: T = (&source).to_converted();
+                assert_eq!(tiny.as_slice(), LONG);
+                handle.join().unwrap();
+                assert_eq!(source.as_slice(), LONG);
+            }
+        };
+    }
+
+    // Only Wide and Small enter `Tiny::try_from_parts`; Tiny -> Tiny takes the
+    // same-type fast path in `parts::convert` (covered by the matrix above).
+    shared_to_tiny_race!(shared_wide_thin_to_tiny_race, W);
+    shared_to_tiny_race!(shared_small_thin_to_tiny_race, S);
+}
