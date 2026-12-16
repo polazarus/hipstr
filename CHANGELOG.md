@@ -2,6 +2,19 @@
 
 Notable changes only.
 
+## [0.10.0-alpha.4] - 2026-12-16
+
+Fixes a soundness issue in conversions to the 1-word `Tiny` representation:
+converting a shared heap value no longer writes the shared buffer header in
+place (a data race when another handle reads it concurrently). No API change.
+
+### Fixed
+
+- converting a shared heap value (`Wide` or `Small`) to `Tiny` no longer
+  writes `header.len` on a shared buffer; only a unique view shorter than its
+  buffer updates the header. Regression tests and a shared-conversion matrix
+  cover every size, backend and family.
+
 ## [0.10.0-alpha.3] - 2026-12-01
 
 `mutate()` edits the value in place through a `HipMut` guard, which carries
