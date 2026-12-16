@@ -1620,3 +1620,70 @@ mod moved_iterators {
     str_case!(small_str, SmallStr<'_>);
     str_case!(tiny_str, TinyStr);
 }
+
+#[cfg(all(feature = "std", feature = "hip", feature = "tiny", feature = "str"))]
+mod tiny_shared_conversion {
+    use std::sync::{Arc as StdArc, Barrier};
+    use std::thread;
+
+    use super::*;
+
+    /// Converting a shared heap value to `Tiny` must not touch the shared
+    /// header: the length is already the view's length. Under Miri this
+    /// catches the old in-place write to `header.len` (a data race when
+    /// another handle reads it).
+    #[test]
+    fn converting_shared_heap_to_tiny_does_not_write_the_shared_header() {
+        let source = HipStr::from(LONG);
+        let reader = source.clone();
+        let barrier = StdArc::new(Barrier::new(2));
+        let reader_barrier = StdArc::clone(&barrier);
+        let handle = thread::spawn(move || {
+            reader_barrier.wait();
+            // `into_string` copies through the owner's `len` field (see
+            // `Owner::as_slice`): this is the conflicting read on the old
+            // code, while the main thread converts a shared clone to `Tiny`.
+            assert_eq!(reader.clone().into_string(), LONG);
+            drop(reader);
+        });
+        barrier.wait();
+        let tiny: TinyStr = (&source).to_converted();
+        assert_eq!(tiny, LONG);
+        handle.join().unwrap();
+        assert_eq!(source, LONG);
+    }
+
+    /// The sharing itself must stay zero-copy: the fix must not start copying
+    /// shared values when the target can reuse the full buffer.
+    #[test]
+    fn converting_shared_heap_to_tiny_shares_the_buffer() {
+        let source = HipStr::from(LONG);
+        let ptr = source.as_ptr();
+        let kept = source.clone();
+        let mut tiny: TinyStr = (&source).to_converted();
+        assert_eq!(tiny, LONG);
+        assert_eq!(tiny.as_ptr(), ptr);
+        assert_eq!(kept, LONG);
+
+        // A later mutation of the shared Tiny value copies before writing,
+        // leaving the other handles untouched.
+        tiny.push('!');
+        assert_eq!(tiny, alloc::format!("{LONG}!"));
+        assert_eq!(source, LONG);
+        assert_eq!(kept, LONG);
+    }
+
+    /// A unique heap view shorter than its owner still has to write the new
+    /// length into the now-unshared header.
+    #[test]
+    fn converting_unique_truncated_heap_to_tiny_updates_the_header_length() {
+        let mut source = HipStr::from(LONG);
+        let prefix = 30;
+        assert!(prefix > HipStr::inline_capacity());
+        assert!(prefix < LONG.len());
+        source.truncate(prefix);
+        let tiny: TinyStr = source.convert();
+        assert_eq!(tiny, &LONG[..prefix]);
+        assert_eq!(tiny.len(), prefix);
+    }
+}

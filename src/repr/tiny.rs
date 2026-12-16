@@ -252,7 +252,7 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
         let len = parts.as_slice().len();
         // the length lives in the header: the view must be the whole
         // buffer, or a prefix of a unique one (then truncated)
-        let base = match &parts {
+        let (base, truncate) = match &parts {
             // inline, or a short heap view: copied inline (normalized), the
             // parts released
             _ if len <= Inline::CAPACITY => {
@@ -263,15 +263,20 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
                     && (len == view.base.len()
                         || crate::backend::Counter::is_unique(view.base.prefix())) =>
             {
-                view.base.0
+                // Only a shorter view writes the header; a shared view is
+                // accepted only when it already has the header's length.
+                (view.base.0, len != view.base.len())
             }
             _ => return Err(parts),
         };
         // the reference held by the parts moves to the result
         core::mem::forget(parts);
         let owner = ThinOwner::from_base(&crate::thin::Base(base));
-        // SAFETY: unique (or unchanged length), shorter initialized prefix
-        unsafe { owner.set_len(len) };
+        if truncate {
+            // SAFETY: only a unique view can have a length shorter than the
+            // header's, and the first `len` elements are initialized.
+            unsafe { owner.set_len(len) };
+        }
         Ok(Self::from_owner(owner))
     }
 
