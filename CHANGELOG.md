@@ -2,6 +2,17 @@
 
 Notable changes only.
 
+## [0.9.1] - 2026-12-16
+
+### Fixed
+
+- converting a shared heap value (`Wide` or `Small`) to the 1-word `Tiny`
+  representation no longer writes `header.len` on a shared buffer; only a
+  unique view shorter than its buffer updates the header. The old in-place
+  write was a data race under the `Arc` backend.
+- added regression tests and a shared-conversion matrix covering every size,
+  backend and family (backport of the 0.10.0-alpha.4 tests).
+
 ## [0.9.0] - 2026-11-28
 
 A rewrite of the crate around one generic type, `Hip<E, R>` (encoding ×
@@ -295,6 +306,7 @@ Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.9.0...HEAD -->
 
+[0.9.1]: https://github.com/polazarus/hipstr/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/polazarus/hipstr/compare/0.8.1...0.9.0
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/polazarus/hipstr/compare/0.8.0...0.8.1
