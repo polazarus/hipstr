@@ -17,7 +17,6 @@ use crate::buf::{Buf, RawDrain};
 use crate::enc::Unconstrained;
 use crate::hip::Hip;
 use crate::hip_mut::HipMut;
-use crate::repr::Repr;
 use crate::slice::range_or_panic;
 
 /// Restores the value when a compaction stops early (a panic in the
@@ -41,7 +40,7 @@ impl<B: Buf<E: Unconstrained>> Drop for Compact<'_, B> {
     }
 }
 
-impl<'a, E: Unconstrained, R: Repr<'a>> Hip<E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// Creates a value of `length` bytes, the byte at index `i` being `f(i)`
     /// (see `Vec::from_fn`).
     ///
@@ -590,12 +589,12 @@ macro_rules! byte_iterators {
         #[doc = "dropped, even if it was not fully consumed; leaking it (`mem::forget`)"]
         #[doc = "leaves the value unchanged. [`as_slice`](Self::as_slice) is the bytes not"]
         #[doc = "yet yielded."]
-        pub struct $drain<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> {
+        pub struct $drain<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> {
             raw: RawDrain<'g, $buf>,
             borrow: PhantomData<&'a ()>,
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> $drain<$($lt,)* 'a, E, R> {
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> $drain<$($lt,)* 'a, E, R> {
             /// The bytes not yet yielded.
             #[must_use]
             pub fn as_slice(&self) -> &[u8] {
@@ -603,19 +602,19 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> AsRef<[u8]> for $drain<$($lt,)* 'a, E, R> {
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> AsRef<[u8]> for $drain<$($lt,)* 'a, E, R> {
             fn as_ref(&self) -> &[u8] {
                 self.as_slice()
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> fmt::Debug for $drain<$($lt,)* 'a, E, R> {
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> fmt::Debug for $drain<$($lt,)* 'a, E, R> {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.debug_tuple("Drain").field(&self.as_slice()).finish()
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> Iterator for $drain<$($lt,)* 'a, E, R> {
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Iterator for $drain<$($lt,)* 'a, E, R> {
             type Item = u8;
 
             #[inline]
@@ -630,7 +629,7 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> DoubleEndedIterator
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> DoubleEndedIterator
             for $drain<$($lt,)* 'a, E, R>
         {
             #[inline]
@@ -639,11 +638,11 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> ExactSizeIterator
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ExactSizeIterator
             for $drain<$($lt,)* 'a, E, R>
         {
         }
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>> FusedIterator
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> FusedIterator
             for $drain<$($lt,)* 'a, E, R>
         {
         }
@@ -653,12 +652,12 @@ macro_rules! byte_iterators {
         #[doc = "Yields the `u8`s the call removed; the replacement is inserted when the"]
         #[doc = "iterator is dropped, so leaking it leaves the value unchanged."]
         #[doc = "`DoubleEndedIterator` and `ExactSizeIterator`."]
-        pub struct $splice<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> {
+        pub struct $splice<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, I: Iterator<Item = u8>> {
             raw: RawSplice<'g, $buf, I>,
             borrow: PhantomData<&'a ()>,
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8> + fmt::Debug>
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, I: Iterator<Item = u8> + fmt::Debug>
             fmt::Debug for $splice<$($lt,)* 'a, E, R, I>
         {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -669,7 +668,7 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>> Iterator
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, I: Iterator<Item = u8>> Iterator
             for $splice<$($lt,)* 'a, E, R, I>
         {
             type Item = u8;
@@ -686,7 +685,7 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>>
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, I: Iterator<Item = u8>>
             DoubleEndedIterator for $splice<$($lt,)* 'a, E, R, I>
         {
             #[inline]
@@ -695,7 +694,7 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, I: Iterator<Item = u8>>
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, I: Iterator<Item = u8>>
             ExactSizeIterator for $splice<$($lt,)* 'a, E, R, I>
         {
         }
@@ -705,12 +704,12 @@ macro_rules! byte_iterators {
         #[doc = "Yields the `u8`s in the range for which the filter returned `true`,"]
         #[doc = "removing them as it goes. The bytes it has not reached when dropped are"]
         #[doc = "kept, in order."]
-        pub struct $extract<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> {
+        pub struct $extract<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, F: FnMut(&mut u8) -> bool> {
             raw: RawExtractIf<'g, $buf, F>,
             borrow: PhantomData<&'a ()>,
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> fmt::Debug
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, F: FnMut(&mut u8) -> bool> fmt::Debug
             for $extract<$($lt,)* 'a, E, R, F>
         {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -721,7 +720,7 @@ macro_rules! byte_iterators {
             }
         }
 
-        impl<$($lt,)* 'a, E: Unconstrained, R: Repr<'a>, F: FnMut(&mut u8) -> bool> Iterator
+        impl<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, F: FnMut(&mut u8) -> bool> Iterator
             for $extract<$($lt,)* 'a, E, R, F>
         {
             type Item = u8;
@@ -818,7 +817,7 @@ pub trait ByteVec: sealed::ByteVec {
     /// changes representation or backend in place when unique), it is copied
     /// otherwise.
     #[doc(hidden)]
-    fn take_repr<'r, R: Repr<'r>>(&mut self) -> R;
+    fn take_repr<'r, R: crate::repr::ReprOps<'r>>(&mut self) -> R;
 }
 
 /// Seals [`ByteVec`].
@@ -839,13 +838,13 @@ impl ByteVec for Vec<u8> {
     }
 
     #[inline]
-    fn take_repr<'r, R: Repr<'r>>(&mut self) -> R {
+    fn take_repr<'r, R: crate::repr::ReprOps<'r>>(&mut self) -> R {
         R::from_vec(core::mem::take(self))
     }
 }
 
-impl<'a, E: Unconstrained, R: Repr<'a>> sealed::ByteVec for Hip<E, R> {}
-impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for Hip<E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> sealed::ByteVec for Hip<E, R> {}
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for Hip<E, R> {
     #[inline]
     fn appended_bytes(&self) -> &[u8] {
         self.bytes()
@@ -856,7 +855,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for Hip<E, R> {
         self.clear();
     }
 
-    fn take_repr<'r, R2: Repr<'r>>(&mut self) -> R2 {
+    fn take_repr<'r, R2: crate::repr::ReprOps<'r>>(&mut self) -> R2 {
         // the lifetime goes (`'a` and `'r` are unrelated): a borrowed value
         // is copied, any other moves
         let owned = core::mem::take(self).into_repr().into_owned();
@@ -873,8 +872,8 @@ impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for Hip<E, R> {
     }
 }
 
-impl<'a, E: Unconstrained, R: Repr<'a>> sealed::ByteVec for HipMut<'_, 'a, E, R> {}
-impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for HipMut<'_, 'a, E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> sealed::ByteVec for HipMut<'_, 'a, E, R> {}
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for HipMut<'_, 'a, E, R> {
     #[inline]
     fn appended_bytes(&self) -> &[u8] {
         self.bytes()
@@ -885,7 +884,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> ByteVec for HipMut<'_, 'a, E, R> {
         self.clear();
     }
 
-    fn take_repr<'r, R2: Repr<'r>>(&mut self) -> R2 {
+    fn take_repr<'r, R2: crate::repr::ReprOps<'r>>(&mut self) -> R2 {
         self.with_hip(ByteVec::take_repr)
     }
 }
@@ -1158,7 +1157,7 @@ pub(crate) mod ops {
 
 /// The `Vec<u8>` operations of the guard (see [`HipMut`]): the value is
 /// unique while it lives, so none of them copies the storage first.
-impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, E, R> {
     /// Inserts a byte at `index` (see `Vec::insert`).
     ///
     /// # Panics
@@ -1351,7 +1350,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
 }
 
 /// The iterator operations of the guard (see [`HipMut`]).
-impl<'h, 'a, E: Unconstrained, R: Repr<'a>> HipMut<'h, 'a, E, R> {
+impl<'h, 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, E, R> {
     /// Removes the bytes in `range`, returning them as an iterator (see
     /// `Vec::drain`).
     ///

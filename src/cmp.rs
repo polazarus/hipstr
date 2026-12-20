@@ -24,7 +24,6 @@ use core::cmp::Ordering;
 use crate::enc::{self, Encoding};
 use crate::hip::Hip;
 use crate::inline::Inline;
-use crate::repr::Repr;
 
 /// One pair of types, compared as `$view`, in both directions.
 macro_rules! pair {
@@ -104,7 +103,7 @@ macro_rules! with_std {
     (@one [$f:literal $e:ident $view:ty [$($extra:literal)?]] [$($g:tt)*] $t:ty => |$v:ident| $acc:expr) => {
         #[cfg(all(feature = $f $(, feature = $extra)?))]
         pair! {
-            $view; ['a, R: Repr<'a>, $($g)*]
+            $view; ['a, R: crate::repr::ReprOps<'a>, $($g)*]
             Hip<enc::$e, R> => |x| view!($e as $view, x);
             $t => |$v| $acc;
         }
@@ -124,7 +123,7 @@ macro_rules! families {
     ($($f1:literal $e1:ident <=> $f2:literal $e2:ident as $view:ty;)*) => {$(
         #[cfg(all(feature = $f1, feature = $f2))]
         pair! {
-            $view; ['a, 'b, R1: Repr<'a>, R2: Repr<'b>]
+            $view; ['a, 'b, R1: crate::repr::ReprOps<'a>, R2: crate::repr::ReprOps<'b>]
             Hip<enc::$e1, R1> => |x| view!($e1 as $view, x);
             Hip<enc::$e2, R2> => |y| view!($e2 as $view, y);
             shared
@@ -132,14 +131,14 @@ macro_rules! families {
 
         #[cfg(all(feature = $f1, feature = $f2))]
         pair! {
-            $view; ['a, R: Repr<'a>, const N: usize]
+            $view; ['a, R: crate::repr::ReprOps<'a>, const N: usize]
             Hip<enc::$e1, R> => |x| view!($e1 as $view, x);
             Inline<enc::$e2, N> => |y| view!($e2 as $view, y);
         }
 
         #[cfg(all(feature = $f1, feature = $f2))]
         pair! {
-            $view; ['a, R: Repr<'a>, const N: usize]
+            $view; ['a, R: crate::repr::ReprOps<'a>, const N: usize]
             Inline<enc::$e1, N> => |x| view!($e1 as $view, x);
             Hip<enc::$e2, R> => |y| view!($e2 as $view, y);
         }

@@ -54,7 +54,6 @@ use alloc::vec::Vec;
 use super::enc::Bytes;
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
-use super::repr::Repr;
 pub use crate::hip_mut::HipMut;
 pub use crate::slice::{SliceError, SliceErrorKind};
 pub use crate::std_traits::IntoIter;
@@ -114,7 +113,7 @@ macro_rules! impl_const_bytes {
 
 crate::repr::for_each_repr!(impl_const_bytes);
 
-impl<'a, R: Repr<'a>> Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
     /// Converts into a `Vec`, in O(1) when the value uniquely owns an
     /// adopted buffer, by copying otherwise.
     #[inline]
@@ -472,7 +471,7 @@ impl<'a, R: Repr<'a>> Hip<Bytes, R> {
     }
 }
 
-impl<'a, R: Repr<'a>, const N: usize> From<&[u8; N]> for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>, const N: usize> From<&[u8; N]> for Hip<Bytes, R> {
     #[inline]
     fn from(value: &[u8; N]) -> Self {
         Self::from_inner(value)

@@ -10,7 +10,6 @@ use core::ops::Range;
 use crate::enc::Encoding;
 use crate::hip::Hip;
 use crate::hip_mut::HipMut;
-use crate::repr::Repr;
 
 /// Mutable byte storage of an encoded value.
 ///
@@ -117,7 +116,7 @@ pub(crate) unsafe trait Buf {
 }
 
 // SAFETY: `Repr::reserve` makes the value unique with room
-unsafe impl<'a, E: Encoding, R: Repr<'a>> Buf for Hip<E, R> {
+unsafe impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Buf for Hip<E, R> {
     type E = E;
 
     #[inline]
@@ -172,7 +171,7 @@ unsafe impl<'a, E: Encoding, R: Repr<'a>> Buf for Hip<E, R> {
 }
 
 // SAFETY: the guard's storage is unique and grows on `reserve`
-unsafe impl<'a, E: Encoding, R: Repr<'a>> Buf for HipMut<'_, 'a, E, R> {
+unsafe impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Buf for HipMut<'_, 'a, E, R> {
     type E = E;
 
     #[inline]

@@ -17,7 +17,7 @@ use core::ptr::NonNull;
 
 use super::parts::{InlineBytes, Parts, ThinView};
 use super::thin_owner::ThinOwner;
-use super::{HeapKind, Kind, Repr, capacity_overflow};
+use super::{HeapKind, Kind, Repr, ReprOps, capacity_overflow};
 use crate::backend::Backend;
 use crate::thin::TryReserveError;
 
@@ -234,7 +234,7 @@ impl<B: Backend> Drop for Tiny<B> {
 }
 
 // SAFETY: see the trait's contract, upheld by `try_reserve`
-unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
+unsafe impl<B: Backend> Repr<'_> for Tiny<B> {
     type Owned = Self;
     type Backend = B;
     const WORDS: usize = 1;
@@ -242,8 +242,11 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
     const MAX_LEN: usize = isize::MAX as usize;
     const BORROWS: bool = false;
     const ADOPTS_VEC: bool = false;
+}
 
-    fn into_parts(self) -> Parts<'a, B> {
+// SAFETY: see the trait's contract, upheld by `try_reserve`
+unsafe impl<'a, B: Backend> ReprOps<'a> for Tiny<B> {
+    fn into_parts(self) -> Parts<'a, <Self as Repr<'a>>::Backend> {
         let this = core::mem::ManuallyDrop::new(self);
         if this.is_inline() {
             return Parts::Inline(InlineBytes::new(this.as_slice()));
@@ -257,7 +260,9 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
         })
     }
 
-    fn try_from_parts(parts: Parts<'a, B>) -> Result<Self, Parts<'a, B>> {
+    fn try_from_parts(
+        parts: Parts<'a, <Self as Repr<'a>>::Backend>,
+    ) -> Result<Self, Parts<'a, <Self as Repr<'a>>::Backend>> {
         let len = parts.as_slice().len();
         // the length lives in the header: the view must be the whole
         // buffer, or a prefix of a unique one (then truncated)
@@ -305,16 +310,16 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
 
     #[inline]
     fn from_borrowed(slice: &'a [u8]) -> Self {
-        <Self as Repr<'a>>::from_slice(slice)
+        <Self as ReprOps<'a>>::from_slice(slice)
     }
 
     fn from_vec(vec: Vec<u8>) -> Self {
         // thin buffers only: a copy
-        <Self as Repr<'a>>::from_slice(&vec)
+        <Self as ReprOps<'a>>::from_slice(&vec)
     }
 
     #[inline]
-    fn into_owned(self) -> Self {
+    fn into_owned(self) -> <Self as Repr<'a>>::Owned {
         self
     }
 
@@ -448,7 +453,6 @@ unsafe impl<'a, B: Backend> Repr<'a> for Tiny<B> {
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

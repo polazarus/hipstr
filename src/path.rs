@@ -53,7 +53,6 @@ use std::path::{Path, PathBuf};
 use super::enc::{self, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
-use super::repr::Repr;
 pub use crate::hip_mut::HipMut;
 
 /// `serde` helpers.
@@ -75,21 +74,21 @@ super::generic_aliases!(enc::Path, HipPath, SmallPath, TinyPath, "path");
 
 impl_std_glue!(enc::Path, Path, PathBuf);
 
-impl<'a, R: Repr<'a>> AsRef<OsStr> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<OsStr> for Hip<enc::Path, R> {
     #[inline]
     fn as_ref(&self) -> &OsStr {
         self.as_os_str()
     }
 }
 
-impl<'a, R: Repr<'a>> From<&OsStr> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<&OsStr> for Hip<enc::Path, R> {
     #[inline]
     fn from(value: &OsStr) -> Self {
         Self::from_inner(Path::new(value))
     }
 }
 
-impl<'a, R: Repr<'a>> From<OsString> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<OsString> for Hip<enc::Path, R> {
     /// Adopts the buffer when it does not fit inline (no copy).
     #[inline]
     fn from(value: OsString) -> Self {
@@ -97,7 +96,7 @@ impl<'a, R: Repr<'a>> From<OsString> for Hip<enc::Path, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<String> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<String> for Hip<enc::Path, R> {
     /// Adopts the buffer when it does not fit inline (no copy).
     #[inline]
     fn from(value: String) -> Self {
@@ -105,14 +104,14 @@ impl<'a, R: Repr<'a>> From<String> for Hip<enc::Path, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Box<str>> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Box<str>> for Hip<enc::Path, R> {
     #[inline]
     fn from(value: Box<str>) -> Self {
         Self::from(String::from(value))
     }
 }
 
-impl<'a, R: Repr<'a>> From<Cow<'a, str>> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, str>> for Hip<enc::Path, R> {
     /// Borrows `Cow::Borrowed` (copies if the representation cannot borrow).
     #[inline]
     fn from(value: Cow<'a, str>) -> Self {
@@ -123,7 +122,7 @@ impl<'a, R: Repr<'a>> From<Cow<'a, str>> for Hip<enc::Path, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Cow<'a, OsStr>> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, OsStr>> for Hip<enc::Path, R> {
     /// Borrows `Cow::Borrowed` (copies if the representation cannot borrow).
     #[inline]
     fn from(value: Cow<'a, OsStr>) -> Self {
@@ -134,7 +133,7 @@ impl<'a, R: Repr<'a>> From<Cow<'a, OsStr>> for Hip<enc::Path, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::Path, R>> for OsString {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::Path, R>> for OsString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::Path, R>) -> Self {
@@ -142,7 +141,7 @@ impl<'a, R: Repr<'a>> From<Hip<enc::Path, R>> for OsString {
     }
 }
 
-impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     /// Yields a [`Path`] slice of the entire `HipPath`.
     ///
     /// # Examples
@@ -464,7 +463,7 @@ impl<'a, R: Repr<'a>> Hip<enc::Path, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<&str> for Hip<enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<&str> for Hip<enc::Path, R> {
     #[inline]
     fn from(value: &str) -> Self {
         Self::from_inner(Path::new(value))
@@ -722,7 +721,7 @@ pub(crate) mod ops {
 
 /// The `PathBuf` operations of the guard (see [`HipMut`]): in place on
 /// Unix; elsewhere through the value's own methods (a `PathBuf` round trip).
-impl<'a, R: Repr<'a>> HipMut<'_, 'a, enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, enc::Path, R> {
     /// Extends the path (see `PathBuf::push`).
     pub fn push(&mut self, path: impl AsRef<Path>) {
         #[cfg(unix)]

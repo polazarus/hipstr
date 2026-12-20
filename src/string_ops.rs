@@ -17,9 +17,8 @@ use crate::buf::RawDrain;
 use crate::enc::Str;
 use crate::hip::Hip;
 use crate::hip_mut::HipMut;
-use crate::repr::Repr;
 
-impl<'a, R: Repr<'a>> Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// Decodes UTF-16 little-endian bytes (see `String::from_utf16le`).
     ///
     /// # Errors
@@ -272,12 +271,12 @@ macro_rules! str_drain {
         #[doc = "the value when dropped, even if it was not fully consumed; leaking it"]
         #[doc = "leaves the value unchanged. [`as_str`](Self::as_str) is the characters not"]
         #[doc = "yet yielded."]
-        pub struct $drain<$($lt,)* 'a, R: Repr<'a>> {
+        pub struct $drain<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> {
             raw: RawDrain<'g, $buf>,
             borrow: PhantomData<&'a ()>,
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> $drain<$($lt,)* 'a, R> {
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> $drain<$($lt,)* 'a, R> {
             /// The characters not yet yielded.
             #[must_use]
             pub fn as_str(&self) -> &str {
@@ -287,25 +286,25 @@ macro_rules! str_drain {
             }
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> AsRef<str> for $drain<$($lt,)* 'a, R> {
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> AsRef<str> for $drain<$($lt,)* 'a, R> {
             fn as_ref(&self) -> &str {
                 self.as_str()
             }
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> AsRef<[u8]> for $drain<$($lt,)* 'a, R> {
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> AsRef<[u8]> for $drain<$($lt,)* 'a, R> {
             fn as_ref(&self) -> &[u8] {
                 self.as_str().as_bytes()
             }
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> fmt::Debug for $drain<$($lt,)* 'a, R> {
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> fmt::Debug for $drain<$($lt,)* 'a, R> {
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.debug_tuple("Drain").field(&self.as_str()).finish()
             }
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> Iterator for $drain<$($lt,)* 'a, R> {
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> Iterator for $drain<$($lt,)* 'a, R> {
             type Item = char;
 
             #[inline]
@@ -326,7 +325,7 @@ macro_rules! str_drain {
             }
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> DoubleEndedIterator for $drain<$($lt,)* 'a, R> {
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> DoubleEndedIterator for $drain<$($lt,)* 'a, R> {
             #[inline]
             fn next_back(&mut self) -> Option<char> {
                 let ch = self.as_str().chars().next_back()?;
@@ -335,7 +334,7 @@ macro_rules! str_drain {
             }
         }
 
-        impl<$($lt,)* 'a, R: Repr<'a>> FusedIterator for $drain<$($lt,)* 'a, R> {}
+        impl<$($lt,)* 'a, R: crate::repr::ReprOps<'a>> FusedIterator for $drain<$($lt,)* 'a, R> {}
     };
 }
 
@@ -481,7 +480,7 @@ pub(crate) mod ops {
 
 /// The `String` operations of the guard (see [`HipMut`]): the value is
 /// unique while it lives, so none of them copies the storage first.
-impl<'a, R: Repr<'a>> HipMut<'_, 'a, Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, Str, R> {
     /// Inserts a character at byte index `idx` (see `String::insert`).
     ///
     /// # Panics
@@ -578,7 +577,7 @@ impl<'a, R: Repr<'a>> HipMut<'_, 'a, Str, R> {
 }
 
 /// The draining operation of the guard (see [`HipMut`]).
-impl<'h, 'a, R: Repr<'a>> HipMut<'h, 'a, Str, R> {
+impl<'h, 'a, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, Str, R> {
     /// Removes the characters in the byte `range`, returning them as an
     /// iterator (see `String::drain`).
     ///
@@ -614,7 +613,7 @@ impl<'h, 'a, R: Repr<'a>> HipMut<'h, 'a, Str, R> {
 /// Values the library builds itself are written in place, through the guard:
 /// no `String` in between to adopt (with its boxed header and spare
 /// capacity) or to copy (Small and Tiny never adopt).
-impl<'a, R: Repr<'a>> Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// Builds a value through the guard, with room for `capacity` bytes
     /// (moved inline at the end if short).
     pub(crate) fn build<T>(

@@ -11,7 +11,7 @@
 
 macro_rules! into_smart {
     ($enc:ty => $slice:ty) => {
-        impl<'a, R: $crate::repr::Repr<'a>> From<$crate::hip::Hip<$enc, R>>
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<$crate::hip::Hip<$enc, R>>
             for alloc::boxed::Box<$slice>
         {
             #[inline]
@@ -20,7 +20,7 @@ macro_rules! into_smart {
             }
         }
 
-        impl<'a, R: $crate::repr::Repr<'a>> From<$crate::hip::Hip<$enc, R>>
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<$crate::hip::Hip<$enc, R>>
             for alloc::rc::Rc<$slice>
         {
             #[inline]
@@ -29,7 +29,7 @@ macro_rules! into_smart {
             }
         }
 
-        impl<'a, R: $crate::repr::Repr<'a>> From<$crate::hip::Hip<$enc, R>>
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<$crate::hip::Hip<$enc, R>>
             for alloc::sync::Arc<$slice>
         {
             #[inline]
@@ -71,7 +71,6 @@ mod byte_strings {
     use crate::enc::Bytes;
     use crate::enc::Unconstrained;
     use crate::hip::Hip;
-    use crate::repr::Repr;
 
     /// Below this many bytes, extending pushes element by element: the
     /// allocation of a temporary buffer would cost more than the copies saved
@@ -79,7 +78,7 @@ mod byte_strings {
     /// pushes, `Vec` around 64 ns).
     const BULK_EXTEND: usize = 8;
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> Extend<u8> for Hip<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Extend<u8> for Hip<E, R> {
         /// Appends each byte.
         ///
         /// An iterator whose lower size hint reaches `BULK_EXTEND` is collected
@@ -108,14 +107,14 @@ mod byte_strings {
         }
     }
 
-    impl<'a, 'b, E: Unconstrained, R: Repr<'a>> Extend<&'b u8> for Hip<E, R> {
+    impl<'a, 'b, E: Unconstrained, R: crate::repr::ReprOps<'a>> Extend<&'b u8> for Hip<E, R> {
         #[inline]
         fn extend<I: IntoIterator<Item = &'b u8>>(&mut self, iter: I) {
             self.extend(iter.into_iter().copied());
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> FromIterator<u8> for Hip<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> FromIterator<u8> for Hip<E, R> {
         fn from_iter<I: IntoIterator<Item = u8>>(iter: I) -> Self {
             let mut result = Self::default();
             result.extend(iter);
@@ -123,7 +122,7 @@ mod byte_strings {
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> AsMut<[u8]> for Hip<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> AsMut<[u8]> for Hip<E, R> {
         #[inline]
         fn as_mut(&mut self) -> &mut [u8] {
             self.to_mut_slice()
@@ -131,7 +130,7 @@ mod byte_strings {
     }
 
     #[cfg(feature = "bytes")]
-    impl<'a, R: Repr<'a>> DerefMut for Hip<Bytes, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> DerefMut for Hip<Bytes, R> {
         /// Copy-on-write: copies a borrowed or shared value first.
         #[inline]
         fn deref_mut(&mut self) -> &mut [u8] {
@@ -140,7 +139,7 @@ mod byte_strings {
     }
 
     #[cfg(feature = "bytes")]
-    impl<'a, R: Repr<'a>> BorrowMut<[u8]> for Hip<Bytes, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> BorrowMut<[u8]> for Hip<Bytes, R> {
         #[inline]
         fn borrow_mut(&mut self) -> &mut [u8] {
             self.to_mut_slice()
@@ -148,7 +147,7 @@ mod byte_strings {
     }
 
     #[cfg(feature = "bstr")]
-    impl<'a, R: Repr<'a>> DerefMut for Hip<enc::BStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> DerefMut for Hip<enc::BStr, R> {
         /// Copy-on-write: copies a borrowed or shared value first.
         #[inline]
         fn deref_mut(&mut self) -> &mut ::bstr::BStr {
@@ -157,7 +156,7 @@ mod byte_strings {
     }
 
     #[cfg(feature = "bstr")]
-    impl<'a, R: Repr<'a>> AsMut<::bstr::BStr> for Hip<enc::BStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> AsMut<::bstr::BStr> for Hip<enc::BStr, R> {
         #[inline]
         fn as_mut(&mut self) -> &mut ::bstr::BStr {
             self
@@ -165,7 +164,7 @@ mod byte_strings {
     }
 
     #[cfg(feature = "bstr")]
-    impl<'a, R: Repr<'a>> BorrowMut<[u8]> for Hip<enc::BStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> BorrowMut<[u8]> for Hip<enc::BStr, R> {
         #[inline]
         fn borrow_mut(&mut self) -> &mut [u8] {
             self.to_mut_slice()
@@ -175,7 +174,7 @@ mod byte_strings {
     macro_rules! bytes_from {
         ($($(#[$m:meta])* [$($g:tt)*] $t:ty => |$v:ident| $e:expr;)*) => {$(
             $(#[$m])*
-            impl<'a, R: Repr<'a>, $($g)*> From<$t> for Hip<Bytes, R> {
+            impl<'a, R: crate::repr::ReprOps<'a>, $($g)*> From<$t> for Hip<Bytes, R> {
                 #[inline]
                 fn from($v: $t) -> Self {
                     $e
@@ -197,7 +196,9 @@ mod byte_strings {
         [] CString => |v| Self::from_owned(v.into_bytes());
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>, const N: usize> TryFrom<Hip<E, R>> for [u8; N] {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, const N: usize> TryFrom<Hip<E, R>>
+        for [u8; N]
+    {
         type Error = Hip<E, R>;
 
         /// Gives the value back if its length is not `N`.
@@ -208,7 +209,7 @@ mod byte_strings {
     }
 
     #[cfg(feature = "std")]
-    impl<'a, E: Unconstrained, R: Repr<'a>> std::io::Write for Hip<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> std::io::Write for Hip<E, R> {
         #[inline]
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             self.extend_from_slice(buf);
@@ -248,7 +249,7 @@ mod byte_strings {
         back: usize,
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> Clone for IntoIter<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Clone for IntoIter<E, R> {
         fn clone(&self) -> Self {
             Self {
                 hip: self.hip.clone(),
@@ -258,13 +259,13 @@ mod byte_strings {
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> core::fmt::Debug for IntoIter<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> core::fmt::Debug for IntoIter<E, R> {
         fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
             f.debug_tuple("IntoIter").field(&self.as_slice()).finish()
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> IntoIter<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> IntoIter<E, R> {
         /// The bytes not yet yielded.
         #[must_use]
         pub fn as_slice(&self) -> &[u8] {
@@ -272,7 +273,7 @@ mod byte_strings {
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> Iterator for IntoIter<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Iterator for IntoIter<E, R> {
         type Item = u8;
 
         #[inline]
@@ -291,7 +292,7 @@ mod byte_strings {
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> DoubleEndedIterator for IntoIter<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> DoubleEndedIterator for IntoIter<E, R> {
         #[inline]
         fn next_back(&mut self) -> Option<u8> {
             if self.front == self.back {
@@ -302,10 +303,10 @@ mod byte_strings {
         }
     }
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> ExactSizeIterator for IntoIter<E, R> {}
-    impl<'a, E: Unconstrained, R: Repr<'a>> FusedIterator for IntoIter<E, R> {}
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ExactSizeIterator for IntoIter<E, R> {}
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> FusedIterator for IntoIter<E, R> {}
 
-    impl<'a, E: Unconstrained, R: Repr<'a>> IntoIterator for Hip<E, R> {
+    impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> IntoIterator for Hip<E, R> {
         type Item = u8;
         type IntoIter = IntoIter<E, R>;
 
@@ -323,7 +324,7 @@ mod byte_strings {
         clippy::into_iter_without_iter,
         reason = "the byte slice is reached through `Deref` and `to_mut_slice()`; `iter` would be a third name"
     )]
-    impl<'h, 'a, E: Unconstrained, R: Repr<'a>> IntoIterator for &'h Hip<E, R> {
+    impl<'h, 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> IntoIterator for &'h Hip<E, R> {
         type Item = &'h u8;
         type IntoIter = core::slice::Iter<'h, u8>;
 
@@ -337,7 +338,7 @@ mod byte_strings {
         clippy::into_iter_without_iter,
         reason = "the mutable byte slice is reached through `DerefMut` and `to_mut_slice()`; `iter_mut` would be a third name"
     )]
-    impl<'h, 'a, E: Unconstrained, R: Repr<'a>> IntoIterator for &'h mut Hip<E, R> {
+    impl<'h, 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> IntoIterator for &'h mut Hip<E, R> {
         type Item = &'h mut u8;
         type IntoIter = core::slice::IterMut<'h, u8>;
 
@@ -363,9 +364,8 @@ mod strings {
 
     use crate::enc::Str;
     use crate::hip::Hip;
-    use crate::repr::Repr;
 
-    impl<'a, R: Repr<'a>> DerefMut for Hip<Str, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> DerefMut for Hip<Str, R> {
         /// Copy-on-write: copies a borrowed or shared value first.
         #[inline]
         fn deref_mut(&mut self) -> &mut str {
@@ -373,21 +373,21 @@ mod strings {
         }
     }
 
-    impl<'a, R: Repr<'a>> AsMut<str> for Hip<Str, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> AsMut<str> for Hip<Str, R> {
         #[inline]
         fn as_mut(&mut self) -> &mut str {
             self.to_mut_str()
         }
     }
 
-    impl<'a, R: Repr<'a>> BorrowMut<str> for Hip<Str, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> BorrowMut<str> for Hip<Str, R> {
         #[inline]
         fn borrow_mut(&mut self) -> &mut str {
             self.to_mut_str()
         }
     }
 
-    impl<'a, R: Repr<'a>> Add<&str> for Hip<Str, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> Add<&str> for Hip<Str, R> {
         type Output = Self;
 
         /// Appends `other` (see `String + &str`).
@@ -398,14 +398,14 @@ mod strings {
         }
     }
 
-    impl<'a, R: Repr<'a>> AddAssign<&str> for Hip<Str, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> AddAssign<&str> for Hip<Str, R> {
         #[inline]
         fn add_assign(&mut self, other: &str) {
             self.push_str(other);
         }
     }
 
-    impl<'a, R: Repr<'a>> TryFrom<CString> for Hip<Str, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<CString> for Hip<Str, R> {
         type Error = alloc::ffi::IntoStringError;
 
         /// Reuses the buffer (without the NUL) when valid UTF-8 (the 2- and
@@ -439,11 +439,11 @@ mod strings {
     }
 
     str_extend! {
-        ['c, R: Repr<'a>] &'c char => |s, c| s.push(*c);
-        [R: Repr<'a>] String => |s, v| s.push_str(&v);
-        [R: Repr<'a>] Box<str> => |s, v| s.push_str(&v);
-        ['c, R: Repr<'a>] Cow<'c, str> => |s, v| s.push_str(&v);
-        ['b, R: Repr<'a>, R2: Repr<'b>] Hip<Str, R2> => |s, v| s.push_str(v.as_inner());
+        ['c, R: crate::repr::ReprOps<'a>] &'c char => |s, c| s.push(*c);
+        [R: crate::repr::ReprOps<'a>] String => |s, v| s.push_str(&v);
+        [R: crate::repr::ReprOps<'a>] Box<str> => |s, v| s.push_str(&v);
+        ['c, R: crate::repr::ReprOps<'a>] Cow<'c, str> => |s, v| s.push_str(&v);
+        ['b, R: crate::repr::ReprOps<'a>, R2: crate::repr::ReprOps<'b>] Hip<Str, R2> => |s, v| s.push_str(v.as_inner());
     }
 }
 
@@ -458,9 +458,8 @@ mod c_strings {
 
     use crate::enc;
     use crate::hip::Hip;
-    use crate::repr::Repr;
 
-    impl<'a, R: Repr<'a>> From<Vec<NonZero<u8>>> for Hip<enc::CStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> From<Vec<NonZero<u8>>> for Hip<enc::CStr, R> {
         /// Appends the terminator, reusing the buffer when it does not fit
         /// inline (the 2- and 1-word types copy).
         #[inline]
@@ -469,7 +468,7 @@ mod c_strings {
         }
     }
 
-    impl<'a, R: Repr<'a>> core::str::FromStr for Hip<enc::CStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> core::str::FromStr for Hip<enc::CStr, R> {
         type Err = alloc::ffi::NulError;
 
         /// Like `CString::from_str`: fails on an interior NUL.
@@ -492,7 +491,6 @@ mod os {
 
     use crate::enc;
     use crate::hip::Hip;
-    use crate::repr::Repr;
 
     macro_rules! os_extend {
         ($([$($g:tt)*] $t:ty => |$s:ident, $v:ident| $e:expr;)*) => {$(
@@ -516,12 +514,12 @@ mod os {
     }
 
     os_extend! {
-        ['c, R: Repr<'a>] &'c OsStr => |s, v| s.push(v);
-        [R: Repr<'a>] OsString => |s, v| s.push(v);
-        ['c, R: Repr<'a>] Cow<'c, OsStr> => |s, v| s.push(v);
+        ['c, R: crate::repr::ReprOps<'a>] &'c OsStr => |s, v| s.push(v);
+        [R: crate::repr::ReprOps<'a>] OsString => |s, v| s.push(v);
+        ['c, R: crate::repr::ReprOps<'a>] Cow<'c, OsStr> => |s, v| s.push(v);
     }
 
-    impl<'a, R: Repr<'a>> core::str::FromStr for Hip<enc::OsStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> core::str::FromStr for Hip<enc::OsStr, R> {
         type Err = core::convert::Infallible;
 
         #[inline]
@@ -530,7 +528,7 @@ mod os {
         }
     }
 
-    impl<'a, R: Repr<'a>> core::fmt::Write for Hip<enc::OsStr, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> core::fmt::Write for Hip<enc::OsStr, R> {
         #[inline]
         fn write_str(&mut self, s: &str) -> core::fmt::Result {
             self.push(s);
@@ -539,7 +537,7 @@ mod os {
     }
 
     #[cfg(feature = "path")]
-    impl<'a, R: Repr<'a>, P: AsRef<Path>> Extend<P> for Hip<enc::Path, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>, P: AsRef<Path>> Extend<P> for Hip<enc::Path, R> {
         /// Pushes each path (see `PathBuf::push`).
         fn extend<I: IntoIterator<Item = P>>(&mut self, iter: I) {
             #[cfg(unix)]
@@ -553,14 +551,14 @@ mod os {
     }
 
     #[cfg(feature = "path")]
-    impl<'a, R: Repr<'a>, P: AsRef<Path>> FromIterator<P> for Hip<enc::Path, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>, P: AsRef<Path>> FromIterator<P> for Hip<enc::Path, R> {
         fn from_iter<I: IntoIterator<Item = P>>(iter: I) -> Self {
             Self::from(iter.into_iter().collect::<PathBuf>())
         }
     }
 
     #[cfg(feature = "path")]
-    impl<'a, R: Repr<'a>> core::str::FromStr for Hip<enc::Path, R> {
+    impl<'a, R: crate::repr::ReprOps<'a>> core::str::FromStr for Hip<enc::Path, R> {
         type Err = core::convert::Infallible;
 
         #[inline]
@@ -570,7 +568,7 @@ mod os {
     }
 
     #[cfg(feature = "path")]
-    impl<'h, 'a, R: Repr<'a>> IntoIterator for &'h Hip<enc::Path, R> {
+    impl<'h, 'a, R: crate::repr::ReprOps<'a>> IntoIterator for &'h Hip<enc::Path, R> {
         type Item = &'h OsStr;
         type IntoIter = std::path::Iter<'h>;
 

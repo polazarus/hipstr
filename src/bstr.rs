@@ -33,7 +33,6 @@ use ::bstr::{BStr, BString};
 use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
-use super::repr::Repr;
 pub use crate::hip_mut::HipMut;
 pub use crate::std_traits::IntoIter;
 pub use crate::vec_ops::{ByteVec, Drain, DrainMut, ExtractIf, ExtractIfMut, Splice, SpliceMut};
@@ -117,7 +116,7 @@ macro_rules! impl_borrowed_bytes {
 
 impl_borrowed_bytes!("hip" Wide, "small" Small);
 
-impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
     /// Adopts a byte vector (inline if it fits).
     #[cfg(feature = "borsh")]
     #[inline]
@@ -263,7 +262,7 @@ impl<'a, R: Repr<'a>> Hip<enc::BStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Display for Hip<enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Display for Hip<enc::BStr, R> {
     /// Lossy UTF-8, like `BStr`'s `Display`.
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -271,7 +270,7 @@ impl<'a, R: Repr<'a>> fmt::Display for Hip<enc::BStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Write for Hip<enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Write for Hip<enc::BStr, R> {
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push_slice(s);
@@ -279,14 +278,14 @@ impl<'a, R: Repr<'a>> fmt::Write for Hip<enc::BStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> AsRef<[u8]> for Hip<enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<[u8]> for Hip<enc::BStr, R> {
     #[inline]
     fn as_ref(&self) -> &[u8] {
         self.bytes()
     }
 }
 
-impl<'a, R: Repr<'a>> core::borrow::Borrow<[u8]> for Hip<enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> core::borrow::Borrow<[u8]> for Hip<enc::BStr, R> {
     /// Consistent with `Hash`: `BStr` hashes like `[u8]`.
     #[inline]
     fn borrow(&self) -> &[u8] {
@@ -298,7 +297,7 @@ impl<'a, R: Repr<'a>> core::borrow::Borrow<[u8]> for Hip<enc::BStr, R> {
 /// [`HipBytes`](crate::HipBytes).
 macro_rules! impl_from_plain {
     ($($t:ty => |$v:ident| $e:expr),* $(,)?) => {$(
-        impl<'a, R: Repr<'a>> From<$t> for Hip<enc::BStr, R> {
+        impl<'a, R: crate::repr::ReprOps<'a>> From<$t> for Hip<enc::BStr, R> {
             #[inline]
             fn from($v: $t) -> Self {
                 $e
@@ -315,14 +314,14 @@ impl_from_plain!(
     Box<[u8]> => |v| Self::from_owned(BString::new(v.into_vec())),
 );
 
-impl<'a, R: Repr<'a>, const N: usize> From<&[u8; N]> for Hip<enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>, const N: usize> From<&[u8; N]> for Hip<enc::BStr, R> {
     #[inline]
     fn from(value: &[u8; N]) -> Self {
         Self::from_inner(bstr_from_bytes(value))
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
     /// The bytes, reusing the buffer when the value uniquely owns it, copying
     /// otherwise (like `HipBytes`'s conversion).
     #[inline]
@@ -331,7 +330,7 @@ impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::sync::Arc<[u8]> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for alloc::sync::Arc<[u8]> {
     /// Copies the bytes into a shared slice, once (`HipBStr`'s own buffer
     /// cannot be adopted by std's pointer).
     #[inline]
@@ -340,7 +339,7 @@ impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::sync::Arc<[u8]> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::rc::Rc<[u8]> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for alloc::rc::Rc<[u8]> {
     /// Copies the bytes into a shared slice, once (`HipBStr`'s own buffer
     /// cannot be adopted by std's pointer).
     #[inline]
@@ -349,7 +348,7 @@ impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for alloc::rc::Rc<[u8]> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {

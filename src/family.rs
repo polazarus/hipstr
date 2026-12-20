@@ -10,7 +10,7 @@ macro_rules! impl_std_glue {
     ($enc:ty, $slice:ty, $owned:ty) => {
         $crate::family::impl_std_glue!($enc, $slice, $owned, no_box);
 
-        impl<'a, R: $crate::repr::Repr<'a>> From<alloc::boxed::Box<$slice>>
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<alloc::boxed::Box<$slice>>
             for $crate::hip::Hip<$enc, R>
         {
             #[inline]
@@ -19,7 +19,7 @@ macro_rules! impl_std_glue {
             }
         }
 
-        impl<'a, R: $crate::repr::Repr<'a>> From<alloc::rc::Rc<$slice>>
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<alloc::rc::Rc<$slice>>
             for $crate::hip::Hip<$enc, R>
         {
             /// Copies the value (std's shared pointers cannot be adopted).
@@ -29,7 +29,7 @@ macro_rules! impl_std_glue {
             }
         }
 
-        impl<'a, R: $crate::repr::Repr<'a>> From<alloc::sync::Arc<$slice>>
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<alloc::sync::Arc<$slice>>
             for $crate::hip::Hip<$enc, R>
         {
             /// Copies the value (std's shared pointers cannot be adopted).
@@ -42,7 +42,7 @@ macro_rules! impl_std_glue {
 
     // without `From<Box<$slice>>`, for owned types lacking `From<Box<$slice>>`
     ($enc:ty, $slice:ty, $owned:ty, no_box) => {
-        impl<'a, R: $crate::repr::Repr<'a>> From<$owned> for $crate::hip::Hip<$enc, R> {
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<$owned> for $crate::hip::Hip<$enc, R> {
             /// Adopts the buffer when the value does not fit inline (no copy);
             /// the 2- and 1-word types copy it into their own buffer.
             #[inline]
@@ -51,7 +51,7 @@ macro_rules! impl_std_glue {
             }
         }
 
-        impl<'a, 'o, R: $crate::repr::Repr<'a>> From<&'o $owned> for $crate::hip::Hip<$enc, R> {
+        impl<'a, 'o, R: $crate::repr::ReprOps<'a>> From<&'o $owned> for $crate::hip::Hip<$enc, R> {
             /// Copies the value.
             #[inline]
             fn from(value: &'o $owned) -> Self {
@@ -59,7 +59,9 @@ macro_rules! impl_std_glue {
             }
         }
 
-        impl<'a, 's, R: $crate::repr::Repr<'a>> From<&'s mut $slice> for $crate::hip::Hip<$enc, R> {
+        impl<'a, 's, R: $crate::repr::ReprOps<'a>> From<&'s mut $slice>
+            for $crate::hip::Hip<$enc, R>
+        {
             /// Copies the value.
             #[inline]
             fn from(value: &'s mut $slice) -> Self {
@@ -67,7 +69,7 @@ macro_rules! impl_std_glue {
             }
         }
 
-        impl<'a, R: $crate::repr::Repr<'a>> From<$crate::hip::Hip<$enc, R>> for $owned {
+        impl<'a, R: $crate::repr::ReprOps<'a>> From<$crate::hip::Hip<$enc, R>> for $owned {
             /// O(1) when the value uniquely owns an adopted buffer.
             #[inline]
             fn from(value: $crate::hip::Hip<$enc, R>) -> Self {
@@ -75,7 +77,7 @@ macro_rules! impl_std_glue {
             }
         }
 
-        impl<'a, R: $crate::repr::Repr<'a>> core::borrow::Borrow<$slice>
+        impl<'a, R: $crate::repr::ReprOps<'a>> core::borrow::Borrow<$slice>
             for $crate::hip::Hip<$enc, R>
         {
             #[inline]

@@ -51,7 +51,6 @@ use core::ops::Deref;
 
 use crate::enc::{self, Bytes, Encoding, Str, Unconstrained};
 use crate::hip::Hip;
-use crate::repr::Repr;
 
 /// The default capacity: as many bytes as `HipStr` holds inline on 64-bit
 /// platforms (`InlineStr` is then 24 bytes).
@@ -475,7 +474,9 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> From<Inline<E, N>> for Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> From<Inline<E, N>>
+    for Hip<E, R>
+{
     /// Copies the value (inline when it fits the representation).
     #[inline]
     fn from(value: Inline<E, N>) -> Self {
@@ -483,7 +484,9 @@ impl<'a, E: Encoding, R: Repr<'a>, const N: usize> From<Inline<E, N>> for Hip<E,
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> TryFrom<Hip<E, R>> for Inline<E, N> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> TryFrom<Hip<E, R>>
+    for Inline<E, N>
+{
     type Error = crate::convert::ConvertError<Hip<E, R>, CapacityError>;
 
     /// Gives the value back if it does not fit.
@@ -494,7 +497,9 @@ impl<'a, E: Encoding, R: Repr<'a>, const N: usize> TryFrom<Hip<E, R>> for Inline
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> TryFrom<&Hip<E, R>> for Inline<E, N> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> TryFrom<&Hip<E, R>>
+    for Inline<E, N>
+{
     type Error = CapacityError;
 
     #[inline]
@@ -503,7 +508,8 @@ impl<'a, E: Encoding, R: Repr<'a>, const N: usize> TryFrom<&Hip<E, R>> for Inlin
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> PartialEq<Inline<E, N>> for Hip<E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> PartialEq<Inline<E, N>>
+    for Hip<E, R>
 where
     E::Slice: PartialEq,
 {
@@ -513,7 +519,8 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> PartialEq<Hip<E, R>> for Inline<E, N>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> PartialEq<Hip<E, R>>
+    for Inline<E, N>
 where
     E::Slice: PartialEq,
 {
@@ -523,7 +530,8 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> PartialOrd<Inline<E, N>> for Hip<E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> PartialOrd<Inline<E, N>>
+    for Hip<E, R>
 where
     E::Slice: PartialOrd,
 {
@@ -533,7 +541,8 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>, const N: usize> PartialOrd<Hip<E, R>> for Inline<E, N>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>, const N: usize> PartialOrd<Hip<E, R>>
+    for Inline<E, N>
 where
     E::Slice: PartialOrd,
 {

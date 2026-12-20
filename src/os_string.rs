@@ -55,7 +55,6 @@ use std::path::Path;
 use super::enc::{self, Bytes, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
-use super::repr::Repr;
 pub use crate::hip_mut::HipMut;
 
 #[cfg(test)]
@@ -160,14 +159,14 @@ macro_rules! impl_const_os_str {
 
 crate::repr::for_each_repr!(impl_const_os_str);
 
-impl<'a, R: Repr<'a>> AsRef<Path> for Hip<enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<Path> for Hip<enc::OsStr, R> {
     #[inline]
     fn as_ref(&self) -> &Path {
         Path::new(self.as_inner())
     }
 }
 
-impl<'a, R: Repr<'a>> From<String> for Hip<enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<String> for Hip<enc::OsStr, R> {
     /// Adopts the buffer when it does not fit inline (no copy).
     #[inline]
     fn from(value: String) -> Self {
@@ -175,14 +174,14 @@ impl<'a, R: Repr<'a>> From<String> for Hip<enc::OsStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Box<str>> for Hip<enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Box<str>> for Hip<enc::OsStr, R> {
     #[inline]
     fn from(value: Box<str>) -> Self {
         Self::from(String::from(value))
     }
 }
 
-impl<'a, R: Repr<'a>> From<Cow<'a, str>> for Hip<enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, str>> for Hip<enc::OsStr, R> {
     /// Borrows `Cow::Borrowed` (copies if the representation cannot borrow).
     #[inline]
     fn from(value: Cow<'a, str>) -> Self {
@@ -193,7 +192,7 @@ impl<'a, R: Repr<'a>> From<Cow<'a, str>> for Hip<enc::OsStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::OsStr, R>> for Vec<u8> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::OsStr, R>> for Vec<u8> {
     /// The encoded bytes, O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::OsStr, R>) -> Self {
@@ -201,7 +200,7 @@ impl<'a, R: Repr<'a>> From<Hip<enc::OsStr, R>> for Vec<u8> {
     }
 }
 
-impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     /// Extracts an [`OsStr`] slice of the entire `HipOsStr`.
     ///
     /// # Examples
@@ -538,7 +537,7 @@ impl<'a, R: Repr<'a>> Hip<enc::OsStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<&str> for Hip<enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<&str> for Hip<enc::OsStr, R> {
     #[inline]
     fn from(value: &str) -> Self {
         Self::from_inner(OsStr::new(value))
@@ -687,7 +686,7 @@ pub(crate) mod ops {
 }
 
 /// The `OsString` operations of the guard (see [`HipMut`]).
-impl<'a, R: Repr<'a>> HipMut<'_, 'a, enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, enc::OsStr, R> {
     /// Appends an OS string (see `OsString::push`).
     #[inline]
     pub fn push(&mut self, addition: impl AsRef<OsStr>) {

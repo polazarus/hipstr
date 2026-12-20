@@ -60,7 +60,6 @@ use core::str::Utf8Error;
 use super::enc::{Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
-use super::repr::Repr;
 pub use crate::hip_mut::HipMut;
 #[cfg(feature = "hip")]
 pub use crate::pattern::{DoubleEndedPattern, IterWrapper, Pattern, ReversePattern};
@@ -93,7 +92,7 @@ impl_std_glue!(Str, str, String);
 impl_borrowed_ctors!(Str, str, |value| value.as_bytes());
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> AsRef<std::ffi::OsStr> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<std::ffi::OsStr> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &std::ffi::OsStr {
         std::ffi::OsStr::new(self.as_inner())
@@ -101,7 +100,7 @@ impl<'a, R: Repr<'a>> AsRef<std::ffi::OsStr> for Hip<Str, R> {
 }
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> AsRef<std::path::Path> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<std::path::Path> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &std::path::Path {
         std::path::Path::new(self.as_inner())
@@ -109,7 +108,7 @@ impl<'a, R: Repr<'a>> AsRef<std::path::Path> for Hip<Str, R> {
 }
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> From<Hip<Str, R>> for std::ffi::OsString {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for std::ffi::OsString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<Str, R>) -> Self {
@@ -118,7 +117,7 @@ impl<'a, R: Repr<'a>> From<Hip<Str, R>> for std::ffi::OsString {
 }
 
 #[cfg(feature = "std")]
-impl<'a, R: Repr<'a>> std::net::ToSocketAddrs for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> std::net::ToSocketAddrs for Hip<Str, R> {
     type Iter = std::vec::IntoIter<std::net::SocketAddr>;
 
     #[inline]
@@ -271,7 +270,7 @@ macro_rules! impl_const_str {
 
 crate::repr::for_each_repr!(impl_const_str);
 
-impl<'a, R: Repr<'a>> Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// Converts a `HipStr` into a `HipBytes`.
     ///
     /// It consumes the `HipStr` without copying the content.
@@ -1007,14 +1006,14 @@ impl<'a, R: Repr<'a>> Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Display for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Display for Hip<Str, R> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.as_inner().fmt(f)
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Write for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Write for Hip<Str, R> {
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push_str(s);
@@ -1022,21 +1021,21 @@ impl<'a, R: Repr<'a>> fmt::Write for Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> AsRef<[u8]> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<[u8]> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &[u8] {
         self.bytes()
     }
 }
 
-impl<'a, R: Repr<'a>> From<char> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<char> for Hip<Str, R> {
     #[inline]
     fn from(ch: char) -> Self {
         Self::from_inner(ch.encode_utf8(&mut [0; 4]))
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Vec<u8>> for Hip<Str, R> {
     type Error = alloc::string::FromUtf8Error;
 
     #[inline]
@@ -1045,7 +1044,7 @@ impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<&[u8]> for Hip<Str, R> {
     type Error = Utf8Error;
 
     #[inline]
@@ -1054,7 +1053,7 @@ impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u8]> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u8]> {
     /// The bytes, reusing the buffer when the bytes family is enabled (see
     /// `str::into_boxed_bytes`).
     #[inline]
@@ -1071,7 +1070,7 @@ impl<'a, R: Repr<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u8]> {
 }
 
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> TryFrom<Hip<Bytes, R>> for String {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<Bytes, R>> for String {
     type Error = Utf8Error;
 
     /// Checks the bytes are UTF-8, then reuses the buffer (see
@@ -1086,7 +1085,7 @@ impl<'a, R: Repr<'a>> TryFrom<Hip<Bytes, R>> for String {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<Str, R>> for Vec<u8> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for Vec<u8> {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(s: Hip<Str, R>) -> Self {
@@ -1094,7 +1093,7 @@ impl<'a, R: Repr<'a>> From<Hip<Str, R>> for Vec<u8> {
     }
 }
 
-impl<'a, R: Repr<'a>> core::str::FromStr for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> core::str::FromStr for Hip<Str, R> {
     type Err = core::convert::Infallible;
 
     #[inline]
@@ -1103,7 +1102,7 @@ impl<'a, R: Repr<'a>> core::str::FromStr for Hip<Str, R> {
     }
 }
 
-impl<'a, 'b, R: Repr<'a>> Extend<&'b str> for Hip<Str, R> {
+impl<'a, 'b, R: crate::repr::ReprOps<'a>> Extend<&'b str> for Hip<Str, R> {
     fn extend<I: IntoIterator<Item = &'b str>>(&mut self, iter: I) {
         for s in iter {
             self.push_str(s);
@@ -1111,7 +1110,7 @@ impl<'a, 'b, R: Repr<'a>> Extend<&'b str> for Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> Extend<char> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Extend<char> for Hip<Str, R> {
     fn extend<I: IntoIterator<Item = char>>(&mut self, iter: I) {
         let iter = iter.into_iter();
         // SAFETY: reserving does not change the content
@@ -1122,7 +1121,7 @@ impl<'a, R: Repr<'a>> Extend<char> for Hip<Str, R> {
     }
 }
 
-impl<'a, 'b, R: Repr<'a>> FromIterator<&'b str> for Hip<Str, R> {
+impl<'a, 'b, R: crate::repr::ReprOps<'a>> FromIterator<&'b str> for Hip<Str, R> {
     fn from_iter<I: IntoIterator<Item = &'b str>>(iter: I) -> Self {
         let mut result = Self::default();
         result.extend(iter);
@@ -1130,7 +1129,7 @@ impl<'a, 'b, R: Repr<'a>> FromIterator<&'b str> for Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> FromIterator<char> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> FromIterator<char> for Hip<Str, R> {
     fn from_iter<I: IntoIterator<Item = char>>(iter: I) -> Self {
         let mut result = Self::default();
         result.extend(iter);
@@ -1146,7 +1145,7 @@ pub struct FromUtf8Error<R> {
     error: Utf8Error,
 }
 
-impl<'a, R: Repr<'a>> FromUtf8Error<R> {
+impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
     /// Returns a slice of [`u8`]s bytes that were attempted to convert to a `HipStr`.
     ///
     /// # Examples
@@ -1216,7 +1215,7 @@ impl<'a, R: Repr<'a>> FromUtf8Error<R> {
     }
 }
 
-impl<'a, R: Repr<'a>> fmt::Debug for FromUtf8Error<R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Debug for FromUtf8Error<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FromUtf8Error")
             .field("bytes", &self.bytes)
@@ -1225,7 +1224,7 @@ impl<'a, R: Repr<'a>> fmt::Debug for FromUtf8Error<R> {
     }
 }
 
-impl<'a, R: Repr<'a>> Clone for FromUtf8Error<R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Clone for FromUtf8Error<R> {
     fn clone(&self) -> Self {
         Self {
             bytes: self.bytes.clone(),
@@ -1234,13 +1233,13 @@ impl<'a, R: Repr<'a>> Clone for FromUtf8Error<R> {
     }
 }
 
-impl<'a, R: Repr<'a>> PartialEq for FromUtf8Error<R> {
+impl<'a, R: crate::repr::ReprOps<'a>> PartialEq for FromUtf8Error<R> {
     fn eq(&self, other: &Self) -> bool {
         self.bytes == other.bytes && self.error == other.error
     }
 }
 
-impl<'a, R: Repr<'a>> Eq for FromUtf8Error<R> {}
+impl<'a, R: crate::repr::ReprOps<'a>> Eq for FromUtf8Error<R> {}
 
 impl<R> fmt::Display for FromUtf8Error<R> {
     #[inline]
@@ -1249,4 +1248,4 @@ impl<R> fmt::Display for FromUtf8Error<R> {
     }
 }
 
-impl<'a, R: Repr<'a>> core::error::Error for FromUtf8Error<R> {}
+impl<'a, R: crate::repr::ReprOps<'a>> core::error::Error for FromUtf8Error<R> {}

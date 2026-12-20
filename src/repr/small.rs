@@ -31,7 +31,7 @@ use core::ptr::NonNull;
 
 use super::parts::{InlineBytes, Parts, ThinView};
 use super::thin_owner::ThinOwner;
-use super::{HeapKind, Kind, Repr, capacity_overflow};
+use super::{HeapKind, Kind, Repr, ReprOps, capacity_overflow};
 use crate::backend::Backend;
 use crate::thin::TryReserveError;
 
@@ -339,8 +339,11 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
     const MAX_LEN: usize = MAX_HEAP_LEN;
     const BORROWS: bool = true;
     const ADOPTS_VEC: bool = false;
+}
 
-    fn into_parts(self) -> Parts<'a, B> {
+// SAFETY: see the trait's contract, upheld by `try_reserve`
+unsafe impl<'a, B: Backend> ReprOps<'a> for Small<'a, B> {
+    fn into_parts(self) -> Parts<'a, <Self as Repr<'a>>::Backend> {
         let this = core::mem::ManuallyDrop::new(self);
         match this.tag() {
             Tag::Inline => Parts::Inline(InlineBytes::new(this.as_slice())),
@@ -355,7 +358,9 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
         }
     }
 
-    fn try_from_parts(parts: Parts<'a, B>) -> Result<Self, Parts<'a, B>> {
+    fn try_from_parts(
+        parts: Parts<'a, <Self as Repr<'a>>::Backend>,
+    ) -> Result<Self, Parts<'a, <Self as Repr<'a>>::Backend>> {
         let len = parts.as_slice().len();
         let base = match &parts {
             Parts::Borrowed(slice) if len <= MAX_BORROWED_LEN => return Ok(Self::borrowed(slice)),
@@ -398,13 +403,13 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
         Self::from_slice(&vec)
     }
 
-    fn into_owned(self) -> Self::Owned {
+    fn into_owned(self) -> <Self as Repr<'a>>::Owned {
         if self.tag() == Tag::Borrowed {
-            return <Self::Owned as Repr<'static>>::from_slice(self.as_slice());
+            return <<Self as Repr<'a>>::Owned as ReprOps<'static>>::from_slice(self.as_slice());
         }
         let this = core::mem::ManuallyDrop::new(self);
         // SAFETY: not borrowed, so nothing depends on `'a`; same type otherwise
-        unsafe { core::ptr::read((&raw const *this).cast::<Self::Owned>()) }
+        unsafe { core::ptr::read((&raw const *this).cast::<<Self as Repr<'a>>::Owned>()) }
     }
 
     #[inline]
@@ -589,7 +594,6 @@ unsafe impl<'a, B: Backend> Repr<'a> for Small<'a, B> {
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

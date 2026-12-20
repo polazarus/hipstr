@@ -5,7 +5,7 @@ use super::*;
 use crate::backend::{Arc, Rc, Unique};
 
 /// Representative lengths around the inline capacity of `R`.
-fn lengths<R: Repr<'static>>() -> Vec<usize> {
+fn lengths<R: crate::repr::ReprOps<'static>>() -> Vec<usize> {
     let c = R::INLINE_CAPACITY;
     vec![0, 1, c - 1, c, c + 1, 2 * c + 3, 1000]
 }
@@ -25,7 +25,7 @@ fn data(len: usize) -> Vec<u8> {
     POOL[..len].to_vec()
 }
 
-fn expected_owned_kind<R: Repr<'static>>(len: usize, heap: HeapKind) -> Kind {
+fn expected_owned_kind<R: crate::repr::ReprOps<'static>>(len: usize, heap: HeapKind) -> Kind {
     if len <= R::INLINE_CAPACITY {
         Kind::Inline
     } else {
@@ -34,7 +34,7 @@ fn expected_owned_kind<R: Repr<'static>>(len: usize, heap: HeapKind) -> Kind {
 }
 
 /// The heap kind of a value made from a vector.
-fn vec_kind<R: Repr<'static>>() -> HeapKind {
+fn vec_kind<R: crate::repr::ReprOps<'static>>() -> HeapKind {
     if R::ADOPTS_VEC {
         HeapKind::Vec
     } else {
@@ -42,7 +42,7 @@ fn vec_kind<R: Repr<'static>>() -> HeapKind {
     }
 }
 
-fn from_slice_and_vec<R: Repr<'static>>() {
+fn from_slice_and_vec<R: crate::repr::ReprOps<'static>>() {
     for len in lengths::<R>() {
         let d = data(len);
         let r = R::from_slice(&d);
@@ -56,7 +56,7 @@ fn from_slice_and_vec<R: Repr<'static>>() {
     }
 }
 
-fn borrowed<R: Repr<'static>>() {
+fn borrowed<R: crate::repr::ReprOps<'static>>() {
     for len in lengths::<R>() {
         let d = &POOL[..len];
         let r = R::from_borrowed(d);
@@ -75,7 +75,7 @@ fn borrowed<R: Repr<'static>>() {
     }
 }
 
-fn vec_round_trip_is_zero_copy<R: Repr<'static>>() {
+fn vec_round_trip_is_zero_copy<R: crate::repr::ReprOps<'static>>() {
     let d = data(R::INLINE_CAPACITY + 100);
     let ptr = d.as_ptr();
     let r = R::from_vec(d);
@@ -90,7 +90,7 @@ fn vec_round_trip_is_zero_copy<R: Repr<'static>>() {
 }
 
 /// Writes into fresh unique values (Miri checks the pointers' provenance).
-fn mutate_fresh_unique<R: Repr<'static>>() {
+fn mutate_fresh_unique<R: crate::repr::ReprOps<'static>>() {
     let d = data(R::INLINE_CAPACITY + 10);
     for mut r in [R::from_slice(&d), R::from_vec(d.clone())] {
         r.to_mut_slice()[0] = 1;
@@ -98,7 +98,7 @@ fn mutate_fresh_unique<R: Repr<'static>>() {
     }
 }
 
-fn vec_with_spare_capacity<R: Repr<'static>>() {
+fn vec_with_spare_capacity<R: crate::repr::ReprOps<'static>>() {
     let mut v = Vec::with_capacity(R::INLINE_CAPACITY + 50);
     v.extend_from_slice(&data(R::INLINE_CAPACITY + 1));
     let (ptr, cap) = (v.as_ptr(), v.capacity());
@@ -123,7 +123,7 @@ fn vec_with_spare_capacity<R: Repr<'static>>() {
     );
 }
 
-fn clone_shares_or_copies<R: Repr<'static>>(shares: bool) {
+fn clone_shares_or_copies<R: crate::repr::ReprOps<'static>>(shares: bool) {
     for (len, adopt) in [(R::INLINE_CAPACITY + 1, false), (500, true)] {
         let d = data(len);
         let a = if adopt {
@@ -142,7 +142,7 @@ fn clone_shares_or_copies<R: Repr<'static>>(shares: bool) {
     }
 }
 
-fn copy_on_write<R: Repr<'static>>() {
+fn copy_on_write<R: crate::repr::ReprOps<'static>>() {
     for len in lengths::<R>() {
         let d = data(len);
         for source in 0..3 {
@@ -167,7 +167,7 @@ fn copy_on_write<R: Repr<'static>>() {
     }
 }
 
-fn growth_transitions<R: Repr<'static>>() {
+fn growth_transitions<R: crate::repr::ReprOps<'static>>() {
     let mut r = R::new();
     let mut v = Vec::new();
     for i in 0..300u32 {
@@ -199,7 +199,7 @@ fn growth_transitions<R: Repr<'static>>() {
     assert_eq!(r.as_slice(), data(R::INLINE_CAPACITY + 1).as_slice());
 }
 
-fn truncate_and_pop<R: Repr<'static>>() {
+fn truncate_and_pop<R: crate::repr::ReprOps<'static>>() {
     for len in lengths::<R>() {
         let d = data(len);
         let mut r = R::from_borrowed(&POOL[..len]);
@@ -216,7 +216,7 @@ fn truncate_and_pop<R: Repr<'static>>() {
 }
 
 /// Differential test: random operations against `Vec<u8>`.
-fn differential<R: Repr<'static>>(seed: u64) {
+fn differential<R: crate::repr::ReprOps<'static>>(seed: u64) {
     let mut rng = fastrand::Rng::with_seed(seed);
     let pool = &POOL;
     let mut r = R::new();
@@ -276,7 +276,7 @@ fn differential<R: Repr<'static>>(seed: u64) {
 }
 
 /// One value of each kind the representation supports, with its content.
-fn kinds<R: Repr<'static>>() -> Vec<(R, &'static [u8])> {
+fn kinds<R: crate::repr::ReprOps<'static>>() -> Vec<(R, &'static [u8])> {
     let c = R::INLINE_CAPACITY;
     let mut v = vec![
         (R::from_slice(&POOL[..c]), &POOL[..c]),
@@ -289,7 +289,7 @@ fn kinds<R: Repr<'static>>() -> Vec<(R, &'static [u8])> {
     v
 }
 
-fn capacity_and_reserve<R: Repr<'static>>() {
+fn capacity_and_reserve<R: crate::repr::ReprOps<'static>>() {
     for (mut r, d) in kinds::<R>() {
         match r.kind() {
             Kind::Inline => assert_eq!(r.capacity(), R::INLINE_CAPACITY),
@@ -305,7 +305,7 @@ fn capacity_and_reserve<R: Repr<'static>>() {
     }
 }
 
-fn into_owned_keeps_content<R: Repr<'static>>() {
+fn into_owned_keeps_content<R: crate::repr::ReprOps<'static>>() {
     for (r, d) in kinds::<R>() {
         let kind = r.kind();
         let ptr = r.as_slice().as_ptr();
@@ -451,8 +451,8 @@ fn wide_slicing() {
     let d = data(200);
     for source in 0..3 {
         let a: WideRc<'_> = match source {
-            0 => Repr::from_slice(&d),
-            1 => Repr::from_vec(d.clone()),
+            0 => ReprOps::from_slice(&d),
+            1 => ReprOps::from_vec(d.clone()),
             _ => Wide::borrowed(&d),
         };
         let s = a.slice(50..150);
@@ -477,7 +477,7 @@ fn wide_slicing() {
     }
 
     // unique backend: slicing copies
-    let a: WideUnique<'_> = Repr::from_slice(&d);
+    let a: WideUnique<'_> = ReprOps::from_slice(&d);
     let s = a.slice(50..150);
     assert_ne!(s.as_slice().as_ptr(), a.as_slice()[50..].as_ptr());
     assert_eq!(s.as_slice(), &d[50..150]);
@@ -487,7 +487,7 @@ fn wide_slicing() {
 fn wide_unique_view_moves_to_the_front_on_growth() {
     // a unique view past the start of its buffer, without room to grow in place
     let d = data(200);
-    let a: WideRc<'_> = Repr::from_slice(&d);
+    let a: WideRc<'_> = ReprOps::from_slice(&d);
     let mut s = a.slice(50..200);
     drop(a);
     assert!(s.is_unique());

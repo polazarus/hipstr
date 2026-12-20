@@ -414,11 +414,11 @@ crate::repr::for_each_repr!(impl_const_accessors);
 macro_rules! impl_const_typed_accessors {
     ($enc:ty, $slice:ty, |$b:ident| $from:expr, |$v:ident| $to:expr) => {
         #[cfg(feature = "hip")]
-        $crate::hip::impl_const_typed_accessors!(@one $enc, $slice, |$b| $from, |$v| $to, ['a] $crate::repr::Wide<'a, B>, 'a);
+        $crate::hip::impl_const_typed_accessors!(@one $enc, $slice, |$b| $from, |$v| $to, ['a] $crate::Wide<'a, B>, 'a);
         #[cfg(feature = "small")]
-        $crate::hip::impl_const_typed_accessors!(@one $enc, $slice, |$b| $from, |$v| $to, ['a] $crate::repr::Small<'a, B>, 'a);
+        $crate::hip::impl_const_typed_accessors!(@one $enc, $slice, |$b| $from, |$v| $to, ['a] $crate::Small<'a, B>, 'a);
         #[cfg(feature = "tiny")]
-        $crate::hip::impl_const_typed_accessors!(@one $enc, $slice, |$b| $from, |$v| $to, ['a] $crate::repr::Tiny<B>, 'a);
+        $crate::hip::impl_const_typed_accessors!(@one $enc, $slice, |$b| $from, |$v| $to, ['a] $crate::Tiny<B>, 'a);
     };
     (@one $enc:ty, $slice:ty, |$b:ident| $from:expr, |$v:ident| $to:expr, [$($lt:lifetime)?] $repr:ty, $blt:lifetime) => {
         // the conversion is safe for bytes (identity), unsafe otherwise
@@ -520,7 +520,7 @@ pub(crate) use impl_const_typed_accessors;
 
 // ----- everything else, once -----
 
-impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// # Safety
     ///
     /// The bytes must satisfy `E`'s invariant.
@@ -850,7 +850,7 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// Reserves capacity for at least `additional` more bytes, making the
     /// value uniquely owned (copying it first if borrowed or shared).
     ///
@@ -946,7 +946,7 @@ impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
 
 // ----- traits, once -----
 
-impl<'a, E: Encoding, R: Repr<'a>> Default for Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Default for Hip<E, R> {
     #[inline]
     fn default() -> Self {
         // SAFETY: empty
@@ -954,7 +954,7 @@ impl<'a, E: Encoding, R: Repr<'a>> Default for Hip<E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Clone for Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Clone for Hip<E, R> {
     #[inline]
     fn clone(&self) -> Self {
         // SAFETY: same bytes
@@ -962,7 +962,7 @@ impl<'a, E: Encoding, R: Repr<'a>> Clone for Hip<E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Deref for Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Deref for Hip<E, R> {
     type Target = E::Slice;
 
     #[inline]
@@ -971,14 +971,14 @@ impl<'a, E: Encoding, R: Repr<'a>> Deref for Hip<E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> AsRef<E::Slice> for Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> AsRef<E::Slice> for Hip<E, R> {
     #[inline]
     fn as_ref(&self) -> &E::Slice {
         self.as_inner()
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Hash for Hip<E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hash for Hip<E, R>
 where
     E::Slice: Hash,
 {
@@ -988,7 +988,7 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> fmt::Debug for Hip<E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> fmt::Debug for Hip<E, R>
 where
     E::Slice: fmt::Debug,
 {
@@ -1006,7 +1006,8 @@ pub(crate) fn same_bytes(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && core::ptr::eq(a.as_ptr(), b.as_ptr())
 }
 
-impl<'a, 'b, E: Encoding, R1: Repr<'a>, R2: Repr<'b>> PartialEq<Hip<E, R2>> for Hip<E, R1>
+impl<'a, 'b, E: Encoding, R1: crate::repr::ReprOps<'a>, R2: crate::repr::ReprOps<'b>>
+    PartialEq<Hip<E, R2>> for Hip<E, R1>
 where
     E::Slice: PartialEq,
 {
@@ -1016,9 +1017,10 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Eq for Hip<E, R> where E::Slice: Eq {}
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Eq for Hip<E, R> where E::Slice: Eq {}
 
-impl<'a, 'b, E: Encoding, R1: Repr<'a>, R2: Repr<'b>> PartialOrd<Hip<E, R2>> for Hip<E, R1>
+impl<'a, 'b, E: Encoding, R1: crate::repr::ReprOps<'a>, R2: crate::repr::ReprOps<'b>>
+    PartialOrd<Hip<E, R2>> for Hip<E, R1>
 where
     E::Slice: PartialOrd,
 {
@@ -1031,7 +1033,7 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Ord for Hip<E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Ord for Hip<E, R>
 where
     E::Slice: Ord,
 {
@@ -1044,7 +1046,7 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> From<&E::Slice> for Hip<E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> From<&E::Slice> for Hip<E, R> {
     /// Copies the value (inline when it fits); see `borrowed` to borrow it.
     #[inline]
     fn from(value: &E::Slice) -> Self {
@@ -1052,7 +1054,7 @@ impl<'a, E: Encoding, R: Repr<'a>> From<&E::Slice> for Hip<E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> From<Cow<'a, E::Slice>> for Hip<E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> From<Cow<'a, E::Slice>> for Hip<E, R>
 where
     E::Slice: alloc::borrow::ToOwned<Owned = E::Owned>,
 {
@@ -1067,7 +1069,7 @@ where
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> From<Hip<E, R>> for Cow<'a, E::Slice>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> From<Hip<E, R>> for Cow<'a, E::Slice>
 where
     E::Slice: alloc::borrow::ToOwned<Owned = E::Owned>,
 {

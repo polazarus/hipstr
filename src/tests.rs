@@ -2409,7 +2409,6 @@ mod built_like_std {
 
     use crate::enc::Str;
     use crate::hip::Hip;
-    use crate::repr::Repr;
 
     const CASES: &[&str] = &[
         "",
@@ -2444,7 +2443,7 @@ mod built_like_std {
         cases
     }
 
-    fn check<R: Repr<'static>>() {
+    fn check<R: crate::repr::ReprOps<'static>>() {
         for &s in CASES {
             let h = Hip::<Str, R>::from(s);
             assert_eq!(h.to_lowercase(), s.to_lowercase(), "{s:?}");
@@ -2517,13 +2516,13 @@ mod short_owned_is_inline {
 
     use crate::enc::{Bytes, Encoding, Str};
     use crate::hip::Hip;
-    use crate::repr::{HeapKind, Kind, Repr};
+    use crate::repr::{HeapKind, Kind};
 
-    fn kind<'a, E: Encoding, R: Repr<'a>>(h: &Hip<E, R>) -> Kind {
+    fn kind<'a, E: Encoding, R: crate::repr::ReprOps<'a>>(h: &Hip<E, R>) -> Kind {
         h.repr().kind()
     }
 
-    fn check<R: Repr<'static>>() {
+    fn check<R: crate::repr::ReprOps<'static>>() {
         let cap = R::INLINE_CAPACITY;
         let heap = if R::ADOPTS_VEC {
             Kind::Heap(HeapKind::Vec)

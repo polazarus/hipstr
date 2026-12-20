@@ -56,7 +56,6 @@ use crate::enc::Encoding;
 #[cfg(any(feature = "bytes", feature = "bstr"))]
 use crate::enc::Unconstrained;
 use crate::hip::Hip;
-use crate::repr::Repr;
 use crate::thin::{TryReserveError, unwrap_or_oom};
 
 /// Length marker: the representation holds the real length (inside a sync).
@@ -82,7 +81,7 @@ const SYNCED: usize = usize::MAX;
 /// }
 /// assert_eq!(s, "abcdef!");
 /// ```
-pub struct HipMut<'h, 'a, E: Encoding, R: Repr<'a>> {
+pub struct HipMut<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> {
     /// The value, only touched at sync points.
     hip: NonNull<Hip<E, R>>,
     /// First element: in the value's inline storage or in its heap buffer.
@@ -95,9 +94,15 @@ pub struct HipMut<'h, 'a, E: Encoding, R: Repr<'a>> {
 }
 
 // SAFETY: like `&'h mut Hip<E, R>`
-unsafe impl<'a, E: Encoding, R: Repr<'a>> Send for HipMut<'_, 'a, E, R> where Hip<E, R>: Send {}
+unsafe impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Send for HipMut<'_, 'a, E, R> where
+    Hip<E, R>: Send
+{
+}
 // SAFETY: like `&'h mut Hip<E, R>`
-unsafe impl<'a, E: Encoding, R: Repr<'a>> Sync for HipMut<'_, 'a, E, R> where Hip<E, R>: Sync {}
+unsafe impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Sync for HipMut<'_, 'a, E, R> where
+    Hip<E, R>: Sync
+{
+}
 
 /// Takes the storage of a uniquely owned value: its first element, length
 /// and capacity, the representation's own length set to 0.
@@ -107,7 +112,7 @@ unsafe impl<'a, E: Encoding, R: Repr<'a>> Sync for HipMut<'_, 'a, E, R> where Hi
 /// After a successful `reserve`; the empty value must satisfy the encoding's
 /// invariant (true of every guarded encoding).
 #[inline]
-unsafe fn take<'a, R: Repr<'a>>(repr: &mut R) -> (NonNull<u8>, usize, usize) {
+unsafe fn take<'a, R: crate::repr::ReprOps<'a>>(repr: &mut R) -> (NonNull<u8>, usize, usize) {
     let len = repr.len();
     // SAFETY: precondition. The length is reset *before* the pointer is
     // derived: for an inline value the pointer is into `repr` itself, and
@@ -131,7 +136,7 @@ unsafe fn take<'a, R: Repr<'a>>(repr: &mut R) -> (NonNull<u8>, usize, usize) {
 /// `hip` is the value of a live guard, whose real length is `len`.
 #[cold]
 #[inline(never)]
-unsafe fn grow<'a, E: Encoding, R: Repr<'a>>(
+unsafe fn grow<'a, E: Encoding, R: crate::repr::ReprOps<'a>>(
     hip: NonNull<Hip<E, R>>,
     len: usize,
     additional: usize,
@@ -157,7 +162,10 @@ unsafe fn grow<'a, E: Encoding, R: Repr<'a>>(
 ///
 /// `hip` is the value of a guard being dropped, whose real length is `len`
 /// (or [`SYNCED`]: already written back).
-unsafe fn finish<'a, E: Encoding, R: Repr<'a>>(hip: NonNull<Hip<E, R>>, len: usize) {
+unsafe fn finish<'a, E: Encoding, R: crate::repr::ReprOps<'a>>(
+    hip: NonNull<Hip<E, R>>,
+    len: usize,
+) {
     // SAFETY: valid and exclusively the guard's; `len` initialized elements
     // valid for `E`
     let repr = unsafe { (*hip.as_ptr()).repr_mut() };
@@ -168,7 +176,7 @@ unsafe fn finish<'a, E: Encoding, R: Repr<'a>>(hip: NonNull<Hip<E, R>>, len: usi
     repr.normalize();
 }
 
-impl<'h, 'a, E: Encoding, R: Repr<'a>> HipMut<'h, 'a, E, R> {
+impl<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, E, R> {
     /// Makes the value uniquely owned and takes its storage.
     pub(crate) fn new(hip: &'h mut Hip<E, R>) -> Self {
         debug_assert_eq!(E::TERMINATOR, 0, "no guard for terminated encodings");
@@ -425,7 +433,7 @@ impl<'h, 'a, E: Encoding, R: Repr<'a>> HipMut<'h, 'a, E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Drop for HipMut<'_, 'a, E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Drop for HipMut<'_, 'a, E, R> {
     #[inline]
     fn drop(&mut self) {
         // SAFETY: our value, with our length; not used afterwards
@@ -433,7 +441,7 @@ impl<'a, E: Encoding, R: Repr<'a>> Drop for HipMut<'_, 'a, E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> Deref for HipMut<'_, 'a, E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Deref for HipMut<'_, 'a, E, R> {
     type Target = E::Slice;
 
     #[inline]
@@ -443,14 +451,14 @@ impl<'a, E: Encoding, R: Repr<'a>> Deref for HipMut<'_, 'a, E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> AsRef<E::Slice> for HipMut<'_, 'a, E, R> {
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> AsRef<E::Slice> for HipMut<'_, 'a, E, R> {
     #[inline]
     fn as_ref(&self) -> &E::Slice {
         self
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> fmt::Debug for HipMut<'_, 'a, E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> fmt::Debug for HipMut<'_, 'a, E, R>
 where
     E::Slice: fmt::Debug,
 {
@@ -464,7 +472,7 @@ where
 macro_rules! impl_mutate {
     ($($(#[$cfg:meta])* $enc:ty;)*) => {$(
         $(#[$cfg])*
-        impl<'a, R: Repr<'a>> Hip<$enc, R> {
+        impl<'a, R: crate::repr::ReprOps<'a>> Hip<$enc, R> {
             /// Returns a guard that edits the value in place, like a
             /// `String` or `Vec` would (see [`HipMut`]).
             ///
@@ -505,7 +513,7 @@ impl_mutate! {
 // ----- byte strings -----
 
 #[cfg(any(feature = "bytes", feature = "bstr"))]
-impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, E, R> {
     /// The bytes.
     #[inline]
     #[must_use]
@@ -606,7 +614,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> HipMut<'_, 'a, E, R> {
 }
 
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> DerefMut for HipMut<'_, 'a, crate::enc::Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> DerefMut for HipMut<'_, 'a, crate::enc::Bytes, R> {
     #[inline]
     fn deref_mut(&mut self) -> &mut [u8] {
         self.as_mut_slice()
@@ -614,7 +622,7 @@ impl<'a, R: Repr<'a>> DerefMut for HipMut<'_, 'a, crate::enc::Bytes, R> {
 }
 
 #[cfg(feature = "bstr")]
-impl<'a, R: Repr<'a>> DerefMut for HipMut<'_, 'a, crate::enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> DerefMut for HipMut<'_, 'a, crate::enc::BStr, R> {
     #[inline]
     fn deref_mut(&mut self) -> &mut ::bstr::BStr {
         ::bstr::ByteSlice::as_bstr_mut(self.as_mut_slice())
@@ -622,7 +630,7 @@ impl<'a, R: Repr<'a>> DerefMut for HipMut<'_, 'a, crate::enc::BStr, R> {
 }
 
 #[cfg(any(feature = "bytes", feature = "bstr"))]
-impl<'a, E: Unconstrained, R: Repr<'a>> AsMut<[u8]> for HipMut<'_, 'a, E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> AsMut<[u8]> for HipMut<'_, 'a, E, R> {
     #[inline]
     fn as_mut(&mut self) -> &mut [u8] {
         self.as_mut_slice()
@@ -630,7 +638,7 @@ impl<'a, E: Unconstrained, R: Repr<'a>> AsMut<[u8]> for HipMut<'_, 'a, E, R> {
 }
 
 #[cfg(any(feature = "bytes", feature = "bstr"))]
-impl<'a, E: Unconstrained, R: Repr<'a>> Extend<u8> for HipMut<'_, 'a, E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Extend<u8> for HipMut<'_, 'a, E, R> {
     fn extend<I: IntoIterator<Item = u8>>(&mut self, iter: I) {
         let iter = iter.into_iter();
         self.reserve(iter.size_hint().0);
@@ -639,7 +647,9 @@ impl<'a, E: Unconstrained, R: Repr<'a>> Extend<u8> for HipMut<'_, 'a, E, R> {
 }
 
 #[cfg(any(feature = "bytes", feature = "bstr"))]
-impl<'b, 'a, E: Unconstrained, R: Repr<'a>> Extend<&'b u8> for HipMut<'_, 'a, E, R> {
+impl<'b, 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Extend<&'b u8>
+    for HipMut<'_, 'a, E, R>
+{
     fn extend<I: IntoIterator<Item = &'b u8>>(&mut self, iter: I) {
         self.extend(iter.into_iter().copied());
     }
@@ -648,7 +658,7 @@ impl<'b, 'a, E: Unconstrained, R: Repr<'a>> Extend<&'b u8> for HipMut<'_, 'a, E,
 // ----- UTF-8 strings -----
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, crate::enc::Str, R> {
     /// The string.
     #[inline]
     #[must_use]
@@ -712,7 +722,7 @@ impl<'a, R: Repr<'a>> HipMut<'_, 'a, crate::enc::Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> DerefMut for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> DerefMut for HipMut<'_, 'a, crate::enc::Str, R> {
     #[inline]
     fn deref_mut(&mut self) -> &mut str {
         self.as_mut_str()
@@ -720,7 +730,7 @@ impl<'a, R: Repr<'a>> DerefMut for HipMut<'_, 'a, crate::enc::Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> AsMut<str> for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsMut<str> for HipMut<'_, 'a, crate::enc::Str, R> {
     #[inline]
     fn as_mut(&mut self) -> &mut str {
         self.as_mut_str()
@@ -728,14 +738,14 @@ impl<'a, R: Repr<'a>> AsMut<str> for HipMut<'_, 'a, crate::enc::Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> fmt::Display for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Display for HipMut<'_, 'a, crate::enc::Str, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self.as_str(), f)
     }
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::Str, R> {
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push_str(s);
@@ -750,7 +760,7 @@ impl<'a, R: Repr<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> Extend<char> for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Extend<char> for HipMut<'_, 'a, crate::enc::Str, R> {
     fn extend<I: IntoIterator<Item = char>>(&mut self, iter: I) {
         let iter = iter.into_iter();
         self.reserve(iter.size_hint().0);
@@ -759,7 +769,7 @@ impl<'a, R: Repr<'a>> Extend<char> for HipMut<'_, 'a, crate::enc::Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'b, 'a, R: Repr<'a>> Extend<&'b str> for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'b, 'a, R: crate::repr::ReprOps<'a>> Extend<&'b str> for HipMut<'_, 'a, crate::enc::Str, R> {
     fn extend<I: IntoIterator<Item = &'b str>>(&mut self, iter: I) {
         iter.into_iter().for_each(|s| self.push_str(s));
     }
@@ -768,7 +778,7 @@ impl<'b, 'a, R: Repr<'a>> Extend<&'b str> for HipMut<'_, 'a, crate::enc::Str, R>
 #[cfg(feature = "str")]
 macro_rules! str_extend {
     ($([$($l:lifetime)?] $t:ty => |$m:ident, $v:ident| $e:expr;)*) => {$(
-        impl<'a, $($l,)? R: Repr<'a>> Extend<$t> for HipMut<'_, 'a, crate::enc::Str, R> {
+        impl<'a, $($l,)? R: crate::repr::ReprOps<'a>> Extend<$t> for HipMut<'_, 'a, crate::enc::Str, R> {
             fn extend<I: IntoIterator<Item = $t>>(&mut self, iter: I) {
                 iter.into_iter().for_each(|$v| {
                     let $m = &mut *self;
@@ -788,7 +798,9 @@ str_extend! {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> core::ops::AddAssign<&str> for HipMut<'_, 'a, crate::enc::Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> core::ops::AddAssign<&str>
+    for HipMut<'_, 'a, crate::enc::Str, R>
+{
     #[inline]
     fn add_assign(&mut self, rhs: &str) {
         self.push_str(rhs);
@@ -796,7 +808,7 @@ impl<'a, R: Repr<'a>> core::ops::AddAssign<&str> for HipMut<'_, 'a, crate::enc::
 }
 
 #[cfg(feature = "bstr")]
-impl<'a, R: Repr<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::BStr, R> {
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.extend_from_slice(s.as_bytes());
@@ -809,7 +821,7 @@ impl<'a, R: Repr<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::BStr, R> {
 #[cfg(feature = "osstr")]
 macro_rules! os_extend {
     ($([$($l:lifetime)?] $t:ty;)*) => {$(
-        impl<'a, $($l,)? R: Repr<'a>> Extend<$t> for HipMut<'_, 'a, crate::enc::OsStr, R> {
+        impl<'a, $($l,)? R: crate::repr::ReprOps<'a>> Extend<$t> for HipMut<'_, 'a, crate::enc::OsStr, R> {
             fn extend<I: IntoIterator<Item = $t>>(&mut self, iter: I) {
                 iter.into_iter().for_each(|s| self.push(s));
             }
@@ -825,7 +837,7 @@ os_extend! {
 }
 
 #[cfg(feature = "osstr")]
-impl<'a, R: Repr<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::OsStr, R> {
     #[inline]
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push(s);
@@ -834,7 +846,9 @@ impl<'a, R: Repr<'a>> fmt::Write for HipMut<'_, 'a, crate::enc::OsStr, R> {
 }
 
 #[cfg(feature = "path")]
-impl<'a, R: Repr<'a>, P: AsRef<std::path::Path>> Extend<P> for HipMut<'_, 'a, crate::enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>, P: AsRef<std::path::Path>> Extend<P>
+    for HipMut<'_, 'a, crate::enc::Path, R>
+{
     /// Pushes each path (see `PathBuf::push`).
     fn extend<I: IntoIterator<Item = P>>(&mut self, iter: I) {
         iter.into_iter().for_each(|p| self.push(p));
@@ -842,7 +856,7 @@ impl<'a, R: Repr<'a>, P: AsRef<std::path::Path>> Extend<P> for HipMut<'_, 'a, cr
 }
 
 #[cfg(feature = "osstr")]
-impl<'a, R: Repr<'a>> HipMut<'_, 'a, crate::enc::OsStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, crate::enc::OsStr, R> {
     /// The OS string.
     #[inline]
     #[must_use]
@@ -852,7 +866,7 @@ impl<'a, R: Repr<'a>> HipMut<'_, 'a, crate::enc::OsStr, R> {
 }
 
 #[cfg(feature = "path")]
-impl<'a, R: Repr<'a>> HipMut<'_, 'a, crate::enc::Path, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, crate::enc::Path, R> {
     /// The path.
     #[inline]
     #[must_use]

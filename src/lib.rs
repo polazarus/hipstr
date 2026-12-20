@@ -303,6 +303,15 @@ pub use hip::Hip;
 pub use hip_mut::HipMut;
 pub use inline::{CapacityError, Inline};
 pub use repr::Repr;
+/// 2-word representation (inline, borrowed or shared).
+#[cfg(feature = "small")]
+pub use repr::Small;
+/// 1-word representation (inline or shared; never borrows).
+#[cfg(feature = "tiny")]
+pub use repr::Tiny;
+/// 3-word representation (inline, borrowed or shared; O(1) slicing).
+#[cfg(feature = "hip")]
+pub use repr::Wide;
 
 /// Inline string of up to 23 bytes (24 bytes in all); any capacity with
 /// [`inline::InlineStr<N>`](inline::InlineStr).
@@ -357,13 +366,13 @@ macro_rules! generic_aliases {
     ($enc:ty, $wide:ident, $small:ident, $tiny:ident, $what:literal) => {
         #[doc = concat!("3-word ", $what, ": inline, borrowed or shared; slices share the parent's buffer.")]
         #[cfg(feature = "hip")]
-        pub type $wide<'a, B> = $crate::hip::Hip<$enc, $crate::repr::Wide<'a, B>>;
+        pub type $wide<'a, B> = $crate::hip::Hip<$enc, $crate::Wide<'a, B>>;
         #[doc = concat!("2-word ", $what, ": inline, borrowed or shared.")]
         #[cfg(feature = "small")]
-        pub type $small<'a, B> = $crate::hip::Hip<$enc, $crate::repr::Small<'a, B>>;
+        pub type $small<'a, B> = $crate::hip::Hip<$enc, $crate::Small<'a, B>>;
         #[doc = concat!("1-word ", $what, ": inline or shared (no borrowing).")]
         #[cfg(feature = "tiny")]
-        pub type $tiny<B> = $crate::hip::Hip<$enc, $crate::repr::Tiny<B>>;
+        pub type $tiny<B> = $crate::hip::Hip<$enc, $crate::Tiny<B>>;
     };
 }
 pub(crate) use generic_aliases;

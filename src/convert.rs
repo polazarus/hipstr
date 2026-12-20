@@ -297,7 +297,7 @@ macro_rules! recode {
 
     (@from $f1:literal $e1:ident => $f2:literal $e2:ident: $err:ty) => {
         #[cfg(all(feature = $f1, feature = $f2, any(feature = "hip", feature = "small", feature = "tiny")))]
-        impl<'a, R: crate::repr::Repr<'a>> From<crate::hip::Hip<crate::enc::$e1, R>>
+        impl<'a, R: crate::repr::ReprOps<'a>> From<crate::hip::Hip<crate::enc::$e1, R>>
             for crate::hip::Hip<crate::enc::$e2, R>
         {
             /// Keeps the buffer (see [`Hip::convert`](crate::Hip::convert)).
@@ -308,7 +308,7 @@ macro_rules! recode {
         }
 
         #[cfg(all(feature = $f1, feature = $f2, any(feature = "hip", feature = "small", feature = "tiny")))]
-        impl<'a, 'h, R: crate::repr::Repr<'a>> From<&'h crate::hip::Hip<crate::enc::$e1, R>>
+        impl<'a, 'h, R: crate::repr::ReprOps<'a>> From<&'h crate::hip::Hip<crate::enc::$e1, R>>
             for crate::hip::Hip<crate::enc::$e2, R>
         {
             /// Shares the buffer when possible (see
@@ -322,7 +322,7 @@ macro_rules! recode {
 
     (@try $f1:literal $e1:ident => $f2:literal $e2:ident: $err:ty) => {
         #[cfg(all(feature = $f1, feature = $f2, any(feature = "hip", feature = "small", feature = "tiny")))]
-        impl<'a, R: crate::repr::Repr<'a>> TryFrom<crate::hip::Hip<crate::enc::$e1, R>>
+        impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<crate::hip::Hip<crate::enc::$e1, R>>
             for crate::hip::Hip<crate::enc::$e2, R>
         {
             type Error = ConvertError<crate::hip::Hip<crate::enc::$e1, R>, $err>;
@@ -335,7 +335,7 @@ macro_rules! recode {
         }
 
         #[cfg(all(feature = $f1, feature = $f2, any(feature = "hip", feature = "small", feature = "tiny")))]
-        impl<'a, 'h, R: crate::repr::Repr<'a>> TryFrom<&'h crate::hip::Hip<crate::enc::$e1, R>>
+        impl<'a, 'h, R: crate::repr::ReprOps<'a>> TryFrom<&'h crate::hip::Hip<crate::enc::$e1, R>>
             for crate::hip::Hip<crate::enc::$e2, R>
         {
             type Error = ConvertError<crate::hip::Hip<crate::enc::$e1, R>, $err>;
@@ -551,9 +551,9 @@ mod methods {
     use super::{ConvertError, Recode};
     use crate::enc::Encoding;
     use crate::hip::Hip;
-    use crate::repr::{Repr, parts};
+    use crate::repr::parts;
 
-    impl<'a, E: Encoding, R: Repr<'a>> Hip<E, R> {
+    impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
         /// Converts to another family, representation or backend (or several
         /// at once), keeping the buffer whenever the target can hold it (see
         /// the [`convert`](crate::convert) module).
@@ -583,7 +583,7 @@ mod methods {
         /// ```
         #[inline]
         #[must_use]
-        pub fn convert<E2: Encoding, R2: Repr<'a>>(self) -> Hip<E2, R2>
+        pub fn convert<E2: Encoding, R2: crate::repr::ReprOps<'a>>(self) -> Hip<E2, R2>
         where
             E: Recode<E2, Error = Infallible>,
         {
@@ -621,7 +621,7 @@ mod methods {
         /// assert_eq!(error.reason().valid_up_to(), 0);
         /// assert_eq!(error.into_source().as_slice(), b"\xff");
         /// ```
-        pub fn try_convert<E2: Encoding, R2: Repr<'a>>(
+        pub fn try_convert<E2: Encoding, R2: crate::repr::ReprOps<'a>>(
             self,
         ) -> Result<Hip<E2, R2>, ConvertError<Self, E::Error>>
         where
@@ -654,7 +654,7 @@ mod methods {
         /// [`convert`](Self::convert).
         #[inline]
         #[must_use]
-        pub fn to_converted<E2: Encoding, R2: Repr<'a>>(&self) -> Hip<E2, R2>
+        pub fn to_converted<E2: Encoding, R2: crate::repr::ReprOps<'a>>(&self) -> Hip<E2, R2>
         where
             E: Recode<E2, Error = Infallible>,
         {
@@ -669,7 +669,7 @@ mod methods {
         /// If the bytes are not valid for the target family (the clone is
         /// given back).
         #[inline]
-        pub fn try_to_converted<E2: Encoding, R2: Repr<'a>>(
+        pub fn try_to_converted<E2: Encoding, R2: crate::repr::ReprOps<'a>>(
             &self,
         ) -> Result<Hip<E2, R2>, ConvertError<Self, E::Error>>
         where

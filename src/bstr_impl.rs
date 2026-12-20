@@ -13,30 +13,29 @@ use ::bstr::{BStr, BString, ByteSlice, ByteVec};
 
 use super::enc::{Bytes, Str};
 use super::hip::Hip;
-use super::repr::Repr;
 
-impl<'a, R: Repr<'a>> AsRef<BStr> for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<BStr> for Hip<Bytes, R> {
     #[inline]
     fn as_ref(&self) -> &BStr {
         self.bytes().as_bstr()
     }
 }
 
-impl<'a, R: Repr<'a>> AsRef<BStr> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> AsRef<BStr> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &BStr {
         self.bytes().as_bstr()
     }
 }
 
-impl<'a, R: Repr<'a>> Borrow<BStr> for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Borrow<BStr> for Hip<Bytes, R> {
     #[inline]
     fn borrow(&self) -> &BStr {
         self.bytes().as_bstr()
     }
 }
 
-impl<'a, R: Repr<'a>> From<&'a BStr> for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<&'a BStr> for Hip<Bytes, R> {
     /// Borrows when the representation supports it, copies otherwise.
     #[inline]
     fn from(value: &'a BStr) -> Self {
@@ -44,7 +43,7 @@ impl<'a, R: Repr<'a>> From<&'a BStr> for Hip<Bytes, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<BString> for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<BString> for Hip<Bytes, R> {
     /// Adopts the buffer when it does not fit inline (no copy).
     #[inline]
     fn from(value: BString) -> Self {
@@ -52,7 +51,7 @@ impl<'a, R: Repr<'a>> From<BString> for Hip<Bytes, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Cow<'a, BStr>> for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, BStr>> for Hip<Bytes, R> {
     #[inline]
     fn from(value: Cow<'a, BStr>) -> Self {
         match value {
@@ -62,7 +61,7 @@ impl<'a, R: Repr<'a>> From<Cow<'a, BStr>> for Hip<Bytes, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<Bytes, R>> for BString {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Bytes, R>> for BString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<Bytes, R>) -> Self {
@@ -70,7 +69,7 @@ impl<'a, R: Repr<'a>> From<Hip<Bytes, R>> for BString {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<&'a BStr> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<&'a BStr> for Hip<Str, R> {
     type Error = ::bstr::Utf8Error;
 
     /// Borrows when the representation supports it, copies otherwise.
@@ -80,7 +79,7 @@ impl<'a, R: Repr<'a>> TryFrom<&'a BStr> for Hip<Str, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<BString> for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<BString> for Hip<Str, R> {
     type Error = ::bstr::FromUtf8Error;
 
     /// Adopts the buffer when it does not fit inline (no copy).

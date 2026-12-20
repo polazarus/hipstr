@@ -16,7 +16,7 @@ use core::ptr::NonNull;
 
 use super::owner::Owner;
 use super::parts::{InlineBytes, Parts, ThinView, VecView, view_ptr};
-use super::{HeapKind, Kind, Repr, capacity_overflow};
+use super::{HeapKind, Kind, Repr, ReprOps, capacity_overflow};
 use crate::backend::Backend;
 use crate::thin::TryReserveError;
 
@@ -215,7 +215,7 @@ impl<'a, B: Backend> Wide<'a, B> {
         let owner = self.sliced().owner;
         if owner.is_some() && owner.try_clone().is_none() {
             // the backend refuses sharing (e.g. unique): copy the subslice
-            return <Self as Repr<'a>>::from_slice(sub);
+            return <Self as ReprOps<'a>>::from_slice(sub);
         }
         // borrowed (valid for `'a`) or shared (one more reference taken);
         // derived from the stored raw pointer, not from `sub`: a pointer made
@@ -329,8 +329,11 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
     const MAX_LEN: usize = isize::MAX as usize;
     const BORROWS: bool = true;
     const ADOPTS_VEC: bool = true;
+}
 
-    fn into_parts(self) -> Parts<'a, B> {
+// SAFETY: see the trait's contract, upheld by `try_reserve`
+unsafe impl<'a, B: Backend> ReprOps<'a> for Wide<'a, B> {
+    fn into_parts(self) -> Parts<'a, <Self as Repr<'a>>::Backend> {
         let this = core::mem::ManuallyDrop::new(self);
         if this.is_inline() {
             return Parts::Inline(InlineBytes::new(this.as_slice()));
@@ -357,7 +360,9 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         }
     }
 
-    fn try_from_parts(parts: Parts<'a, B>) -> Result<Self, Parts<'a, B>> {
+    fn try_from_parts(
+        parts: Parts<'a, <Self as Repr<'a>>::Backend>,
+    ) -> Result<Self, Parts<'a, <Self as Repr<'a>>::Backend>> {
         let len = parts.as_slice().len();
         let (owner, ptr) = match &parts {
             Parts::Borrowed(slice) => return Ok(Self::borrowed(slice)),
@@ -412,13 +417,13 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         }
     }
 
-    fn into_owned(self) -> Self::Owned {
+    fn into_owned(self) -> <Self as Repr<'a>>::Owned {
         if self.as_borrowed().is_some() {
-            return <Self::Owned as Repr<'static>>::from_slice(self.as_slice());
+            return <<Self as Repr<'a>>::Owned as ReprOps<'static>>::from_slice(self.as_slice());
         }
         let this = core::mem::ManuallyDrop::new(self);
         // SAFETY: not borrowed, so nothing depends on `'a`; same type otherwise
-        unsafe { core::ptr::read((&raw const *this).cast::<Self::Owned>()) }
+        unsafe { core::ptr::read((&raw const *this).cast::<<Self as Repr<'a>>::Owned>()) }
     }
 
     #[inline]
@@ -616,7 +621,6 @@ unsafe impl<'a, B: Backend> Repr<'a> for Wide<'a, B> {
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     /// The fused `push` must actually take the fast path, and decline when the

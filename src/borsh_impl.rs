@@ -20,7 +20,6 @@ use borsh::{BorshDeserialize, BorshSerialize};
 
 use super::enc::{Bytes, Str};
 use super::hip::Hip;
-use super::repr::Repr;
 
 /// The vocabulary the impl modules below share.
 mod prelude {
@@ -30,7 +29,7 @@ mod prelude {
 }
 
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> BorshSerialize for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshSerialize for Hip<Bytes, R> {
     #[inline]
     fn serialize<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
         self.bytes().serialize(writer)
@@ -38,7 +37,7 @@ impl<'a, R: Repr<'a>> BorshSerialize for Hip<Bytes, R> {
 }
 
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshDeserialize for Hip<Bytes, R> {
     #[inline]
     fn deserialize_reader<Rd: io::Read>(reader: &mut Rd) -> io::Result<Self> {
         Vec::<u8>::deserialize_reader(reader).map(Self::from_owned)
@@ -46,7 +45,7 @@ impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Bytes, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> BorshSerialize for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshSerialize for Hip<Str, R> {
     #[inline]
     fn serialize<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
         self.bytes().serialize(writer)
@@ -54,7 +53,7 @@ impl<'a, R: Repr<'a>> BorshSerialize for Hip<Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshDeserialize for Hip<Str, R> {
     fn deserialize_reader<Rd: io::Read>(reader: &mut Rd) -> io::Result<Self> {
         let bytes = Vec::<u8>::deserialize_reader(reader)?;
         String::from_utf8(bytes)
@@ -64,7 +63,7 @@ impl<'a, R: Repr<'a>> BorshDeserialize for Hip<Str, R> {
 }
 
 #[cfg(feature = "bstr")]
-impl<'a, R: Repr<'a>> BorshSerialize for Hip<crate::enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshSerialize for Hip<crate::enc::BStr, R> {
     #[inline]
     fn serialize<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
         self.bytes().serialize(writer)
@@ -72,7 +71,7 @@ impl<'a, R: Repr<'a>> BorshSerialize for Hip<crate::enc::BStr, R> {
 }
 
 #[cfg(feature = "bstr")]
-impl<'a, R: Repr<'a>> BorshDeserialize for Hip<crate::enc::BStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshDeserialize for Hip<crate::enc::BStr, R> {
     #[inline]
     fn deserialize_reader<Rd: io::Read>(reader: &mut Rd) -> io::Result<Self> {
         Vec::<u8>::deserialize_reader(reader).map(Self::from_owned_bytes)
@@ -80,7 +79,7 @@ impl<'a, R: Repr<'a>> BorshDeserialize for Hip<crate::enc::BStr, R> {
 }
 
 #[cfg(feature = "cstr")]
-impl<'a, R: Repr<'a>> BorshSerialize for Hip<crate::enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshSerialize for Hip<crate::enc::CStr, R> {
     /// The bytes, without the NUL terminator.
     #[inline]
     fn serialize<W: io::Write>(&self, writer: &mut W) -> io::Result<()> {
@@ -89,7 +88,7 @@ impl<'a, R: Repr<'a>> BorshSerialize for Hip<crate::enc::CStr, R> {
 }
 
 #[cfg(feature = "cstr")]
-impl<'a, R: Repr<'a>> BorshDeserialize for Hip<crate::enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> BorshDeserialize for Hip<crate::enc::CStr, R> {
     /// Rejects interior NULs (like `CString::new`).
     fn deserialize_reader<Rd: io::Read>(reader: &mut Rd) -> io::Result<Self> {
         let bytes = Vec::<u8>::deserialize_reader(reader)?;

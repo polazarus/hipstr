@@ -75,7 +75,6 @@ use core::ops::{Bound, Range, RangeBounds};
 use super::backend::Backend;
 use super::enc::{Bytes, Encoding, Str};
 use super::hip::Hip;
-use super::repr::Repr;
 #[cfg(feature = "hip")]
 use super::repr::Wide;
 
@@ -137,7 +136,7 @@ impl<E: Encoding, R> Clone for SliceError<'_, E, R> {
     }
 }
 
-impl<'a, E: Encoding, R: Repr<'a>> PartialEq for SliceError<'_, E, R>
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> PartialEq for SliceError<'_, E, R>
 where
     E::Slice: PartialEq,
 {
@@ -184,7 +183,7 @@ impl<'s, E: Encoding, R> SliceError<'s, E, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Debug for SliceError<'_, Str, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SliceError")
             .field("kind", &self.kind)
@@ -196,7 +195,7 @@ impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Str, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Str, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Display for SliceError<'_, Str, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (start, end, string) = (self.range.start, self.range.end, self.source.as_inner());
         match self.kind {
@@ -230,7 +229,7 @@ impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Str, R> {
 }
 
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Debug for SliceError<'_, Bytes, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SliceError")
             .field("kind", &self.kind)
@@ -242,7 +241,7 @@ impl<'a, R: Repr<'a>> fmt::Debug for SliceError<'_, Bytes, R> {
 }
 
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Bytes, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> fmt::Display for SliceError<'_, Bytes, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (start, end, len) = (
             self.range.start,
@@ -274,9 +273,9 @@ impl<'a, R: Repr<'a>> fmt::Display for SliceError<'_, Bytes, R> {
 }
 
 #[cfg(feature = "str")]
-impl<'a, R: Repr<'a>> core::error::Error for SliceError<'_, Str, R> {}
+impl<'a, R: crate::repr::ReprOps<'a>> core::error::Error for SliceError<'_, Str, R> {}
 #[cfg(feature = "bytes")]
-impl<'a, R: Repr<'a>> core::error::Error for SliceError<'_, Bytes, R> {}
+impl<'a, R: crate::repr::ReprOps<'a>> core::error::Error for SliceError<'_, Bytes, R> {}
 
 /// Resolves `range` against `len`.
 pub(crate) fn simplify(

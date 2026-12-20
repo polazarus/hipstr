@@ -1,9 +1,9 @@
 //! Neutral form of a value, to move it between representations and
 //! backends without copying when the target can hold it.
 //!
-//! Each representation takes itself apart ([`Repr::into_parts`]) and
+//! Each representation takes itself apart (`ReprOps::into_parts`) and
 //! rebuilds itself from parts it can hold as they are
-//! ([`Repr::try_from_parts`]), giving them back otherwise. [`convert`] ties
+//! (`ReprOps::try_from_parts`), giving them back otherwise. [`convert`] ties
 //! the two together, changing the backend in between, and copies only when
 //! the target cannot take the parts:
 //!
@@ -23,7 +23,6 @@
 use core::mem::ManuallyDrop;
 use core::ptr::NonNull;
 
-use super::Repr;
 #[cfg(feature = "hip")]
 use super::owner::Owner;
 use crate::backend::{Backend, CounterOps, UpdateResult};
@@ -217,7 +216,7 @@ pub(crate) const fn view_ptr<B: Backend>(view: &ThinView<B>) -> NonNull<u8> {
 /// Converts between representations and backends, without copying when the
 /// target can hold the value as it is (see the [module](self) documentation).
 #[must_use]
-pub fn convert<'a, R1: Repr<'a>, R2: Repr<'a>>(value: R1) -> R2 {
+pub fn convert<'a, R1: crate::repr::ReprOps<'a>, R2: crate::repr::ReprOps<'a>>(value: R1) -> R2 {
     // same representation and backend: a move. `Owned` erases the lifetime,
     // which both share (`'a`), so equal owned types mean equal types.
     if core::any::TypeId::of::<R1::Owned>() == core::any::TypeId::of::<R2::Owned>() {
@@ -242,7 +241,7 @@ pub fn convert<'a, R1: Repr<'a>, R2: Repr<'a>>(value: R1) -> R2 {
 
 /// Takes a value out of `R::Owned` into `R` (giving it back its lifetime).
 #[inline]
-pub(crate) fn from_owned<'a, R: Repr<'a>>(owned: R::Owned) -> R {
+pub(crate) fn from_owned<'a, R: crate::repr::ReprOps<'a>>(owned: R::Owned) -> R {
     let owned = ManuallyDrop::new(owned);
     // SAFETY: `R::Owned` is `R` with the lifetime `'static`, which outlives
     // `'a`

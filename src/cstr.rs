@@ -32,7 +32,6 @@ use core::ffi::{CStr, FromBytesWithNulError};
 use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
-use super::repr::Repr;
 
 super::generic_aliases!(enc::CStr, HipCStr, SmallCStr, TinyCStr, "C string");
 
@@ -76,7 +75,7 @@ macro_rules! impl_const_cstr {
 
 crate::repr::for_each_repr!(impl_const_cstr);
 
-impl<'a, R: Repr<'a>> Hip<enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
     /// Converts into a `CString`, in O(1) when the value uniquely owns an
     /// adopted buffer, by copying otherwise.
     #[inline]
@@ -200,7 +199,7 @@ impl<'a, R: Repr<'a>> Hip<enc::CStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Vec<u8>> for Hip<enc::CStr, R> {
     type Error = NulError;
 
     /// Appends the NUL terminator, like `CString::new` (reusing the buffer
@@ -211,7 +210,7 @@ impl<'a, R: Repr<'a>> TryFrom<Vec<u8>> for Hip<enc::CStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<&[u8]> for Hip<enc::CStr, R> {
     type Error = NulError;
 
     /// Appends the NUL terminator, like `CString::new`.
@@ -229,7 +228,7 @@ impl<'a, R: Repr<'a>> TryFrom<&[u8]> for Hip<enc::CStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<&str> for Hip<enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<&str> for Hip<enc::CStr, R> {
     type Error = NulError;
 
     /// Appends the NUL terminator, like `CString::new`.
@@ -239,7 +238,7 @@ impl<'a, R: Repr<'a>> TryFrom<&str> for Hip<enc::CStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> TryFrom<String> for Hip<enc::CStr, R> {
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<String> for Hip<enc::CStr, R> {
     type Error = NulError;
 
     /// Appends the NUL terminator, like `CString::new`.
@@ -249,7 +248,7 @@ impl<'a, R: Repr<'a>> TryFrom<String> for Hip<enc::CStr, R> {
     }
 }
 
-impl<'a, R: Repr<'a>> From<Hip<enc::CStr, R>> for Vec<u8> {
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::CStr, R>> for Vec<u8> {
     /// The bytes without the NUL terminator, like `CString::into_bytes`.
     #[inline]
     fn from(value: Hip<enc::CStr, R>) -> Self {

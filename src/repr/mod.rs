@@ -12,9 +12,9 @@
 //! Conventions shared by every representation:
 //!
 //! - empty values are inline (no allocation, no borrowed empty slice);
-//! - [`Repr::from_slice`] and [`Repr::from_vec`] go inline when the elements
+//! - `ReprOps::from_slice` and `ReprOps::from_vec` go inline when the elements
 //!   fit, otherwise a thin heap (slice) or an adopted vector (without copying);
-//! - mutation goes through [`Repr::try_reserve`], which makes the value
+//! - mutation goes through [`ReprOps::try_reserve`], which makes the value
 //!   uniquely owned (copy-on-write) before handing out raw access.
 
 use alloc::vec::Vec;
@@ -50,9 +50,9 @@ pub use wide::Wide;
 macro_rules! for_each_repr {
     ($m:ident) => {
         $m! {
-            #[cfg(feature = "hip")] ['a] $crate::repr::Wide<'a, B>,
-            #[cfg(feature = "small")] ['a] $crate::repr::Small<'a, B>,
-            #[cfg(feature = "tiny")] [] $crate::repr::Tiny<B>,
+            #[cfg(feature = "hip")] ['a] $crate::Wide<'a, B>,
+            #[cfg(feature = "small")] ['a] $crate::Small<'a, B>,
+            #[cfg(feature = "tiny")] [] $crate::Tiny<B>,
         }
     };
 }
@@ -86,7 +86,7 @@ mod sealed {
     impl<B: crate::backend::Backend> Sealed for super::Tiny<B> {}
 }
 
-/// Compile-time checks of the [`Repr::Owned`] contract (see the safety
+/// Compile-time checks of the `ReprOps::Owned` contract (see the safety
 /// section of [`Repr`]): each `Owned` is the representation at `'static`,
 /// and each representation is covariant in its lifetime. A wrong `Owned` or
 /// an invariant field fails to type-check here.
@@ -125,10 +125,10 @@ mod owned_contract {
 ///
 /// # Safety
 ///
-/// Implementors guarantee that, after a successful [`try_reserve`], the value
-/// is uniquely owned, [`as_mut_ptr`] points to [`capacity`] slots of which the
-/// first [`len`] are initialized, and [`set_len`] updates the length seen by
-/// [`as_slice`]. Those guarantees hold until the next call to a method taking
+/// Implementors guarantee that, after a successful `try_reserve`, the value
+/// is uniquely owned, `as_mut_ptr` points to `capacity` slots of which the
+/// first `len` are initialized, and `set_len` updates the length seen by
+/// `as_slice`. Those guarantees hold until the next call to a method taking
 /// `&self` that may share the value (namely [`Clone::clone`]).
 ///
 /// Implementors also guarantee that [`Owned`](Repr::Owned) is the same type
@@ -144,19 +144,34 @@ mod owned_contract {
 ///
 /// Both are checked at compile time for the crate's representations.
 ///
-/// [`try_reserve`]: Repr::try_reserve
-/// [`as_mut_ptr`]: Repr::as_mut_ptr
-/// [`capacity`]: Repr::capacity
-/// [`len`]: Repr::len
-/// [`set_len`]: Repr::set_len
-/// [`as_slice`]: Repr::as_slice
+/// The representation operations are crate-internal: public code names
+/// representations and uses them through [`Hip`](crate::Hip), not through
+/// these methods.
+///
+/// ```compile_fail
+/// use hipstr::{Arc, Repr, Wide};
+/// let _ = <Wide<'static, Arc> as Repr>::from_slice(b"abc");
+/// ```
+///
+/// ```compile_fail
+/// use hipstr::{Arc, Wide};
+/// let mut w: Wide<'static, Arc> = Default::default();
+/// w.push(1);
+/// ```
+///
+/// ```compile_fail
+/// use hipstr::Repr;
+/// fn push<R: Repr>(r: &mut R) {
+///     r.push(1);
+/// }
+/// ```
 pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// Size in words.
     const WORDS: usize;
 
     /// The same representation with the lifetime `'static`: the same type
     /// with `'a` replaced (see the trait's safety section).
-    type Owned: Repr<'static, Owned = Self::Owned> + 'static;
+    type Owned: Repr<'static, Owned = Self::Owned> + ReprOps<'static> + 'static;
 
     /// The backend of the heap buffers.
     type Backend: crate::backend::Backend;
@@ -174,7 +189,22 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// `into_vec` of a unique adopted vector); otherwise they are copied
     /// into a thin buffer.
     const ADOPTS_VEC: bool;
+}
 
+/// The operations of [`Repr`] (crate-internal: `Repr` names the
+/// representation, the methods live here so they stay out of the public API,
+/// as with `Counter`/`CounterOps`).
+///
+/// # Safety
+///
+/// Implementors must uphold the operating invariants documented on [`Repr`]:
+/// maintaining valid storage after each operation, updating the length seen
+/// by `as_slice`, and only handing out raw access when uniquely owned.
+#[allow(
+    dead_code,
+    reason = "operations mirror the Repr tests and internal API even where a feature set does not call them"
+)]
+pub(crate) unsafe trait ReprOps<'a>: sealed::Sealed + Repr<'a> {
     /// The empty value (inline).
     fn new() -> Self;
 
@@ -194,7 +224,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// [`parts`]).
     #[doc(hidden)]
     #[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
-    fn into_parts(self) -> parts::Parts<'a, Self::Backend>;
+    fn into_parts(self) -> parts::Parts<'a, <Self as Repr<'a>>::Backend>;
 
     /// Rebuilds a value from parts it can hold as they are (see
     /// [`parts`]).
@@ -205,8 +235,8 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     #[doc(hidden)]
     #[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
     fn try_from_parts(
-        parts: parts::Parts<'a, Self::Backend>,
-    ) -> Result<Self, parts::Parts<'a, Self::Backend>>;
+        parts: parts::Parts<'a, <Self as Repr<'a>>::Backend>,
+    ) -> Result<Self, parts::Parts<'a, <Self as Repr<'a>>::Backend>>;
 
     /// The elements.
     fn as_slice(&self) -> &[u8];
@@ -221,7 +251,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     }
 
     /// Makes the value independent of the borrow, copying borrowed data.
-    fn into_owned(self) -> Self::Owned;
+    fn into_owned(self) -> <Self as Repr<'a>>::Owned;
 
     /// The borrowed slice, with its full lifetime, if the value is borrowed.
     fn as_borrowed(&self) -> Option<&'a [u8]>;
@@ -256,7 +286,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     }
 
     /// Whether `additional` more elements fit in uniquely owned storage, which
-    /// is what the inlined fast path of [`push`](Repr::push) and of the
+    /// is what the inlined fast path of `push` and of the
     /// `reserve` methods needs.
     ///
     /// `capacity()` alone is not enough: it is the *owner's* capacity, shared
@@ -296,7 +326,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
 
     /// Capacity of the owned storage.
     ///
-    /// Only meaningful after a successful [`try_reserve`](Repr::try_reserve).
+    /// Only meaningful after a successful `try_reserve`.
     fn capacity(&self) -> usize;
 
     /// Shrinks the visible length to `len` (`0 < len < self.len()`) in O(1)
@@ -329,14 +359,14 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     ///
     /// # Safety
     ///
-    /// Must follow a successful [`try_reserve`](Repr::try_reserve).
+    /// Must follow a successful `try_reserve`.
     unsafe fn as_mut_ptr(&mut self) -> *mut u8;
 
     /// Sets the length.
     ///
     /// # Safety
     ///
-    /// Must follow a successful [`try_reserve`](Repr::try_reserve), with
+    /// Must follow a successful `try_reserve`, with
     /// `len <= capacity` and the first `len` elements initialized.
     unsafe fn set_len(&mut self, len: usize);
 
@@ -345,7 +375,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     ///
     /// # Safety
     ///
-    /// Must follow a successful [`try_reserve`](Repr::try_reserve).
+    /// Must follow a successful `try_reserve`.
     #[doc(hidden)]
     #[inline]
     unsafe fn raw_parts(&mut self) -> (core::ptr::NonNull<u8>, usize, usize) {
@@ -362,14 +392,15 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     #[doc(hidden)]
     #[inline]
     fn normalize(&mut self) {
-        if matches!(self.kind(), Kind::Heap(_)) && self.len() <= Self::INLINE_CAPACITY {
+        if matches!(self.kind(), Kind::Heap(_)) && self.len() <= <Self as Repr<'a>>::INLINE_CAPACITY
+        {
             *self = Self::from_slice(self.as_slice());
         }
     }
 
     // ----- provided methods, written once for every representation -----
 
-    /// Like [`try_reserve`](Self::try_reserve), aborting on allocation
+    /// Like `try_reserve`, aborting on allocation
     /// failure (panicking on capacity overflow).
     #[inline]
     fn reserve(&mut self, additional: usize) {
@@ -465,7 +496,8 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
         }
         if len == 0 {
             *self = Self::new();
-        } else if matches!(self.kind(), Kind::Heap(_)) && len <= Self::INLINE_CAPACITY {
+        } else if matches!(self.kind(), Kind::Heap(_)) && len <= <Self as Repr<'a>>::INLINE_CAPACITY
+        {
             *self = Self::from_slice(&self.as_slice()[..len]);
         } else if !self.shrink_view(len) {
             self.reserve(0);
@@ -481,7 +513,7 @@ pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     }
 }
 
-/// Error for heap lengths beyond [`Repr::MAX_LEN`].
+/// Error for heap lengths beyond `ReprOps::MAX_LEN`.
 pub(crate) const fn capacity_overflow() -> TryReserveError {
     TryReserveError(crate::thin::TryReserveErrorKind::CapacityOverflow)
 }

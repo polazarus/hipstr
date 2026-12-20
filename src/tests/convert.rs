@@ -16,7 +16,7 @@ type T = TinyBytes<Arc>;
 
 /// Converts to the three representations of the same backend, checking the
 /// contents; returns the data pointers of the results.
-fn to_all<'a, R: crate::repr::Repr<'a, Backend = Arc>>(
+fn to_all<'a, R: crate::repr::ReprOps<'a, Backend = Arc>>(
     make: impl Fn() -> crate::Hip<crate::enc::Bytes, R>,
 ) -> [*const u8; 3] {
     let expected = make().bytes().to_vec();

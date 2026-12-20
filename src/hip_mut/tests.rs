@@ -13,12 +13,12 @@ type S<R> = Hip<Str, R>;
 /// A named starting state, and the other handle that must stay untouched.
 type State<R> = (&'static str, S<R>, Option<S<R>>);
 
-fn kind<'a, E: Encoding, R: Repr<'a>>(h: &Hip<E, R>) -> Kind {
+fn kind<'a, E: Encoding, R: crate::repr::ReprOps<'a>>(h: &Hip<E, R>) -> Kind {
     h.repr().kind()
 }
 
 /// The starting states of a value.
-fn states<R: Repr<'static>>() -> Vec<State<R>> {
+fn states<R: crate::repr::ReprOps<'static>>() -> Vec<State<R>> {
     let mut states = Vec::new();
     states.push(("inline", S::<R>::from("abc"), None));
     // SAFETY: valid UTF-8
@@ -34,7 +34,7 @@ fn states<R: Repr<'static>>() -> Vec<State<R>> {
 }
 
 /// Edits the value through the guard and through a `String` model.
-fn edit<R: Repr<'static>>(m: &mut HipMut<'_, 'static, Str, R>, model: &mut String) {
+fn edit<R: crate::repr::ReprOps<'static>>(m: &mut HipMut<'_, 'static, Str, R>, model: &mut String) {
     m.push_str("+tail");
     model.push_str("+tail");
     m.push('é');
@@ -54,7 +54,7 @@ fn edit<R: Repr<'static>>(m: &mut HipMut<'_, 'static, Str, R>, model: &mut Strin
     assert_eq!(&**m, model.as_str());
 }
 
-fn edits_like_a_string<R: Repr<'static>>() {
+fn edits_like_a_string<R: crate::repr::ReprOps<'static>>() {
     for (name, mut s, other) in states::<R>() {
         let before = String::from(s.as_inner());
         let mut model = before.clone();
@@ -80,7 +80,7 @@ fn edits_like_a_string<R: Repr<'static>>() {
     }
 }
 
-fn noop_keeps_the_buffer<R: Repr<'static>>() {
+fn noop_keeps_the_buffer<R: crate::repr::ReprOps<'static>>() {
     let mut s = S::<R>::from(LONG);
     let p = s.as_ptr();
     {
@@ -92,7 +92,7 @@ fn noop_keeps_the_buffer<R: Repr<'static>>() {
     assert_eq!(s, LONG);
 }
 
-fn truncate_keeps_capacity_until_drop<R: Repr<'static>>() {
+fn truncate_keeps_capacity_until_drop<R: crate::repr::ReprOps<'static>>() {
     let mut s = S::<R>::from(LONG);
     {
         let mut m = s.mutate();
@@ -111,7 +111,7 @@ fn truncate_keeps_capacity_until_drop<R: Repr<'static>>() {
     assert_eq!(kind(&s), Kind::Inline, "normalized on drop");
 }
 
-fn grows_from_inline_to_thin<R: Repr<'static>>() {
+fn grows_from_inline_to_thin<R: crate::repr::ReprOps<'static>>() {
     let mut s = S::<R>::default();
     {
         let mut m = s.mutate();
@@ -127,7 +127,7 @@ fn grows_from_inline_to_thin<R: Repr<'static>>() {
     assert_eq!(kind(&s), Kind::Heap(HeapKind::Thin));
 }
 
-fn adopted_vector_moves_to_thin_on_growth<R: Repr<'static>>() {
+fn adopted_vector_moves_to_thin_on_growth<R: crate::repr::ReprOps<'static>>() {
     let mut s = S::<R>::from(String::from(LONG));
     {
         let mut m = s.mutate();
@@ -138,7 +138,7 @@ fn adopted_vector_moves_to_thin_on_growth<R: Repr<'static>>() {
     assert!(s.starts_with(LONG));
 }
 
-fn leaked_guard_leaves_an_empty_value<R: Repr<'static>>() {
+fn leaked_guard_leaves_an_empty_value<R: crate::repr::ReprOps<'static>>() {
     for (name, mut s, other) in states::<R>() {
         {
             let mut m = s.mutate();
@@ -162,7 +162,7 @@ fn leaked_guard_leaves_an_empty_value<R: Repr<'static>>() {
     }
 }
 
-fn panic_inside_keeps_a_valid_value<R: Repr<'static>>() {
+fn panic_inside_keeps_a_valid_value<R: crate::repr::ReprOps<'static>>() {
     for (name, mut s, _other) in states::<R>() {
         let before = String::from(s.as_inner());
         let result = catch_unwind(AssertUnwindSafe(|| {
@@ -176,7 +176,7 @@ fn panic_inside_keeps_a_valid_value<R: Repr<'static>>() {
     }
 }
 
-fn reserve_errors_keep_the_value<R: Repr<'static>>() {
+fn reserve_errors_keep_the_value<R: crate::repr::ReprOps<'static>>() {
     for (name, mut s, _other) in states::<R>() {
         let before = String::from(s.as_inner());
         {
@@ -194,7 +194,7 @@ fn reserve_errors_keep_the_value<R: Repr<'static>>() {
 }
 
 #[cfg(not(all(miri, windows)))]
-fn allocation_failure_keeps_the_value<R: Repr<'static>>() {
+fn allocation_failure_keeps_the_value<R: crate::repr::ReprOps<'static>>() {
     use crate::tests::failing_alloc::failing;
     let mut s = S::<R>::from(LONG);
     {
@@ -207,7 +207,7 @@ fn allocation_failure_keeps_the_value<R: Repr<'static>>() {
     assert_eq!(s.as_inner(), alloc::format!("{LONG}!"));
 }
 
-fn bytes_like_a_vec<R: Repr<'static>>() {
+fn bytes_like_a_vec<R: crate::repr::ReprOps<'static>>() {
     let mut b = Hip::<Bytes, R>::from(LONG.as_bytes());
     let mut model = LONG.as_bytes().to_vec();
     {
@@ -249,7 +249,7 @@ fn bytes_like_a_vec<R: Repr<'static>>() {
 }
 
 /// Every `Vec<u8>` operation of the guard, against `Vec`.
-fn byte_ops_like_a_vec<R: Repr<'static>>() {
+fn byte_ops_like_a_vec<R: crate::repr::ReprOps<'static>>() {
     let starts: [&[u8]; 3] = [b"ab", LONG.as_bytes(), b""];
     for start in starts {
         let shared = Hip::<Bytes, R>::from(start);
@@ -323,7 +323,7 @@ fn byte_ops_like_a_vec<R: Repr<'static>>() {
 }
 
 /// Every `String` operation of the guard, against `String`.
-fn str_ops_like_a_string<R: Repr<'static>>() {
+fn str_ops_like_a_string<R: crate::repr::ReprOps<'static>>() {
     for start in ["ab", LONG, ""] {
         let shared = S::<R>::from(start);
         let mut s = shared.clone();
@@ -367,7 +367,7 @@ fn str_ops_like_a_string<R: Repr<'static>>() {
 /// `drain`, `splice` and `extract_if` through the guard, against `Vec`, from
 /// every starting state, fully and partly consumed.
 #[expect(clippy::many_single_char_names, reason = "mirrors the std model")]
-fn byte_iterators_like_a_vec<R: Repr<'static>>() {
+fn byte_iterators_like_a_vec<R: crate::repr::ReprOps<'static>>() {
     let starts: [&[u8]; 3] = [b"a1b2", LONG.as_bytes(), b""];
     for start in starts {
         let shared = Hip::<Bytes, R>::from(start);
@@ -437,7 +437,7 @@ fn byte_iterators_like_a_vec<R: Repr<'static>>() {
 
 /// A panicking `extract_if` filter keeps a valid value with every byte not
 /// yet extracted.
-fn extract_if_panic_keeps_the_rest<R: Repr<'static>>() {
+fn extract_if_panic_keeps_the_rest<R: crate::repr::ReprOps<'static>>() {
     for start in [&b"abcdef"[..], LONG.as_bytes()] {
         let mut b = Hip::<Bytes, R>::from(start);
         let r = catch_unwind(AssertUnwindSafe(|| {
@@ -458,7 +458,7 @@ fn extract_if_panic_keeps_the_rest<R: Repr<'static>>() {
 }
 
 /// `drain` through the guard of a string, against `String`.
-fn str_drain_like_a_string<R: Repr<'static>>() {
+fn str_drain_like_a_string<R: crate::repr::ReprOps<'static>>() {
     for (name, mut s, other) in states::<R>() {
         let mut model = String::from(s.as_inner());
         model.push_str("αβγ");
@@ -493,7 +493,7 @@ fn str_drain_inside_a_char() {
 /// `append` empties any byte vector into the guard: a `Vec`, a value of
 /// another size, encoding or backend (shared: the other handle keeps its
 /// bytes), and another guard.
-fn append_any_byte_vector<R: Repr<'static>>() {
+fn append_any_byte_vector<R: crate::repr::ReprOps<'static>>() {
     for start in [&b"ab"[..], LONG.as_bytes(), b""] {
         let mut b = Hip::<Bytes, R>::from(start);
         let mut want = start.to_vec();
@@ -533,7 +533,7 @@ fn append_any_byte_vector<R: Repr<'static>>() {
 
 /// Appending to an empty value moves the source's buffer over when the
 /// representation can hold it, for the value and for the guard.
-fn append_moves_the_buffer<R: Repr<'static>>() {
+fn append_moves_the_buffer<R: crate::repr::ReprOps<'static>>() {
     type B<R> = Hip<Bytes, R>;
     let long = LONG.as_bytes();
 
