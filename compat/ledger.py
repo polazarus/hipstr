@@ -7,6 +7,7 @@ hipstr mirrors, and checks them against hipstr's own rustdoc JSON.
     rustup component add rust-docs-json --toolchain nightly
     cargo +nightly rustdoc --all-features -- -Zunstable-options --output-format json
     python3 compat/ledger.py           # check: exit 1 on gaps or a stale LEDGER.md
+    python3 compat/ledger.py --traits  # also check std trait parity
     python3 compat/ledger.py --write   # regenerate compat/LEDGER.md and UNSTABLE.md
     python3 compat/ledger.py --list    # print every std method and its status
 
@@ -333,6 +334,69 @@ def hip_items():
     return methods, traits, deref
 
 
+def hip_trait_names():
+    """Trait names implemented for each family's `Hip` type.
+
+    Generic `Hip<E, R>` impls apply to every family when `E: Encoding` or
+    unconstrained; `E: Unconstrained` covers the byte families only.
+    """
+    path = os.path.join(ROOT, "target/doc/hipstr.json")
+    d = json.load(open(path))
+    idx = d["index"]
+    hip = [v for v in idx.values() if v.get("name") == "Hip" and "struct" in v["inner"]][0]
+    by_family = {fam: set() for fam in HIP}
+    for i in hip["inner"]["struct"]["impls"]:
+        impl = idx.get(str(i))
+        if not impl:
+            continue
+        im = impl["inner"]["impl"]
+        if im.get("is_synthetic") or im.get("blanket_impl") is not None or im["trait"] is None:
+            continue
+        target = ty(im["for"])
+        if not target.startswith("Hip<"):
+            continue
+        encoding = target[len("Hip<"):].split(",", 1)[0].strip()
+        if encoding == "E":
+            bounds = set()
+            for param in im.get("generics", {}).get("params", []):
+                kind = param.get("kind", {}).get("type")
+                if param.get("name") == "E" and kind:
+                    for bound in kind.get("bounds", []):
+                        tb = bound.get("trait_bound")
+                        if tb:
+                            bounds.add(tb["trait"]["path"].split("::")[-1])
+            families = ("bytes", "bstr") if "Unconstrained" in bounds else tuple(HIP)
+        else:
+            families = tuple(fam for fam, enc in HIP.items() if enc == encoding)
+        base = ty({"resolved_path": im["trait"]}).split("<", 1)[0]
+        for fam in families:
+            by_family[fam].add(base)
+    return by_family
+
+
+def trait_statuses():
+    """Yields (family, std trait, status) for stable owned-type traits."""
+    ledger = tomllib.load(open(os.path.join(ROOT, "compat/ledger.toml"), "rb"))
+    have = hip_trait_names()
+    for fam in HIP:
+        _, straits = std_items(fam)
+        owned = FAMILIES[fam][0][1]
+        na = ledger.get(fam, {}).get("n/a traits", {})
+        for signature in sorted(t for t, name in straits.items() if name == owned):
+            base = signature[len("impl "):].split(" for ", 1)[0].split("<", 1)[0]
+            if base in have[fam]:
+                status = "done"
+            elif base == "Index" and "Deref" in have[fam]:
+                status = "deref"
+            elif base == "IndexMut" and "DerefMut" in have[fam]:
+                status = "deref"
+            elif base in na:
+                status = "n/a: " + na[base]
+            else:
+                status = "MISSING"
+            yield fam, signature, status
+
+
 def inline_items():
     """Inherent method names of the fixed-capacity types, per encoding."""
     path = os.path.join(ROOT, "target/doc/hipstr.json")
@@ -558,22 +622,30 @@ def main():
     if "--list" in sys.argv:
         for fam, where, st in rows:
             print(f"{fam:7} {where:40} {st}")
+    missing_traits = []
     if "--traits" in sys.argv:
-        for fam in HIP:
-            _, straits = std_items(fam)
-            for t in sorted(straits):
-                if straits[t] == FAMILIES[fam][0][1]:
-                    print(f"{fam:7} trait  {t}")
+        for fam, signature, status in trait_statuses():
+            print(f"{fam:7} trait  {signature}  [{status}]")
+            if status == "MISSING":
+                missing_traits.append((fam, signature))
     missing = [(f, w) for f, w, st in rows if st == "MISSING"]
     for fam, where in missing:
         print(f"{fam:7} {where:40} MISSING")
     if missing:
         print(f"\n{len(missing)} std method(s) neither implemented nor listed as n/a in compat/ledger.toml")
         sys.exit(1)
+    if missing_traits:
+        print(
+            f"\n{len(missing_traits)} std trait(s) neither implemented nor listed under "
+            "n/a traits in compat/ledger.toml"
+        )
+        sys.exit(1)
     if not os.path.exists(path) or open(path).read() != text:
         print("compat/LEDGER.md is out of date: run `python3 compat/ledger.py --write`")
         sys.exit(1)
     print("std method parity: ok")
+    if "--traits" in sys.argv:
+        print("std trait parity: ok")
 
 
 if __name__ == "__main__":

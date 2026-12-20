@@ -50,3 +50,31 @@ into_raw = "use `into_c_string().into_raw()`: the pointer must be released by `C
 [path."n/a"]
 as_mut_os_string = "there is no `OsString` inside; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf`"
 as_mut_os_str = "no mutable dereference to `Path`; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf`"
+
+# Traits deliberately not implemented for a family. Checked by
+# `python3 compat/ledger.py --traits`; trait names are matched against the
+# trait impls of the owned std type. `Index`/`IndexMut` are also accepted when
+# reached through `Deref`/`DerefMut`, like the methods ledger.
+
+[bytes."n/a traits"]
+Drop = "handled by the representation's drop glue; Hip has no manual Drop impl"
+WriteThroughCursor = "cursor-specific std extension; use std::io::Write"
+
+[bstr."n/a traits"]
+Drop = "handled by the representation's drop glue; Hip has no manual Drop impl"
+WriteThroughCursor = "cursor-specific std extension; use std::io::Write"
+
+[str."n/a traits"]
+StructuralPartialEq = "compiler marker for structural equality; PartialEq is implemented manually"
+
+[cstr."n/a traits"]
+Drop = "handled by the representation's drop glue; Hip has no manual Drop impl"
+StructuralPartialEq = "compiler marker for structural equality; PartialEq is implemented manually"
+
+[os_str."n/a traits"]
+DerefMut = "no mutable deref to OsStr; use mutate() (HipMut) or into_os_string"
+IndexMut = "no mutable deref to OsStr; use mutate() (HipMut) or into_os_string"
+OsStringExt = "platform extension trait; use from_encoded_bytes_unchecked / into_encoded_bytes"
+
+[path."n/a traits"]
+DerefMut = "no mutable deref to Path; use mutate() (HipMut) or into_path_buf"

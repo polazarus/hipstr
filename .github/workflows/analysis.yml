@@ -62,6 +62,9 @@ jobs:
       - name: Check std method parity (compat/ledger.toml)
         run: python3 compat/ledger.py
 
+      - name: Check std trait parity (compat/ledger.toml)
+        run: python3 compat/ledger.py --traits
+
   # Advisories are checked weekly; Dependabot proposes updates separately.
   audit:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
