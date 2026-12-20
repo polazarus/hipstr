@@ -2,20 +2,40 @@
 
 Notable changes only.
 
-## [Unreleased]
+## [0.10.0-alpha.5] - 2026-12-20
+
+API-freeze pass after 0.10.0-alpha.4: internals are sealed behind opaque
+markers, feature-gated methods line up with their families, consuming
+conversion errors preserve the original `Hip` value, and the Windows
+`InlineOsStr::try_push` fix from the review is included (also released in
+0.9.2).
 
 ### Fixed
 
+- Windows `InlineOsStr::try_push` joins UTF-16 surrogate pairs split across the
+  value and the pushed OS string instead of storing ill-formed WTF-8.
+- conversions and trait impls using `alloc::sync::Arc` are gated on
+  pointer-width atomics, so `thumbv6m-none-eabi` and other no-atomics targets
+  build without that backend.
 - `FromUtf8Error` documentation builds with restricted feature sets, and the
   `bstr` thread-safety compile-fail doctests only run when that feature is
   enabled (nightly runs default-feature doctests).
-- conversions and trait impls using `alloc::sync::Arc` are gated on
-  pointer-width atomics, fixing the `thumbv6m-none-eabi` no-atomics check.
+- `replace`/`replacen` and `Pattern` no longer require the `hip` feature, and
+  `[char; N]` / `&[char; N]` patterns support reverse and double-ended search.
+- missing std-parity impls added: `TryFrom<HipCStr> for String`, `From<HipStr>`
+  / `From<HipOsStr>` for `PathBuf`, reference conversions for the OS string and
+  path families, `&mut [u8]` comparisons, and the remaining inline trait impls.
+- documentation corrections across conversion, slicing, parity and feature
+  contracts; the std-method ledger is now accompanied by a checked
+  `compat/ledger.py --traits` std-trait parity gate and differential tests for
+  CStr, OsStr and Path.
 
 ### Added
 
 - `ConvertError::into_reason` and `ConvertError::map_reason` for taking or
   transforming the failure reason while keeping the value.
+- Windows-only regression test for `InlineOsStr::try_push`, plus exhaustive
+  shared-conversion and CStr/OsStr/Path differential coverage.
 
 ### Changed
 
@@ -39,6 +59,16 @@ Notable changes only.
 - **breaking**: `ByteVec` is an opaque sealed marker bound for `append`; its
   operations (`appended_bytes`, `clear_appended`, `take_repr`) are
   crate-internal.
+- **breaking**: cross-family inherent methods are gated on the target family's
+  feature; `HipCStr::from_bytes_with_nul` returns `ConvertError`; `SliceError`
+  uses `as_source` (not `source`) and implements `Eq`; error types are
+  re-exported consistently from family modules.
+- `pop_if` checks the last byte on a local copy: accepted bytes and unchanged
+  rejections do not copy, and a rejected mutation copies only when the value is
+  borrowed or shared.
+- CI covers release branches, no-atomics targets, strict Miri provenance,
+  additional loom models and weekly `cargo audit`; release and dependency
+  configuration is pinned or removed where unused.
 
 ## [0.10.0-alpha.4] - 2026-12-16
 
@@ -529,7 +559,8 @@ Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0...HEAD -->
 
-[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-alpha.4...HEAD
+[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-alpha.5...HEAD
+[0.10.0-alpha.5]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.5
 [0.10.0]: https://github.com/polazarus/hipstr/compare/0.9.0...0.10.0
 [0.10.0-alpha.4]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.4
 [0.10.0-alpha.3]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.3
