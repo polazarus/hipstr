@@ -1234,9 +1234,33 @@ impl<const N: usize> Inline<enc::OsStr, N> {
     ///
     /// Returns an error, leaving the value unchanged, if it does not fit.
     pub fn try_push(&mut self, s: impl AsRef<std::ffi::OsStr>) -> Result<(), CapacityError> {
+        let addition = s.as_ref().as_encoded_bytes();
         let len = self.len();
-        // SAFETY: concatenated OS strings
-        unsafe { self.try_insert_bytes(len, s.as_ref().as_encoded_bytes()) }
+        #[cfg(windows)]
+        if let Some(joined) =
+            crate::os_string::wtf8::join_surrogates(self.as_encoded_bytes(), addition)
+        {
+            // The trailing high surrogate and leading low surrogate (3 bytes
+            // each) become one 4-byte scalar, so the result is 2 bytes shorter
+            // than a plain concatenation.
+            let new_len = len - 3 + 4 + (addition.len() - 3);
+            if new_len > Self::capacity() {
+                return Err(CapacityError);
+            }
+            // SAFETY: removing a trailing lone high surrogate leaves valid
+            // WTF-8; the joined scalar and the rest of `addition` (after its
+            // leading lone low surrogate) are valid WTF-8 at boundaries.
+            unsafe {
+                self.remove_bytes(len - 3, len);
+                self.try_insert_bytes(len - 3, &joined)
+                    .expect("capacity checked");
+                self.try_insert_bytes(len + 1, &addition[3..])
+                    .expect("capacity checked");
+            }
+            return Ok(());
+        }
+        // SAFETY: concatenated OS strings (and no split surrogate pair on Windows)
+        unsafe { self.try_insert_bytes(len, addition) }
     }
 }
 
@@ -1465,6 +1489,33 @@ mod tests {
         assert_eq!(b.as_bytes(), b"ab");
         assert_eq!(<InlineBStr<8> as AsRef<[u8]>>::as_ref(&b), b"ab");
         assert_eq!(alloc::format!("{b}"), "ab");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn inline_os_str_push_joins_split_surrogates() {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+
+        let hi = OsString::from_wide(&[u16::from(b'a'), 0xD83D]);
+        let lo = OsString::from_wide(&[0xDE00, u16::from(b'b')]);
+        let mut expected = hi.clone();
+        expected.push(&lo);
+
+        let mut fits = InlineOsStr::<6>::try_from_inner(hi.as_os_str()).unwrap();
+        fits.try_push(&lo).unwrap();
+        assert_eq!(fits.as_os_str(), expected.as_os_str());
+        assert_eq!(fits.as_encoded_bytes(), expected.as_encoded_bytes());
+        assert_eq!(fits.as_encoded_bytes(), b"a\xF0\x9F\x98\x80b");
+
+        let mut too_small = InlineOsStr::<5>::try_from_inner(hi.as_os_str()).unwrap();
+        let before = too_small.as_encoded_bytes().to_vec();
+        assert_eq!(
+            too_small.try_push(&lo),
+            Err(CapacityError),
+            "joined result must fit in exactly 6 bytes"
+        );
+        assert_eq!(too_small.as_encoded_bytes(), before, "unchanged");
     }
 
     #[test]
