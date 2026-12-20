@@ -2,6 +2,16 @@
 
 Notable changes only.
 
+## [0.9.2] - 2026-12-20
+
+### Fixed
+
+- `InlineOsStr::try_push` on Windows could build ill-formed WTF-8 from a
+  UTF-16 surrogate pair split across the value and the pushed OS string; the
+  pair is now joined, like `OsString::push` and `HipOsStr::push`. A
+  Windows-only regression test covers the joined result and the capacity
+  check.
+
 ## [0.9.1] - 2026-12-16
 
 ### Fixed
@@ -306,6 +316,7 @@ Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.9.0...HEAD -->
 
+[0.9.2]: https://github.com/polazarus/hipstr/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/polazarus/hipstr/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/polazarus/hipstr/compare/0.8.1...0.9.0
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
