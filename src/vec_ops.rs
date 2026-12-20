@@ -801,10 +801,28 @@ fn extract_if<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool>(
 
 /// A byte vector that [`Hip::append`] and [`HipMut::append`] can empty into a
 /// value: a `Vec<u8>`, a byte [`Hip`] of any representation and backend
-/// ([`HipBytes`], `SmallBytes`, `HipBStr`, …), or another
-/// byte guard.
+/// ([`HipBytes`], `SmallBytes`, `HipBStr`, …), or another byte guard.
 ///
+/// This is an **opaque marker bound** for `append`: its operations are
+/// crate-internal (they live in a private supertrait), so external code can
+/// only pass a value to `append`, not inspect or move its bytes itself.
 /// Sealed: implemented by the crate only.
+///
+/// The operations cannot be called from outside the crate:
+///
+/// ```compile_fail
+/// use hipstr::bytes::ByteVec;
+/// fn bytes_len<V: ByteVec>(v: &V) -> usize {
+///     v.appended_bytes().len()
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use hipstr::bytes::ByteVec;
+/// fn take<V: ByteVec>(v: &mut V) {
+///     let _ = v.take_repr::<hipstr::Wide<'static, hipstr::Arc>>();
+/// }
+/// ```
 ///
 #[doc = hip_bytes!()]
 pub trait ByteVec: sealed::ByteVec + ByteVecOps {}

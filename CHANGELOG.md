@@ -2,6 +2,21 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Changed
+
+- **breaking**: the representation types `Wide`, `Small` and `Tiny` are public,
+  while the `Repr` operations moved to a crate-private supertrait (`ReprOps`);
+  the public `Repr` trait carries only associated types and constants.
+- **breaking**: backend internals (`BackendImpl`, the counter types,
+  `InitPrefix`, `UpdateResult`, `Counter`) are crate-private. `Arc`, `Rc` and
+  `Unique` are opaque marker types and `Backend` is a sealed marker whose
+  counter operations are internal.
+- **breaking**: `ByteVec` is an opaque sealed marker bound for `append`; its
+  operations (`appended_bytes`, `clear_appended`, `take_repr`) are
+  crate-internal.
+
 ## [0.10.0-alpha.4] - 2026-12-16
 
 Fixes a soundness issue in conversions to the 1-word `Tiny` representation:
@@ -491,6 +506,7 @@ Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0...HEAD -->
 
+[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-alpha.4...HEAD
 [0.10.0]: https://github.com/polazarus/hipstr/compare/0.9.0...0.10.0
 [0.10.0-alpha.4]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.4
 [0.10.0-alpha.3]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.3

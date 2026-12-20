@@ -73,19 +73,43 @@ use self::seal::Sealed;
 
 /// Thread-safe backend: atomic reference counting (like `std::sync::Arc`).
 #[cfg(target_has_atomic = "ptr")]
+#[repr(transparent)]
 pub struct Arc(PhantomData<AtomicCount>);
 
 /// Thread-local backend: non-atomic reference counting (like `std::rc::Rc`);
 /// its values are neither `Send` nor `Sync`.
+#[repr(transparent)]
 pub struct Rc(PhantomData<Count>);
 
 /// Unique backend: no sharing, clones copy (values are `Send` and `Sync`).
+#[repr(transparent)]
 pub struct Unique(PhantomData<One>);
 
 /// Sealed marker trait for allocated backend.
 ///
 /// The counter details are crate-internal, so the public API only names this
 /// marker (the three marker types above are the only implementors).
+///
+/// The internal operations cannot be reached from outside the crate:
+///
+/// ```compile_fail
+/// use hipstr::Backend;
+/// fn panics<B: Backend>() -> bool {
+///     B::PANIC_ON_OVERFLOW
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use hipstr::backend::Counter;
+/// ```
+///
+/// ```compile_fail
+/// use hipstr::backend::BackendImpl;
+/// ```
+///
+/// ```compile_fail
+/// use hipstr::backend::{InitPrefix, UpdateResult};
+/// ```
 pub trait Backend: Sealed + BackendOps + 'static {}
 
 /// The operations and configuration of a backend (crate-internal).

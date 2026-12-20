@@ -63,8 +63,20 @@ applies.
 
 Writing generic code over the old types: name the generic type
 `Hip<E, R>` with `E: hipstr::enc::Encoding` and `R: hipstr::Repr<'a>`. The
-representations themselves are not public: name them through the aliases
-(`str::HipStr<'a, B>`, `str::SmallStr<'a, B>`, …), and `Repr` is sealed.
+representation types `Wide`, `Small` and `Tiny` are public, while `Repr`'s
+operations are crate-internal behind `ReprOps`; `Repr` itself only carries
+the associated types and constants. The family aliases
+(`str::HipStr<'a, B>`, `str::SmallStr<'a, B>`, …) remain the usual way to name
+a value.
+
+Internal machinery is not public API:
+
+| Previously | Now |
+|---|---|
+| `backend::BackendImpl`, `backend::{Counter, InitPrefix, UpdateResult, Count, AtomicCount, One}` | crate-private; use `Arc`, `Rc` or `Unique` (opaque marker types) with the family aliases |
+| `backend::CounterOps` | crate-private |
+| `ByteVec::{appended_bytes, clear_appended, take_repr}` | crate-private behind an opaque `ByteVec` marker bound for `append` |
+| `Repr`'s operations (`from_slice`, `push`, `reserve`, …) | crate-private behind `ReprOps` |
 
 With `default-features = false`, enable the representations (`hip`, `small`,
 `tiny`) and families (`bytes`, `str`, `cstr`, `osstr`, `path`) you use: in
