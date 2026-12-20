@@ -62,7 +62,8 @@ use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;
 #[cfg(feature = "hip")]
-pub use crate::pattern::{DoubleEndedPattern, IterWrapper, Pattern, ReversePattern};
+pub use crate::pattern::IterWrapper;
+pub use crate::pattern::{DoubleEndedPattern, Pattern, ReversePattern};
 pub use crate::slice::{SliceError, SliceErrorKind};
 pub use crate::string_ops::{Drain, DrainMut};
 
@@ -776,7 +777,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// let s = HipStr::from("this is old");
     /// assert_eq!(s.replace("old", "new"), "this is new");
     /// ```
-    #[cfg(all(feature = "str", feature = "hip"))]
     #[must_use]
     pub fn replace<P: Pattern>(&self, from: P, to: &str) -> Self {
         self.replacen(from, to, usize::MAX)
@@ -802,7 +802,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// let s = HipStr::from("this is old");
     /// assert_eq!(s.replacen("is", "was", 1), "thwas is old");
     /// ```
-    #[cfg(all(feature = "str", feature = "hip"))]
     #[must_use]
     pub fn replacen<P: Pattern>(&self, from: P, to: &str, count: usize) -> Self {
         if count == 0 {

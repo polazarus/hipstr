@@ -181,6 +181,30 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Box<str>> for Hip<enc::OsStr, R> {
     }
 }
 
+impl<'a, R: crate::repr::ReprOps<'a>> From<&String> for Hip<enc::OsStr, R> {
+    /// Copies the value.
+    #[inline]
+    fn from(value: &String) -> Self {
+        Self::from(value.as_str())
+    }
+}
+
+impl<'a, R: crate::repr::ReprOps<'a>> From<&Path> for Hip<enc::OsStr, R> {
+    /// Copies the value.
+    #[inline]
+    fn from(value: &Path) -> Self {
+        Self::from(value.as_os_str())
+    }
+}
+
+impl<'a, R: crate::repr::ReprOps<'a>> From<&std::path::PathBuf> for Hip<enc::OsStr, R> {
+    /// Copies the value.
+    #[inline]
+    fn from(value: &std::path::PathBuf) -> Self {
+        Self::from(value.as_path())
+    }
+}
+
 impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, str>> for Hip<enc::OsStr, R> {
     /// Borrows `Cow::Borrowed` (copies if the representation cannot borrow).
     #[inline]

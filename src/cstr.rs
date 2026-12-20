@@ -248,6 +248,17 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<String> for Hip<enc::CStr, R> {
     }
 }
 
+#[cfg(feature = "str")]
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::CStr, R>> for alloc::string::String {
+    type Error = alloc::ffi::IntoStringError;
+
+    /// Checks UTF-8, mirroring `TryFrom<CString> for String`.
+    #[inline]
+    fn try_from(value: Hip<enc::CStr, R>) -> Result<Self, Self::Error> {
+        value.into_string()
+    }
+}
+
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::CStr, R>> for Vec<u8> {
     /// The bytes without the NUL terminator, like `CString::into_bytes`.
     #[inline]

@@ -199,7 +199,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Strings (`HipStr`, `SmallStr`, `TinyStr`) vs `String` / `str`
 
-43 deref, 77 done, 3 n/a
+41 deref, 77 done, 5 n/a
 
 | std method | status |
 |---|---|
@@ -237,9 +237,9 @@ the end: they never allocate, so most of the std API is absent by design.
 | `String::from_utf8` | done |
 | `String::from_utf8_lossy` | done |
 | `String::from_utf8_lossy_owned` | done |
-| `str::from_utf8_mut` | deref |
+| `str::from_utf8_mut` | n/a: associated function on `str` bytes; construct a mutable string via `to_mut_str` or `HipMut` |
 | `String::from_utf8_unchecked` | done |
-| `str::from_utf8_unchecked_mut` | deref |
+| `str::from_utf8_unchecked_mut` | n/a: associated function on `str` bytes; construct via `HipStr::from_utf8_unchecked` and `to_mut_str` |
 | `str::get` | deref |
 | `str::get_mut` | deref |
 | `str::get_unchecked` | deref |
@@ -329,7 +329,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## C strings (`HipCStr`, `SmallCStr`, `TinyCStr`) vs `CString` / `CStr`
 
-7 deref, 14 done, 2 n/a
+4 deref, 14 done, 5 n/a
 
 | std method | status |
 |---|---|
@@ -338,10 +338,10 @@ the end: they never allocate, so most of the std API is absent by design.
 | `CString::as_c_str` | done |
 | `CStr::as_ptr` | done |
 | `CStr::count_bytes` | deref |
-| `CStr::from_bytes_until_nul` | deref |
+| `CStr::from_bytes_until_nul` | n/a: associated function on borrowed bytes; use `CStr::from_bytes_until_nul` then `From<&CStr>` |
 | `CStr::from_bytes_with_nul` | done |
-| `CStr::from_bytes_with_nul_unchecked` | deref |
-| `CStr::from_ptr` | deref |
+| `CStr::from_bytes_with_nul_unchecked` | n/a: associated unsafe function; use `HipCStr::from_bytes_with_nul` or `from_vec_with_nul_unchecked` |
+| `CStr::from_ptr` | n/a: takes a raw pointer; use `CStr::from_ptr` then `From<&CStr>` |
 | `CString::from_raw` | n/a: takes back a pointer from `CString::into_raw`: use `CString::from_raw`, then `From<CString>` (O(1)) |
 | `CString::from_vec_unchecked` | done |
 | `CString::from_vec_with_nul` | done |
@@ -660,10 +660,10 @@ missing method here is a design consequence, not a gap.
 | family | done | deref | n/a |
 |---|---|---|---|
 | `InlineBytes` vs `Vec<u8>` / `[u8]` | 15 | 121 | 41 |
-| `InlineStr` vs `String` / `str` | 21 | 77 | 25 |
-| `InlineCStr` vs `CString` / `CStr` | 3 | 8 | 12 |
-| `InlineOsStr` vs `OsString` / `OsStr` | 6 | 10 | 15 |
-| `InlinePath` vs `PathBuf` / `Path` | 7 | 35 | 16 |
+| `InlineStr` vs `String` / `str` | 21 | 75 | 27 |
+| `InlineCStr` vs `CString` / `CStr` | 6 | 4 | 13 |
+| `InlineOsStr` vs `OsString` / `OsStr` | 7 | 9 | 15 |
+| `InlinePath` vs `PathBuf` / `Path` | 5 | 35 | 18 |
 | `InlineBStr` vs `BString` / `[u8]` | 15 | 121 | 41 |
 
 ### `InlineBytes` vs `Vec<u8>` / `[u8]`
@@ -716,6 +716,9 @@ missing method here is a design consequence, not a gap.
 
 | inherent method |
 |---|
+| `CString::as_bytes` |
+| `CString::as_bytes_with_nul` |
+| `CString::as_c_str` |
 | `CStr::as_ptr` |
 | `CStr::is_empty` |
 | `CString::new` |
@@ -724,12 +727,13 @@ missing method here is a design consequence, not a gap.
 
 | inherent method |
 |---|
+| `OsStr::as_encoded_bytes` |
+| `OsString::as_os_str` |
 | `OsString::capacity` |
 | `OsString::clear` |
 | `OsStr::is_empty` |
 | `OsStr::len` |
 | `OsString::new` |
-| `OsString::push` |
 
 ### `InlinePath` vs `PathBuf` / `Path`
 
@@ -740,8 +744,6 @@ missing method here is a design consequence, not a gap.
 | `PathBuf::clear` |
 | `Path::is_empty` |
 | `PathBuf::new` |
-| `PathBuf::pop` |
-| `PathBuf::push` |
 
 ### `InlineBStr` vs `BString` / `[u8]`
 

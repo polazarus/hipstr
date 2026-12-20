@@ -133,6 +133,25 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, OsStr>> for Hip<enc::Path, R>
     }
 }
 
+#[cfg(feature = "str")]
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for PathBuf {
+    /// Converts through `into_string`, copying unless the value uniquely owns
+    /// an adopted buffer.
+    #[inline]
+    fn from(value: Hip<Str, R>) -> Self {
+        Self::from(value.into_string())
+    }
+}
+
+impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::OsStr, R>> for PathBuf {
+    /// Converts through `into_os_string`, copying unless the value uniquely
+    /// owns an adopted buffer.
+    #[inline]
+    fn from(value: Hip<enc::OsStr, R>) -> Self {
+        Self::from(value.into_os_string())
+    }
+}
+
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::Path, R>> for OsString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
@@ -460,6 +479,22 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
         } else {
             Err(self)
         }
+    }
+}
+
+impl<'a, R: crate::repr::ReprOps<'a>> From<&String> for Hip<enc::Path, R> {
+    /// Copies the value.
+    #[inline]
+    fn from(value: &String) -> Self {
+        Self::from(value.as_str())
+    }
+}
+
+impl<'a, R: crate::repr::ReprOps<'a>> From<&OsString> for Hip<enc::Path, R> {
+    /// Copies the value.
+    #[inline]
+    fn from(value: &OsString) -> Self {
+        Self::from(value.as_os_str())
     }
 }
 

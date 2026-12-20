@@ -103,9 +103,9 @@
 //!
 //! Each family mirrors the API of its std counterpart: `Vec<u8>`, `String`,
 //! `CString`, `OsString`, `PathBuf` (and `bstr`'s `BString`). Inherent methods
-//! have the same names and signatures (`insert`, `drain`, `splice`, `retain`,
-//! `split_off`, `try_reserve`, `push` on paths, …), the borrowed type's
-//! methods are reached through `Deref`, and the std trait impls (comparisons,
+//! have the same names, with signatures adapted where ownership or storage differs
+//! (`insert`, `drain`, `splice`, `retain`, `split_off`, `try_reserve`, `push` on
+//! paths, …), the borrowed type's methods are reached through `Deref`, and the std trait impls (comparisons,
 //! `Extend`, `FromIterator`, `From`/`TryFrom`, `fmt::Write`, `io::Write`,
 //! `IntoIterator`, `Add`, …) are provided. Mutating methods are
 //! copy-on-write: a borrowed or shared value is copied first. Bytes, `str` and
@@ -242,7 +242,7 @@ pub mod inline;
 pub mod os_string;
 #[cfg(feature = "path")]
 pub mod path;
-#[cfg(all(feature = "str", feature = "hip"))]
+#[cfg(feature = "str")]
 pub mod pattern;
 mod repr;
 #[cfg(any(feature = "bytes", feature = "str", feature = "bstr"))]
@@ -298,7 +298,9 @@ compile_error!("`--cfg loom` needs the `loom` feature (`--features loom`)");
 ))]
 compile_error!("the test suite needs the default features (narrower sets are only checked)");
 
-pub use backend::{Arc, Backend, Rc, Unique};
+#[cfg(target_has_atomic = "ptr")]
+pub use backend::Arc;
+pub use backend::{Backend, Rc, Unique};
 pub use hip::Hip;
 pub use hip_mut::HipMut;
 pub use inline::{CapacityError, Inline};
@@ -341,13 +343,13 @@ pub type InlinePath = inline::InlinePath;
 macro_rules! aliases {
     ($m:ident, $wide:ident, $small:ident, $tiny:ident, $lwide:ident, $lsmall:ident, $ltiny:ident) => {
         #[doc = concat!("Thread-safe 3-word [`", stringify!($m), "::", stringify!($wide), "`] (`Arc` backend): inline, borrowed or shared; slices share the parent's buffer.")]
-        #[cfg(feature = "hip")]
+        #[cfg(all(feature = "hip", target_has_atomic = "ptr"))]
         pub type $wide<'a> = $m::$wide<'a, Arc>;
         #[doc = concat!("Thread-safe 2-word [`", stringify!($m), "::", stringify!($small), "`] (`Arc` backend): inline, borrowed or shared, no slicing.")]
-        #[cfg(feature = "small")]
+        #[cfg(all(feature = "small", target_has_atomic = "ptr"))]
         pub type $small<'a> = $m::$small<'a, Arc>;
         #[doc = concat!("Thread-safe 1-word [`", stringify!($m), "::", stringify!($tiny), "`] (`Arc` backend): inline or shared, no borrowing.")]
-        #[cfg(feature = "tiny")]
+        #[cfg(all(feature = "tiny", target_has_atomic = "ptr"))]
         pub type $tiny = $m::$tiny<Arc>;
         #[doc = concat!("Thread-local 3-word [`", stringify!($m), "::", stringify!($wide), "`] (`Rc` backend): inline, borrowed or shared; slices share the parent's buffer.")]
         #[cfg(feature = "hip")]

@@ -265,8 +265,9 @@ def future_items(fam):
                 if st is None or stable(m) or m["name"] in stable_names:
                     continue
                 inputs = m["inner"]["function"]["sig"]["inputs"]
-                mutable = bool(inputs) and inputs[0][0] == "self" and ty(inputs[0][1]).startswith("&mut ")
-                methods.setdefault(m["name"], (f"{name}::{m['name']}", mutable, st))
+                has_self = bool(inputs) and inputs[0][0] == "self"
+                mutable = has_self and ty(inputs[0][1]).startswith("&mut ")
+                methods.setdefault(m["name"], (f"{name}::{m['name']}", mutable, has_self, st))
     return methods
 
 
@@ -289,15 +290,16 @@ def std_items(fam):
                     m = idx.get(str(i))
                     if m and "function" in m["inner"] and stable(m) and m["visibility"] == "public":
                         inputs = m["inner"]["function"]["sig"]["inputs"]
-                        mutable = bool(inputs) and inputs[0][0] == "self" and ty(inputs[0][1]).startswith("&mut ")
-                        methods.setdefault(m["name"], (f"{name}::{m['name']}", mutable))
+                        has_self = bool(inputs) and inputs[0][0] == "self"
+                        mutable = has_self and ty(inputs[0][1]).startswith("&mut ")
+                        methods.setdefault(m["name"], (f"{name}::{m['name']}", mutable, has_self))
             elif stable(impl):
                 tr = ty({"resolved_path": im["trait"]})
                 f = ty(im["for"])
                 traits.setdefault(f"impl {tr} for {f}", name)
     if fam in ("bytes", "bstr"):
         for name, mutable in ALLOC_SLICE_METHODS.items():
-            methods.setdefault(name, (f"[u8]::{name}", mutable))
+            methods.setdefault(name, (f"[u8]::{name}", mutable, True))
     return methods, traits
 
 
@@ -352,10 +354,22 @@ def inline_items():
         }
         if not names:
             continue
-        rendered = json.dumps(im["for"])
-        encodings = [enc for enc in HIP.values() if enc in rendered]
-        if encodings:
-            per.setdefault(encodings[0], set()).update(names)
+        rendered = ty(im["for"])
+        arg = rendered[len("Inline<"):].split(",")[0].strip() if rendered.startswith("Inline<") else ""
+        if arg in HIP.values():
+            per.setdefault(arg, set()).update(names)
+            continue
+        bounds = set()
+        for param in im.get("generics", {}).get("params", []):
+            kind = param.get("kind", {}).get("type")
+            if kind:
+                for bound in kind.get("bounds", []):
+                    tb = bound.get("trait_bound")
+                    if tb:
+                        bounds.add(tb["trait"]["path"].split("::")[-1])
+        if "Unconstrained" in bounds:
+            for enc in ("Bytes", "BStr"):
+                per.setdefault(enc, set()).update(names)
         else:
             generic |= names
     return {enc: generic | per.get(enc, set()) for enc in HIP.values()}
@@ -368,10 +382,10 @@ def inline_statuses():
         smethods, _ = std_items(fam)
         have = methods.get(enc, set())
         borrowed = FAMILIES[fam][1][1]
-        for name, (where, mutable) in sorted(smethods.items()):
+        for name, (where, mutable, has_self) in sorted(smethods.items()):
             if name in have:
                 st = "done"
-            elif where.startswith(borrowed + "::") and (not mutable or fam in DEREF_MUT):
+            elif where.startswith(borrowed + "::") and has_self and (not mutable or fam in DEREF_MUT):
                 st = "deref"
             else:
                 st = "n/a: " + INLINE_REASON
@@ -391,12 +405,12 @@ def statuses():
         have = methods.get(enc, set()) | methods.get("E", set())
         na = ledger.get(fam, {}).get("n/a", {})
         borrowed = FAMILIES[fam][1][1]
-        for name, (where, mutable) in sorted(smethods.items()):
+        for name, (where, mutable, has_self) in sorted(smethods.items()):
             if name in have:
                 st = "done"
-            elif where.startswith(borrowed + "::") and not mutable:
+            elif where.startswith(borrowed + "::") and has_self and not mutable:
                 st = "deref"  # reached through `Deref<Target = borrowed>`
-            elif where.startswith(borrowed + "::") and fam in DEREF_MUT:
+            elif where.startswith(borrowed + "::") and has_self and fam in DEREF_MUT:
                 st = "deref"  # reached through `DerefMut` (copy-on-write)
             elif name in na:
                 st = "n/a: " + na[name]
@@ -513,10 +527,10 @@ def render_future():
         have = methods.get(enc, set()) | methods.get("E", set())
         borrowed = FAMILIES[fam][1][1]
         rows = []
-        for name, (where, mutable, st) in sorted(future_items(fam).items()):
+        for name, (where, mutable, has_self, st) in sorted(future_items(fam).items()):
             if name in have:
                 status = "done"
-            elif where.startswith(borrowed + "::") and (not mutable or fam in DEREF_MUT):
+            elif where.startswith(borrowed + "::") and has_self and (not mutable or fam in DEREF_MUT):
                 status = "via deref"
             else:
                 status = "candidate"

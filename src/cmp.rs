@@ -155,7 +155,7 @@ macro_rules! families {
 // ----- bytes -----
 
 with_std! { "bytes" Bytes as [u8]:
-    [] [u8], [] &[u8], [const L: usize] [u8; L], [const L: usize] &[u8; L],
+    [] [u8], [] &[u8], [] &mut [u8], [const L: usize] [u8; L], [const L: usize] &[u8; L],
     [] Vec<u8>, [] &Vec<u8>, [] Box<[u8]>, [] &Box<[u8]>, [] Cow<'_, [u8]>, [] &Cow<'_, [u8]>,
 }
 
@@ -219,6 +219,7 @@ with_std! { "path" Path as std::path::Path:
     [] std::path::Path, [] &std::path::Path, [] std::path::PathBuf, [] &std::path::PathBuf,
     [] Box<std::path::Path>, [] &Box<std::path::Path>,
     [] Cow<'_, std::path::Path>, [] &Cow<'_, std::path::Path>,
+    [] str, [] &str, [] String, [] &String,
     // OS strings compare as paths, as std does
     [] std::ffi::OsStr, [] &std::ffi::OsStr, [] std::ffi::OsString, [] &std::ffi::OsString,
     [] Cow<'_, std::ffi::OsStr>, [] &Cow<'_, std::ffi::OsStr>,

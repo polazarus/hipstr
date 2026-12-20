@@ -1,10 +1,10 @@
 //! Patterns for the splitting, matching and trimming methods of
-//! [`HipStr`](crate::HipStr), which return shared slices (`HipStr`s) rather
+//! `HipStr`, which return shared slices (`HipStr`s) rather
 //! than `&str`s.
 //!
 //! [`Pattern`] mirrors the patterns of `str`'s methods: it is implemented for
-//! `char`, `&str`, `&&str`, `&String`, `&[char]`, `&[char; N]` and
-//! `FnMut(char) -> bool` closures, each delegating to the matching `str`
+//! `char`, `&str`, `&&str`, `&String`, `&[char]`, `&[char; N]`, `[char; N]`
+//! and `FnMut(char) -> bool` closures, each delegating to the matching `str`
 //! method.
 //!
 //! The methods that only report a position or a `&str` (`find`, `contains`,
@@ -63,11 +63,15 @@
 
 use alloc::string::String;
 
+#[cfg(feature = "hip")]
 use super::backend::Backend;
+#[cfg(feature = "hip")]
 use super::str::HipStr;
 
+#[cfg(feature = "hip")]
 /// Turns a piece returned by a pattern (a `&str`, or an index and a `&str`)
 /// into a slice of the source `HipStr` (internal to the pattern iterators).
+#[cfg(feature = "hip")]
 #[doc(hidden)]
 pub trait Adopt<'borrow, B>: sealed::Adopt
 where
@@ -93,8 +97,10 @@ mod sealed {
     pub trait Adopt {}
 }
 
+#[cfg(feature = "hip")]
 impl sealed::Adopt for &str {}
 
+#[cfg(feature = "hip")]
 impl<'borrow, B: Backend> Adopt<'borrow, B> for &str {
     type Output = HipStr<'borrow, B>;
     #[inline]
@@ -104,8 +110,10 @@ impl<'borrow, B: Backend> Adopt<'borrow, B> for &str {
     }
 }
 
+#[cfg(feature = "hip")]
 impl sealed::Adopt for (usize, &str) {}
 
+#[cfg(feature = "hip")]
 impl<'borrow, B: Backend> Adopt<'borrow, B> for (usize, &str) {
     type Output = (usize, HipStr<'borrow, B>);
     #[inline]
@@ -115,6 +123,7 @@ impl<'borrow, B: Backend> Adopt<'borrow, B> for (usize, &str) {
     }
 }
 
+#[cfg(feature = "hip")]
 /// Iterator over the pieces of a [`HipStr`](crate::HipStr) found by a
 /// [`Pattern`] (or by a `str` method), as shared slices.
 ///
@@ -139,6 +148,7 @@ impl<'borrow, B: Backend> Adopt<'borrow, B> for (usize, &str) {
 /// let first = path.split('/').next().unwrap();
 /// assert_eq!(first.as_ptr(), path.as_ptr());
 /// ```
+#[cfg(feature = "hip")]
 #[must_use]
 pub struct IterWrapper<'haystack, 'borrow, B, I>
 where
@@ -148,6 +158,7 @@ where
     inner: I,
 }
 
+#[cfg(feature = "hip")]
 impl<B, I: Clone> Clone for IterWrapper<'_, '_, B, I>
 where
     B: Backend,
@@ -160,6 +171,7 @@ where
     }
 }
 
+#[cfg(feature = "hip")]
 impl<'haystack, 'borrow, B, I> IterWrapper<'haystack, 'borrow, B, I>
 where
     B: Backend,
@@ -169,6 +181,7 @@ where
     }
 }
 
+#[cfg(feature = "hip")]
 impl<'borrow, B, S> Iterator for IterWrapper<'_, 'borrow, B, S>
 where
     B: Backend,
@@ -187,6 +200,7 @@ where
     }
 }
 
+#[cfg(feature = "hip")]
 impl<'borrow, B, S> DoubleEndedIterator for IterWrapper<'_, 'borrow, B, S>
 where
     B: Backend,
@@ -204,7 +218,8 @@ where
 }
 
 /// A pattern for the splitting, matching and trimming methods of
-/// [`HipStr`](crate::HipStr) (see the [module](self) documentation).
+/// `HipStr` (see the [module](self) documentation; the splitting methods on
+/// `HipStr` require the `hip` feature).
 pub trait Pattern: Sized + sealed::Pattern {
     /// The iterator of [`split`](Self::split).
     type Split<'a>;
@@ -286,11 +301,12 @@ pub trait ReversePattern: Pattern {
 }
 
 /// A [`ReversePattern`] that can search from both ends at once, for
-/// [`HipStr::trim_matches`].
+/// `HipStr::trim_matches`.
 ///
-/// Only `char`, `&[char]` and `FnMut(char) -> bool` closures implement it
-/// (std's double-ended searchers): `s.trim_matches("--")` does not compile,
-/// `s.trim_matches('-')` and `s.trim_matches(&['-', '_'][..])` do.
+/// Only `char`, `&[char]`, `&[char; N]`, `[char; N]` and `FnMut(char) -> bool`
+/// closures implement it (std's double-ended searchers): `s.trim_matches("--")`
+/// does not compile, `s.trim_matches('-')` and `s.trim_matches(&['-', '_'][..])`
+/// do.
 pub trait DoubleEndedPattern: ReversePattern {
     /// Like [`str::trim_matches`].
     fn trim_matches(self, s: &str) -> &str;
@@ -424,4 +440,27 @@ impl_pat!(reverse <'a> <> <> for &'a String);
 impl_pat!(double_ended for char);
 impl_pat!(double_ended <'a> <> <> for &'a [char]);
 impl_pat!(double_ended <'a> <F> <> for F where F: (FnMut(char) -> bool) + Sized);
-impl_pat!(reverse <'a> <> <const N: usize> for &'a [char; N]);
+impl_pat!(double_ended <'a> <> <const N: usize> for &'a [char; N]);
+impl_pat!(double_ended <> <> <const N: usize> for [char; N]);
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use crate::HipStr;
+
+    /// Array-of-char patterns work both by value and by reference, and are
+    /// double-ended like std's.
+    #[test]
+    fn char_array_patterns() {
+        let s = HipStr::from("a,b;c");
+        let parts: Vec<HipStr> = s.split([',', ';']).collect();
+        assert_eq!(parts, ["a", "b", "c"]);
+        let parts: Vec<HipStr> = s.split(&[',', ';']).collect();
+        assert_eq!(parts, ["a", "b", "c"]);
+
+        let t = HipStr::from("--x__");
+        assert_eq!(t.trim_matches(['-', '_']), "x");
+        assert_eq!(t.trim_matches(&['-', '_']), "x");
+    }
+}
