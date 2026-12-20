@@ -625,7 +625,7 @@ fn str_patterns_share_storage() {
 }
 
 /// Reference counting across threads, for every size. Run under loom with
-/// `RUSTFLAGS="--cfg loom" cargo test --release loom`.
+/// `RUSTFLAGS="--cfg loom" cargo test --release --all-features --features loom loom`.
 #[cfg(any(all(loom, feature = "loom"), feature = "std"))]
 mod loom_threads {
     #[cfg(not(all(loom, feature = "loom")))]
@@ -692,6 +692,53 @@ mod loom_threads {
     threads_suite!(hip_str, HipStr<'static>, as_mut_str);
     threads_suite!(small_str, SmallStr<'static>, as_mut_str);
     threads_suite!(tiny_str, TinyStr, as_mut_str);
+
+    #[test]
+    fn loom_shared_to_tiny_conversion() {
+        model(|| {
+            let s: HipStr<'static> = HipStr::from(LONG);
+            let reader = s.clone();
+            let t = thread::spawn(move || {
+                assert_eq!(reader, LONG);
+                drop(reader);
+            });
+            let tiny: TinyStr = (&s).to_converted();
+            assert_eq!(tiny, LONG);
+            drop(s);
+            t.join().unwrap();
+            assert_eq!(tiny, LONG);
+        });
+    }
+
+    #[test]
+    fn loom_cow_unshare_vs_clone_drop() {
+        model(|| {
+            let s: HipStr<'static> = HipStr::from(LONG);
+            let keep = s.clone();
+            let t = thread::spawn(move || drop(keep));
+            let mut s = s;
+            s.push('!');
+            assert_eq!(s, alloc::format!("{LONG}!"));
+            t.join().unwrap();
+        });
+    }
+
+    #[test]
+    fn loom_shared_append_to_empty_tiny() {
+        model(|| {
+            let mut source: HipBytes<'static> = HipBytes::from(LONG.as_bytes());
+            let reader = source.clone();
+            let t = thread::spawn(move || {
+                assert_eq!(reader.into_vec(), LONG.as_bytes());
+            });
+            let mut target: TinyBytes = TinyBytes::default();
+            target.append(&mut source);
+            assert_eq!(target, LONG.as_bytes());
+            assert!(source.is_empty());
+            t.join().unwrap();
+            assert_eq!(target, LONG.as_bytes());
+        });
+    }
 }
 
 /// Conversion and comparison glue, family by family (one call per impl).

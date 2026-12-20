@@ -2,12 +2,11 @@ name: analysis
 
 on:
   push:
-    branches: ["main", "ng"]
+    branches: ["main", "ng", "release-*"]
     paths-ignore: &paths-ignore
       - "**.md"
       - ".plans/**"
       - "LICENSE*"
-      - "compat/**"
   # every pull request, stacked ones included
   pull_request:
     paths-ignore: *paths-ignore

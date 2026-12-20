@@ -65,13 +65,133 @@
 //! check::<hipstr::LocalTinyBytes>();
 //! ```
 //!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalHipCStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalHipCStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalSmallCStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalSmallCStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalTinyCStr>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalTinyCStr>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalHipOsStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalHipOsStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalSmallOsStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalSmallOsStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalTinyOsStr>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalTinyOsStr>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalHipPath<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalHipPath<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalSmallPath<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalSmallPath<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalTinyPath>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalTinyPath>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalHipBStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalHipBStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalSmallBStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalSmallBStr<'static>>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Send>() {}
+//! check::<hipstr::LocalTinyBStr>();
+//! ```
+//!
+//! ```compile_fail,E0277
+//! fn check<T: Sync>() {}
+//! check::<hipstr::LocalTinyBStr>();
+//! ```
+//!
 //! The thread-safe (`Arc`) and unique backends are `Send` and `Sync` (see the
 //! unit test below).
 
 #[cfg(test)]
 mod tests {
     use crate::backend::{Arc, Unique};
-    use crate::{bytes, str};
+    use crate::{bytes, cstr, os_string, path, str};
 
     const fn send_sync<T: Send + Sync>() {}
 
@@ -87,5 +207,25 @@ mod tests {
         send_sync::<str::SmallStr<'static, Unique>>();
         send_sync::<str::TinyStr<Unique>>();
         send_sync::<bytes::TinyBytes<Unique>>();
+        send_sync::<cstr::HipCStr<'static, Arc>>();
+        send_sync::<cstr::SmallCStr<'static, Arc>>();
+        send_sync::<cstr::TinyCStr<Arc>>();
+        send_sync::<os_string::HipOsStr<'static, Arc>>();
+        send_sync::<os_string::SmallOsStr<'static, Arc>>();
+        send_sync::<os_string::TinyOsStr<Arc>>();
+        send_sync::<path::HipPath<'static, Arc>>();
+        send_sync::<path::SmallPath<'static, Arc>>();
+        send_sync::<path::TinyPath<Arc>>();
+        send_sync::<cstr::HipCStr<'static, Unique>>();
+        send_sync::<os_string::HipOsStr<'static, Unique>>();
+        send_sync::<path::HipPath<'static, Unique>>();
+        #[cfg(feature = "bstr")]
+        {
+            use crate::bstr;
+            send_sync::<bstr::HipBStr<'static, Arc>>();
+            send_sync::<bstr::SmallBStr<'static, Arc>>();
+            send_sync::<bstr::TinyBStr<Arc>>();
+            send_sync::<bstr::HipBStr<'static, Unique>>();
+        }
     }
 }

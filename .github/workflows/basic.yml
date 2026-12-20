@@ -2,7 +2,7 @@ name: basic
 
 on:
   push:
-    branches: ["main", "ng"]
+    branches: ["main", "ng", "release-*"]
     paths-ignore: &paths-ignore
       - "**.md"
       - ".plans/**"
@@ -117,6 +117,8 @@ jobs:
 
       - name: Run test and collect coverage
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
+        env:
+          RUSTFLAGS: "--cfg coverage_nightly"
         run: >
           cargo llvm-cov
           --locked
@@ -127,7 +129,7 @@ jobs:
       - name: Run test and collect coverage (loom)
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'nightly'
         env:
-          RUSTFLAGS: "--cfg loom"
+          RUSTFLAGS: "--cfg coverage_nightly --cfg loom"
         run: >
           cargo llvm-cov
           --locked
@@ -269,5 +271,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check whether this is a pre-release
+        id: version
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          case "$version" in
+            *-*) echo "skip=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "skip=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       - name: Check semver
+        if: steps.version.outputs.skip != 'true'
         uses: obi1kenobi/cargo-semver-checks-action@v2

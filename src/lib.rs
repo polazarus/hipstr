@@ -169,8 +169,8 @@
 //!   `SmallBStr` and `TinyBStr` byte strings, which dereference to
 //!   `bstr::BStr`
 //! * `loom`: testing only, for the [loom](https://docs.rs/loom) tests, run
-//!   with `RUSTFLAGS="--cfg loom"`; without that flag it has no effect and
-//!   builds nothing
+//!   with `RUSTFLAGS="--cfg loom" cargo test --release --all-features --features loom loom`;
+//!   without that flag it has no effect and builds nothing
 //!
 #![doc = crate::doc_links::hip_str!()]
 #![doc = crate::doc_links::hip_bytes!()]
