@@ -19,7 +19,7 @@ mod tests;
 /// WTF-8 (the encoding of Windows OS strings) helpers; compiled for tests on
 /// every platform.
 #[cfg(any(windows, test))]
-mod wtf8 {
+pub(crate) mod wtf8 {
     /// The surrogate encoded by the 3 bytes `b` (`ED A0..BF 80..BF`), if any.
     fn surrogate(b: &[u8; 3]) -> Option<u32> {
         match *b {
