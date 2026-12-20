@@ -3,10 +3,12 @@
 //!
 //! Mutating methods copy borrowed or shared values first (copy-on-write).
 //! Methods that may leave the content unchanged (`retain`, `dedup`, …) keep
-//! borrowed or shared values as they are when nothing is removed. `pop_if` is
-//! the exception: its predicate receives `&mut` and may modify the last byte
-//! even when it returns `false`, so a borrowed or shared value is copied before
-//! calling it.
+//! borrowed or shared values as they are when nothing is removed. `pop_if`
+//! runs its predicate on a local copy of the last byte: if the predicate
+//! accepts, the byte is removed (or the mutation returned) without copying;
+//! if it rejects without modifying the byte, the value is untouched; only a
+//! rejected predicate that modified the byte copies a borrowed or shared
+//! value to keep the modification, as `Vec::pop_if` does.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -994,14 +996,21 @@ pub(crate) mod ops {
         if len == 0 {
             return None;
         }
-        // SAFETY: no invariant
-        let last = &mut unsafe { b.bytes_mut() }[len - 1];
-        if predicate(last) {
-            let value = *last;
+        let original = b.bytes()[len - 1];
+        let mut candidate = original;
+        let take = predicate(&mut candidate);
+        if take {
+            // The removed byte (with any mutation made by the predicate) is
+            // returned; shrinking the view needs no mutable access/copy.
             // SAFETY: no invariant
             unsafe { b.truncate_bytes(len - 1) };
-            Some(value)
+            Some(candidate)
+        } else if candidate == original {
+            None
         } else {
+            // Keep the mutation, copying first only if borrowed or shared.
+            // SAFETY: no invariant
+            unsafe { b.bytes_mut()[len - 1] = candidate };
             None
         }
     }

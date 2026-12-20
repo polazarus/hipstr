@@ -835,6 +835,66 @@ mod glue {
     }
 
     #[test]
+    fn bytes_pop_if_cow_and_mutations() {
+        let data = b"abc";
+        let mut borrowed = HipBytes::borrowed(data);
+        assert_eq!(borrowed.pop_if(|b| *b == b'c'), Some(b'c'));
+        assert!(borrowed.is_borrowed());
+        assert_eq!(borrowed, b"ab");
+
+        let mut borrowed = HipBytes::borrowed(data);
+        assert_eq!(borrowed.pop_if(|_| false), None);
+        assert!(borrowed.is_borrowed(), "no copy when nothing changes");
+
+        let mut borrowed = HipBytes::borrowed(data);
+        let mut seen = 0u8;
+        assert_eq!(
+            borrowed.pop_if(|b| {
+                seen = *b;
+                *b = b'z';
+                false
+            }),
+            None
+        );
+        assert_eq!(seen, b'c');
+        assert_eq!(borrowed, b"abz");
+        assert!(!borrowed.is_borrowed(), "retained mutation copied");
+        assert_eq!(data, b"abc");
+
+        // Shared heap value: rejecting unchanged leaves it shared; accepting
+        // returns the (possibly mutated) byte without copying the buffer.
+        let long = LONG.as_bytes();
+        let mut shared = HipBytes::from(long);
+        let keep = shared.clone();
+        let ptr = shared.as_ptr();
+        assert_eq!(
+            shared.pop_if(|b| {
+                *b = b'Z';
+                true
+            }),
+            Some(b'Z')
+        );
+        assert_eq!(shared.as_slice(), &long[..long.len() - 1]);
+        assert_eq!(shared.as_ptr(), ptr);
+        assert_eq!(keep.as_slice(), long, "other handle untouched");
+
+        let mut shared = HipBytes::from(long);
+        let keep = shared.clone();
+        assert_eq!(
+            shared.pop_if(|b| {
+                *b = b'!';
+                false
+            }),
+            None
+        );
+        let mut expected = long.to_vec();
+        *expected.last_mut().unwrap() = b'!';
+        assert_eq!(shared.as_slice(), expected.as_slice());
+        assert_ne!(shared.as_ptr(), keep.as_ptr(), "copy-on-write on mutation");
+        assert_eq!(keep.as_slice(), long);
+    }
+
+    #[test]
     fn cstr_glue() {
         let c = HipCStr::try_from(String::from(LONG)).unwrap();
         assert_eq!(c.len(), LONG.len());
