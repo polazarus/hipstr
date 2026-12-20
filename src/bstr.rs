@@ -145,15 +145,18 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
     ///
     /// # Errors
     ///
-    /// Returns `Err(self)` if the bytes are not valid UTF-8.
+    /// Returns a [`ConvertError`](crate::ConvertError) with the original byte
+    /// string (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
+    /// (`reason`) if the bytes are not valid UTF-8.
     #[cfg(feature = "str")]
-    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
-        if core::str::from_utf8(self.bytes()).is_ok() {
-            // SAFETY: checked UTF-8
-            Ok(unsafe { Hip::from_repr(self.into_repr()) })
-        } else {
-            Err(self)
+    pub fn into_str(
+        self,
+    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
+        if let Err(reason) = core::str::from_utf8(self.bytes()) {
+            return Err(crate::convert::ConvertError::new(self, reason));
         }
+        // SAFETY: checked UTF-8
+        Ok(unsafe { Hip::from_repr(self.into_repr()) })
     }
 
     /// Mutable access without copying, if inline or uniquely owned.
@@ -465,7 +468,9 @@ mod tests {
         assert_eq!(HipBStr::from(s).as_ptr(), ptr);
         drop(byt);
         assert_eq!(b.into_bstring().as_ptr(), ptr);
-        assert!(HipBStr::from(b"\xff".as_slice()).into_str().is_err());
+        let err = HipBStr::from(b"\xff".as_slice()).into_str().unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 0);
+        assert_eq!(err.into_source().as_bytes(), b"\xff");
     }
 
     #[test]

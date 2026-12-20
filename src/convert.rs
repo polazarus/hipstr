@@ -124,12 +124,29 @@ impl<S, W> ConvertError<S, W> {
         self.source
     }
 
+    /// The reason the conversion failed.
+    #[inline]
+    #[must_use]
+    pub fn into_reason(self) -> W {
+        self.reason
+    }
+
     /// The value and the reason, when both are needed (otherwise prefer
-    /// [`into_source`](Self::into_source) or [`reason`](Self::reason)).
+    /// [`into_source`](Self::into_source) or [`into_reason`](Self::into_reason)).
     #[inline]
     #[must_use]
     pub fn into_parts(self) -> (S, W) {
         (self.source, self.reason)
+    }
+
+    /// Keeps the value and transforms the reason.
+    ///
+    /// Useful to wrap a conversion error in a more specific error type
+    /// without losing the value that failed to convert.
+    #[inline]
+    #[must_use]
+    pub fn map_reason<W2>(self, f: impl FnOnce(W) -> W2) -> ConvertError<S, W2> {
+        ConvertError::new(self.source, f(self.reason))
     }
 }
 

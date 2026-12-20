@@ -608,9 +608,11 @@ fn test_from_utf8() {
     let err = H::from_utf8(bytes.clone()).unwrap_err();
     assert!(ptr::eq(err.as_bytes(), bytes.as_slice()));
     assert_eq!(err.utf8_error().valid_up_to(), 3);
+    assert_eq!(err.reason().valid_up_to(), 3);
+    assert!(ptr::eq(err.as_source().as_ptr(), bytes.as_ptr()));
     assert_eq!(
         format!("{err:?}"),
-        "FromUtf8Error { bytes: [97, 98, 99, 128], error: Utf8Error { valid_up_to: 3, error_len: Some(1) } }"
+        "ConvertError { reason: Utf8Error { valid_up_to: 3, error_len: Some(1) }, .. }"
     );
     assert_eq!(
         format!("{err}"),

@@ -465,7 +465,9 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     ///
     /// # Errors
     ///
-    /// If it contains invalid Unicode data, ownership of the original `HipPath` is returned.
+    /// Returns a [`ConvertError`](crate::ConvertError) with the original
+    /// `HipPath` (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
+    /// (`reason`) if it contains invalid Unicode data.
     ///
     /// # Examples
     ///
@@ -476,13 +478,14 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     /// assert_eq!(s, Ok(HipStr::from("foo")));
     /// ```
     #[cfg(feature = "str")]
-    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
-        if self.as_path().to_str().is_some() {
-            // SAFETY: checked UTF-8
-            Ok(unsafe { Hip::from_repr(self.into_repr()) })
-        } else {
-            Err(self)
+    pub fn into_str(
+        self,
+    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
+        if let Err(reason) = core::str::from_utf8(self.as_os_str().as_encoded_bytes()) {
+            return Err(crate::convert::ConvertError::new(self, reason));
         }
+        // SAFETY: checked UTF-8
+        Ok(unsafe { Hip::from_repr(self.into_repr()) })
     }
 }
 

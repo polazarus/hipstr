@@ -12,8 +12,23 @@ Notable changes only.
 - conversions and trait impls using `alloc::sync::Arc` are gated on
   pointer-width atomics, fixing the `thumbv6m-none-eabi` no-atomics check.
 
+### Added
+
+- `ConvertError::into_reason` and `ConvertError::map_reason` for taking or
+  transforming the failure reason while keeping the value.
+
 ### Changed
 
+- **breaking**: error unification around `ConvertError`. `FromUtf8Error<R>` is
+  now a type alias for `ConvertError<HipBytes, Utf8Error>` (keeping the
+  `as_bytes`, `into_bytes` and `utf8_error` convenience methods);
+  `TryFrom<HipBytes> for String` and `TryFrom<HipCStr> for String` return
+  `ConvertError<Source, Utf8Error>` instead of `Utf8Error` and
+  `IntoStringError`; and `into_str` on `HipBStr`, `HipCStr`, `HipOsStr` and
+  `HipPath` returns `ConvertError<Self, Utf8Error>` instead of
+  `Result<_, Self>`. Use `into_source()`/`reason()` (or `as_source()`/`map_reason`)
+  to recover the original value and the UTF-8 error. `HipCStr::into_string`
+  keeps std's `IntoStringError`, mirroring `CString::into_string`.
 - **breaking**: the representation types `Wide`, `Small` and `Tiny` are public,
   while the `Repr` operations moved to a crate-private supertrait (`ReprOps`);
   the public `Repr` trait carries only associated types and constants.

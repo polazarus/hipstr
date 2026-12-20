@@ -230,7 +230,7 @@ macro_rules! impl_const_str {
                 match core::str::from_utf8(bytes.repr().as_slice()) {
                     // SAFETY: checked
                     Ok(_) => Ok(unsafe { Self::from_utf8_unchecked(bytes) }),
-                    Err(error) => Err(FromUtf8Error { bytes, error }),
+                    Err(reason) => Err(crate::convert::ConvertError::new(bytes, reason)),
                 }
             }
 
@@ -1088,15 +1088,21 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u
 
 #[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<Bytes, R>> for String {
-    type Error = Utf8Error;
+    type Error = crate::convert::ConvertError<Hip<Bytes, R>, Utf8Error>;
 
     /// Checks the bytes are UTF-8, then reuses the buffer (see
     /// `TryFrom<Vec<u8>> for String`; the hipstr-to-hipstr form is
     /// `TryFrom<HipBytes> for HipStr`).
+    ///
+    /// On failure, the [`ConvertError`](crate::ConvertError) gives the
+    /// original `HipBytes` back (`into_source`) and the [`Utf8Error`]
+    /// (`reason`).
     #[inline]
     fn try_from(value: Hip<Bytes, R>) -> Result<Self, Self::Error> {
         // checked before taking the vector, which may copy
-        core::str::from_utf8(value.as_inner())?;
+        if let Err(reason) = core::str::from_utf8(value.as_inner()) {
+            return Err(crate::convert::ConvertError::new(value, reason));
+        }
         // SAFETY: just checked
         Ok(unsafe { Self::from_utf8_unchecked(value.into_vec()) })
     }
@@ -1159,25 +1165,26 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromIterator<char> for Hip<Str, R> {
     any(feature = "hip", feature = "small", feature = "tiny"),
     doc = "Error of [`Hip::<Str, _>::from_utf8`], giving the bytes back.\n\
            \n\
-           The conversion APIs use other error shapes: [`Hip::try_convert`]\n\
-           and `TryFrom<HipBytes>` return `ConvertError<HipBytes, Utf8Error>`, while\n\
-           `TryFrom<Vec<u8>>` uses std's `FromUtf8Error`."
+           This is a type alias for [`ConvertError`](crate::ConvertError)\n\
+           specialized to `HipBytes` and [`Utf8Error`], with the `as_bytes`,\n\
+           `into_bytes` and `utf8_error` convenience methods. [`Hip::try_convert`]\n\
+           and `TryFrom<HipBytes>` return the same type; `TryFrom<Vec<u8>>` uses\n\
+           std's `FromUtf8Error`."
 )]
 #[cfg_attr(
     not(any(feature = "hip", feature = "small", feature = "tiny")),
     doc = "Error of `Hip::<Str, _>::from_utf8`, giving the bytes back.\n\
            \n\
-           The conversion APIs use other error shapes: `Hip::try_convert`\n\
-           and `TryFrom<HipBytes>` return `ConvertError<HipBytes, Utf8Error>`, while\n\
-           `TryFrom<Vec<u8>>` uses std's `FromUtf8Error`."
+           This is a type alias for [`ConvertError`](crate::ConvertError)\n\
+           specialized to `HipBytes` and [`Utf8Error`], with the `as_bytes`,\n\
+           `into_bytes` and `utf8_error` convenience methods. `Hip::try_convert`\n\
+           and `TryFrom<HipBytes>` return the same type; `TryFrom<Vec<u8>>` uses\n\
+           std's `FromUtf8Error`."
 )]
-pub struct FromUtf8Error<R> {
-    bytes: Hip<Bytes, R>,
-    error: Utf8Error,
-}
+pub type FromUtf8Error<R> = crate::convert::ConvertError<Hip<Bytes, R>, Utf8Error>;
 
 #[cfg(feature = "bytes")]
-impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
+impl<'a, R: crate::repr::ReprOps<'a>> crate::convert::ConvertError<Hip<Bytes, R>, Utf8Error> {
     /// Returns a slice of [`u8`]s bytes that were attempted to convert to a `HipStr`.
     ///
     /// # Examples
@@ -1196,7 +1203,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
     #[inline]
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
-        self.bytes.as_inner()
+        self.as_source().as_inner()
     }
 
     /// Gives the rejected bytes back, without copying them.
@@ -1213,7 +1220,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
     #[inline]
     #[must_use]
     pub fn into_bytes(self) -> Hip<Bytes, R> {
-        self.bytes
+        self.into_source()
     }
 
     /// Fetch a `Utf8Error` to get more details about the conversion failure.
@@ -1243,47 +1250,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
     #[inline]
     #[must_use]
     pub const fn utf8_error(&self) -> Utf8Error {
-        self.error
+        *self.reason()
     }
 }
-
-#[cfg(feature = "bytes")]
-impl<'a, R: crate::repr::ReprOps<'a>> fmt::Debug for FromUtf8Error<R> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FromUtf8Error")
-            .field("bytes", &self.bytes)
-            .field("error", &self.error)
-            .finish()
-    }
-}
-
-#[cfg(feature = "bytes")]
-impl<'a, R: crate::repr::ReprOps<'a>> Clone for FromUtf8Error<R> {
-    fn clone(&self) -> Self {
-        Self {
-            bytes: self.bytes.clone(),
-            error: self.error,
-        }
-    }
-}
-
-#[cfg(feature = "bytes")]
-impl<'a, R: crate::repr::ReprOps<'a>> PartialEq for FromUtf8Error<R> {
-    fn eq(&self, other: &Self) -> bool {
-        self.bytes == other.bytes && self.error == other.error
-    }
-}
-
-#[cfg(feature = "bytes")]
-impl<'a, R: crate::repr::ReprOps<'a>> Eq for FromUtf8Error<R> {}
-
-#[cfg(feature = "bytes")]
-impl<R> fmt::Display for FromUtf8Error<R> {
-    #[inline]
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.error.fmt(f)
-    }
-}
-
-#[cfg(feature = "bytes")]
-impl<'a, R: crate::repr::ReprOps<'a>> core::error::Error for FromUtf8Error<R> {}

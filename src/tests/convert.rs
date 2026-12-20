@@ -430,6 +430,10 @@ fn error_formatting() {
     assert!(e.source().is_some());
     let (value, _) = e.clone().into_parts();
     assert_eq!(value.as_slice(), b"\xff");
+    let mapped = e.clone().map_reason(|reason| reason.valid_up_to());
+    assert_eq!(mapped.reason(), &0);
+    assert_eq!(mapped.as_source().as_slice(), b"\xff");
+    assert_eq!(e.clone().into_reason().valid_up_to(), 0);
 
     let nul = HipCStr::try_from(W::from(&b"a\0"[..])).unwrap_err();
     assert_eq!(format!("{nul}"), "interior NUL byte at position 1");

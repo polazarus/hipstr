@@ -198,17 +198,20 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
     ///
     /// # Errors
     ///
-    /// Returns `Err(self)` if the C string is not valid UTF-8.
+    /// Returns a [`ConvertError`](crate::ConvertError) with the original C
+    /// string (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
+    /// (`reason`) if it is not valid UTF-8.
     #[cfg(feature = "str")]
-    pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
-        if self.as_inner().to_str().is_ok() {
-            let mut repr = self.into_repr();
-            repr.pop();
-            // SAFETY: checked UTF-8, terminator removed
-            Ok(unsafe { Hip::from_repr(repr) })
-        } else {
-            Err(self)
+    pub fn into_str(
+        self,
+    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
+        if let Err(reason) = self.as_inner().to_str() {
+            return Err(crate::convert::ConvertError::new(self, reason));
         }
+        let mut repr = self.into_repr();
+        repr.pop();
+        // SAFETY: checked UTF-8, terminator removed
+        Ok(unsafe { Hip::from_repr(repr) })
     }
 }
 
@@ -263,12 +266,22 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<String> for Hip<enc::CStr, R> {
 
 #[cfg(feature = "str")]
 impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::CStr, R>> for alloc::string::String {
-    type Error = alloc::ffi::IntoStringError;
+    type Error = crate::convert::ConvertError<Hip<enc::CStr, R>, core::str::Utf8Error>;
 
-    /// Checks UTF-8, mirroring `TryFrom<CString> for String`.
+    /// Checks UTF-8 and hands back the original C string on failure, unlike
+    /// `TryFrom<CString> for String` (whose error hands back a `CString`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConvertError`](crate::ConvertError) with the original C
+    /// string (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
+    /// (`reason`) if the bytes are not valid UTF-8.
     #[inline]
     fn try_from(value: Hip<enc::CStr, R>) -> Result<Self, Self::Error> {
-        value.into_string()
+        if let Err(reason) = value.as_inner().to_str() {
+            return Err(crate::convert::ConvertError::new(value, reason));
+        }
+        Ok(value.into_c_string().into_string().unwrap_or_default())
     }
 }
 

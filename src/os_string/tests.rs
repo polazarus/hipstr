@@ -412,14 +412,18 @@ fn test_into_str() {
         let shorts = [u16::from(b'a'), u16::from(b'b'), u16::from(b'c'), 0xD800];
         let source = OsString::from_wide(&shorts);
         let ho = HipOsStr::from(source);
-        let _ = ho.into_str().unwrap_err();
+        let err = ho.into_str().unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 3);
+        assert_eq!(err.into_source().as_os_str(), OsString::from_wide(&shorts));
     }
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
         let bytes = b"abc\x80";
         let ho = HipOsStr::from(OsStr::from_bytes(bytes));
-        let _ = ho.into_str().unwrap_err();
+        let err = ho.into_str().unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 3);
+        assert_eq!(err.into_source().as_encoded_bytes(), bytes);
     }
 }
 

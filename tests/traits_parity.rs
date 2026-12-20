@@ -50,7 +50,20 @@ fn hip_cstr_try_into_string() {
     assert_eq!(String::try_from(CString::new("abc").unwrap()).unwrap(), s);
 
     let bad = HipCStr::try_from(&b"\xff"[..]).unwrap();
-    assert!(String::try_from(bad).is_err());
+    let err = String::try_from(bad).unwrap_err();
+    assert_eq!(err.reason().valid_up_to(), 0);
+    assert_eq!(err.into_source().as_bytes(), b"\xff");
+}
+
+#[cfg(all(feature = "bytes", feature = "str"))]
+#[test]
+fn hip_bytes_try_into_string_preserves_source() {
+    use hipstr::HipBytes;
+
+    let bad = HipBytes::from(&b"ok\xff"[..]);
+    let err = String::try_from(bad).unwrap_err();
+    assert_eq!(err.reason().valid_up_to(), 2);
+    assert_eq!(err.into_source().as_slice(), b"ok\xff");
 }
 
 #[cfg(all(feature = "path", feature = "str"))]

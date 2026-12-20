@@ -904,7 +904,8 @@ mod glue {
         assert_eq!(v, LONG.as_bytes());
         let latin1 = SmallCStr::try_from(b"caf\xe9".as_slice()).unwrap();
         let back = latin1.into_str().unwrap_err();
-        assert_eq!(back.as_bytes(), b"caf\xe9");
+        assert_eq!(back.reason().valid_up_to(), 3);
+        assert_eq!(back.into_source().as_bytes(), b"caf\xe9");
     }
 
     #[test]
@@ -2200,7 +2201,8 @@ mod std_conversions {
 
         let bad = HipBytes::from(&b"ok\xff\xfe"[..]);
         let err = String::try_from(bad).unwrap_err();
-        assert_eq!(err.valid_up_to(), 2);
+        assert_eq!(err.reason().valid_up_to(), 2);
+        assert_eq!(err.into_source().as_slice(), b"ok\xff\xfe");
     }
 
     #[cfg(feature = "bstr")]

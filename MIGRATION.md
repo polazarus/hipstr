@@ -42,6 +42,19 @@ value's storage.
 | `&*r` is `&String` / `&PathBuf` / … | `&*r` is `&str` / `&Path` / … (the slice type) |
 | `HipCStr::mutate` | removed (C strings have no mutating method) |
 
+Errors from consuming conversions now preserve the Hip value through
+`ConvertError`:
+
+| 0.9 | Now |
+|---|---|
+| `String::try_from(hip_bytes)` → `Utf8Error` | `ConvertError<HipBytes, Utf8Error>` (`reason()`, `into_source()`) |
+| `String::try_from(hip_cstr)` → `IntoStringError` | `ConvertError<HipCStr, Utf8Error>` (the source is the `HipCStr`, not a `CString`) |
+| `hip_bstr` / `hip_cstr` / `hip_osstr` / `hip_path.into_str()` → `Result<HipStr, Self>` | `Result<HipStr, ConvertError<Self, Utf8Error>>` (`into_source()`, `reason()`, `map_reason()`) |
+| `FromUtf8Error<R>` struct | alias for `ConvertError<HipBytes, Utf8Error>`, keeping `as_bytes`, `into_bytes` and `utf8_error` |
+
+`HipCStr::into_string` still returns std's `IntoStringError`, mirroring
+`CString::into_string`.
+
 Nothing else changes: the rest of this page covers 0.8 → 0.9, and it still
 applies.
 
@@ -59,7 +72,7 @@ applies.
 | `HipPath: Borrow<OsStr>` | `AsRef<OsStr>`, comparisons (same reason) |
 | backend-generic `str::HipStr<'a, B>` | unchanged; also `str::SmallStr<'a, B>`, `str::TinyStr<B>` |
 | `try_reserve` on the old internal vectors | `try_reserve` on every type, returning std's `TryReserveError` |
-| `HipStr::try_from(bytes)` error: `FromUtf8Error` (bytes back with `into_bytes`) | `ConvertError<HipBytes, Utf8Error>` (`into_source()`, `reason()`); same for every `TryFrom` between families. `HipStr::from_utf8` keeps `FromUtf8Error` |
+| `HipStr::try_from(bytes)` error: `FromUtf8Error` (bytes back with `into_bytes`) | `ConvertError<HipBytes, Utf8Error>` (`into_source()`, `reason()`); same for every `TryFrom` between families. `HipStr::from_utf8` keeps the `FromUtf8Error` alias (now a `ConvertError`) |
 
 Writing generic code over the old types: name the generic type
 `Hip<E, R>` with `E: hipstr::enc::Encoding` and `R: hipstr::Repr<'a>`. The
