@@ -155,38 +155,44 @@
 //! check::<hipstr::LocalTinyPath>();
 //! ```
 //!
-//! ```compile_fail,E0277
-//! fn check<T: Send>() {}
-//! check::<hipstr::LocalHipBStr<'static>>();
-//! ```
-//!
-//! ```compile_fail,E0277
-//! fn check<T: Sync>() {}
-//! check::<hipstr::LocalHipBStr<'static>>();
-//! ```
-//!
-//! ```compile_fail,E0277
-//! fn check<T: Send>() {}
-//! check::<hipstr::LocalSmallBStr<'static>>();
-//! ```
-//!
-//! ```compile_fail,E0277
-//! fn check<T: Sync>() {}
-//! check::<hipstr::LocalSmallBStr<'static>>();
-//! ```
-//!
-//! ```compile_fail,E0277
-//! fn check<T: Send>() {}
-//! check::<hipstr::LocalTinyBStr>();
-//! ```
-//!
-//! ```compile_fail,E0277
-//! fn check<T: Sync>() {}
-//! check::<hipstr::LocalTinyBStr>();
-//! ```
-//!
 //! The thread-safe (`Arc`) and unique backends are `Send` and `Sync` (see the
 //! unit test below).
+//!
+//! The `bstr` aliases only exist with the `bstr` feature:
+#![cfg_attr(
+    feature = "bstr",
+    doc = r#"
+```compile_fail,E0277
+fn check<T: Send>() {}
+check::<hipstr::LocalHipBStr<'static>>();
+```
+
+```compile_fail,E0277
+fn check<T: Sync>() {}
+check::<hipstr::LocalHipBStr<'static>>();
+```
+
+```compile_fail,E0277
+fn check<T: Send>() {}
+check::<hipstr::LocalSmallBStr<'static>>();
+```
+
+```compile_fail,E0277
+fn check<T: Sync>() {}
+check::<hipstr::LocalSmallBStr<'static>>();
+```
+
+```compile_fail,E0277
+fn check<T: Send>() {}
+check::<hipstr::LocalTinyBStr>();
+```
+
+```compile_fail,E0277
+fn check<T: Sync>() {}
+check::<hipstr::LocalTinyBStr>();
+```
+"#
+)]
 
 #[cfg(test)]
 mod tests {

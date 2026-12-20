@@ -4,6 +4,14 @@ Notable changes only.
 
 ## [Unreleased]
 
+### Fixed
+
+- `FromUtf8Error` documentation builds with restricted feature sets, and the
+  `bstr` thread-safety compile-fail doctests only run when that feature is
+  enabled (nightly runs default-feature doctests).
+- conversions and trait impls using `alloc::sync::Arc` are gated on
+  pointer-width atomics, fixing the `thumbv6m-none-eabi` no-atomics check.
+
 ### Changed
 
 - **breaking**: the representation types `Wide`, `Small` and `Tiny` are public,

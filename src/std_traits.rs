@@ -29,6 +29,7 @@ macro_rules! into_smart {
             }
         }
 
+        #[cfg(target_has_atomic = "ptr")]
         impl<'a, R: $crate::repr::ReprOps<'a>> From<$crate::hip::Hip<$enc, R>>
             for alloc::sync::Arc<$slice>
         {

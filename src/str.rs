@@ -1154,13 +1154,23 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromIterator<char> for Hip<Str, R> {
     }
 }
 
-/// Error of [`Hip::<Str, _>::from_utf8`], giving the bytes back.
-///
-/// The conversion APIs use other error shapes: [`Hip::try_convert`](crate::Hip::try_convert)
-/// and `TryFrom<HipBytes>` return `ConvertError<HipBytes, Utf8Error>`, while
-/// `TryFrom<Vec<u8>>` uses std's `FromUtf8Error`.
 #[cfg(feature = "bytes")]
-#[doc = str_from_utf8!("`Hip::<Str, _>::from_utf8`")]
+#[cfg_attr(
+    any(feature = "hip", feature = "small", feature = "tiny"),
+    doc = "Error of [`Hip::<Str, _>::from_utf8`], giving the bytes back.\n\
+           \n\
+           The conversion APIs use other error shapes: [`Hip::try_convert`]\n\
+           and `TryFrom<HipBytes>` return `ConvertError<HipBytes, Utf8Error>`, while\n\
+           `TryFrom<Vec<u8>>` uses std's `FromUtf8Error`."
+)]
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    doc = "Error of `Hip::<Str, _>::from_utf8`, giving the bytes back.\n\
+           \n\
+           The conversion APIs use other error shapes: `Hip::try_convert`\n\
+           and `TryFrom<HipBytes>` return `ConvertError<HipBytes, Utf8Error>`, while\n\
+           `TryFrom<Vec<u8>>` uses std's `FromUtf8Error`."
+)]
 pub struct FromUtf8Error<R> {
     bytes: Hip<Bytes, R>,
     error: Utf8Error,

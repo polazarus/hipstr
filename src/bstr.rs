@@ -332,6 +332,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
     }
 }
 
+#[cfg(target_has_atomic = "ptr")]
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for alloc::sync::Arc<[u8]> {
     /// Copies the bytes into a shared slice, once (`HipBStr`'s own buffer
     /// cannot be adopted by std's pointer).

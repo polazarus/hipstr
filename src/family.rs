@@ -29,6 +29,7 @@ macro_rules! impl_std_glue {
             }
         }
 
+        #[cfg(target_has_atomic = "ptr")]
         impl<'a, R: $crate::repr::ReprOps<'a>> From<alloc::sync::Arc<$slice>>
             for $crate::hip::Hip<$enc, R>
         {
