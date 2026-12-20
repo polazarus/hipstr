@@ -62,6 +62,24 @@ jobs:
       - name: Check std method parity (compat/ledger.toml)
         run: python3 compat/ledger.py
 
+  # Advisories are checked weekly; Dependabot proposes updates separately.
+  audit:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Audit dependencies
+        run: cargo audit
+
   # Dependency hygiene: it wants nightly and rewrites the lockfile, and a
   # push that breaks it is rare enough for the weekly run to catch it.
   minimal-versions:

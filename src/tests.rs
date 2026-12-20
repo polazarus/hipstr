@@ -724,6 +724,23 @@ mod loom_threads {
     }
 
     #[test]
+    fn loom_wide_slice_split_vs_drop() {
+        model(|| {
+            let s: HipStr<'static> = HipStr::from(LONG);
+            let tail = s.slice(7..40);
+            let t = thread::spawn(move || drop(s));
+            t.join().unwrap();
+            assert_eq!(tail, &LONG[7..40]);
+
+            let mut s: HipStr<'static> = HipStr::from(LONG);
+            let tail = s.split_off(30);
+            let t = thread::spawn(move || drop(s));
+            t.join().unwrap();
+            assert_eq!(tail, &LONG[30..]);
+        });
+    }
+
+    #[test]
     fn loom_shared_append_to_empty_tiny() {
         model(|| {
             let mut source: HipBytes<'static> = HipBytes::from(LONG.as_bytes());

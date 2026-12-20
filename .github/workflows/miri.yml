@@ -63,6 +63,5 @@ jobs:
       - name: Run tests under Miri
         env:
           MIRIFLAGS: >-
-            -Zmiri-permissive-provenance
             ${{ matrix.seeds != 'single' && format('-Zmiri-many-seeds={0}', matrix.seeds) || '' }}
         run: cargo +nightly miri test --verbose --target ${{ matrix.platform }} --all-features
