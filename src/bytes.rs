@@ -234,6 +234,9 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
             1 => return self.clone(),
             _ => {}
         }
+        if self.is_empty() {
+            return Self::default();
+        }
         let len = self
             .bytes()
             .len()
@@ -389,7 +392,11 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
         I::IntoIter: Clone,
     {
         let iter = slices.into_iter();
-        let len = iter.clone().map(|s| s.as_ref().len()).sum();
+        let len = iter
+            .clone()
+            .map(|s| s.as_ref().len())
+            .try_fold(0usize, usize::checked_add)
+            .expect("capacity overflow");
         let mut result = Self::with_capacity(len);
         for s in iter {
             result.push_slice(s.as_ref());
@@ -457,8 +464,15 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
         let iter = slices.into_iter();
         let (count, len) = iter
             .clone()
-            .fold((0usize, 0usize), |(c, l), s| (c + 1, l + s.as_ref().len()));
-        let expected = len + sep.len() * count.saturating_sub(1);
+            .try_fold((0usize, 0usize), |(c, l), s| {
+                Some((c.checked_add(1)?, l.checked_add(s.as_ref().len())?))
+            })
+            .expect("capacity overflow");
+        let expected = sep
+            .len()
+            .checked_mul(count.saturating_sub(1))
+            .and_then(|seps| len.checked_add(seps))
+            .expect("capacity overflow");
         let mut result = Self::with_capacity(expected);
         for (i, s) in iter.enumerate() {
             if i > 0 {

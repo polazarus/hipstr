@@ -3,7 +3,10 @@
 //!
 //! Mutating methods copy borrowed or shared values first (copy-on-write).
 //! Methods that may leave the content unchanged (`retain`, `dedup`, …) keep
-//! borrowed or shared values as they are when nothing is removed.
+//! borrowed or shared values as they are when nothing is removed. `pop_if` is
+//! the exception: its predicate receives `&mut` and may modify the last byte
+//! even when it returns `false`, so a borrowed or shared value is copied before
+//! calling it.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;

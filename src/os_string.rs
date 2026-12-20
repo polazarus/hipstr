@@ -338,9 +338,11 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     /// first.
     #[inline]
     pub fn make_ascii_lowercase(&mut self) {
-        // SAFETY: ASCII bytes stand alone in the platform encoding (as in
-        // std's own implementation): changing their case keeps it valid
-        unsafe { self.bytes_mut() }.make_ascii_lowercase();
+        if self.as_encoded_bytes().iter().any(u8::is_ascii_uppercase) {
+            // SAFETY: ASCII bytes stand alone in the platform encoding (as in
+            // std's own implementation): changing their case keeps it valid
+            unsafe { self.bytes_mut() }.make_ascii_lowercase();
+        }
     }
 
     /// Converts ASCII letters to uppercase in place (see
@@ -348,8 +350,10 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     /// first.
     #[inline]
     pub fn make_ascii_uppercase(&mut self) {
-        // SAFETY: see `make_ascii_lowercase`
-        unsafe { self.bytes_mut() }.make_ascii_uppercase();
+        if self.as_encoded_bytes().iter().any(u8::is_ascii_lowercase) {
+            // SAFETY: see `make_ascii_lowercase`
+            unsafe { self.bytes_mut() }.make_ascii_uppercase();
+        }
     }
 
     /// The lowercase ASCII equivalent of this value (see

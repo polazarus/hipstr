@@ -784,6 +784,7 @@ mod glue {
         assert_eq!(SmallStr::from(boxed), LONG);
         assert_eq!(HipStr::new().repeat(0), "");
         assert_eq!(HipStr::from("ab").repeat(0), "");
+        assert_eq!(HipStr::from("").repeat(usize::MAX), "");
     }
 
     #[test]
@@ -813,6 +814,7 @@ mod glue {
         b.extend(b"def");
         assert_eq!(b, b"abcdef");
         assert_eq!(b.repeat(0), b"");
+        assert_eq!(HipBytes::from(b"".as_slice()).repeat(usize::MAX), b"");
     }
 
     #[test]
