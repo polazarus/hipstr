@@ -226,7 +226,7 @@ mod tests {
         use crate::thin::{Base, TryReserveErrorKind};
         use crate::{HipBytes, HipStr, SmallBytes, TinyBytes};
 
-        type B = Base<<Unique as crate::backend::Backend>::Counter>;
+        type B = Base<<Unique as crate::backend::BackendOps>::Counter>;
 
         fn is_alloc_error(e: &crate::thin::TryReserveError) -> bool {
             matches!(e.0, TryReserveErrorKind::AllocError { .. })

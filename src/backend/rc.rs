@@ -9,7 +9,7 @@ use super::{CounterOps, UpdateResult};
 
 /// Non-atomic (thread-unsafe) counter.
 #[repr(transparent)]
-pub struct Count(pub(crate) Cell<usize>);
+pub(crate) struct Count(pub(crate) Cell<usize>);
 
 unsafe impl CounterOps for Count {
     #[inline]

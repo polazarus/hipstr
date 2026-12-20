@@ -30,10 +30,11 @@ use crate::thin::{self, TryReserveError};
 pub(crate) const TAG: usize = 0b10;
 
 /// Header as seen through an owner, thin or vec.
-pub(crate) type VecHeader<B> = Header<<B as Backend>::Counter, Option<NonNull<u8>>>;
+pub(crate) type VecHeader<B> =
+    Header<<B as crate::backend::BackendOps>::Counter, Option<NonNull<u8>>>;
 
 /// Thin vector base with the backend's counter as prefix.
-pub(crate) type ThinBase<B> = thin::Base<<B as Backend>::Counter>;
+pub(crate) type ThinBase<B> = thin::Base<<B as crate::backend::BackendOps>::Counter>;
 
 /// Shared heap handle (see the module documentation).
 ///

@@ -15,10 +15,8 @@
 //! buffer (the counter is rewritten in place) and copying a shared one (see
 //! the [`convert`](crate::convert) module).
 //!
-//! [`Backend`] and [`Counter`] are sealed: the three aliases above are the
-//! only backends, and no implementation outside this crate is possible.
-//! [`InitPrefix`] and [`UpdateResult`] are the counter pieces they are built
-//! from.
+//! [`Backend`] is sealed: the three aliases above are the only backends, and
+//! no implementation outside this crate is possible.
 //!
 //! # Examples
 //!
@@ -67,25 +65,31 @@ mod seal {
 pub(crate) mod tests;
 
 #[cfg(target_has_atomic = "ptr")]
-pub use arc::*;
-pub use rc::Count;
-pub use unique::One;
+pub(crate) use arc::*;
+pub(crate) use rc::Count;
+pub(crate) use unique::One;
 
 use self::seal::Sealed;
 
 /// Thread-safe backend: atomic reference counting (like `std::sync::Arc`).
 #[cfg(target_has_atomic = "ptr")]
-pub type Arc = BackendImpl<AtomicCount, true>;
+pub struct Arc(PhantomData<AtomicCount>);
 
 /// Thread-local backend: non-atomic reference counting (like `std::rc::Rc`);
 /// its values are neither `Send` nor `Sync`.
-pub type Rc = BackendImpl<Count, true>;
+pub struct Rc(PhantomData<Count>);
 
 /// Unique backend: no sharing, clones copy (values are `Send` and `Sync`).
-pub type Unique = BackendImpl<One, false>;
+pub struct Unique(PhantomData<One>);
 
 /// Sealed marker trait for allocated backend.
-pub trait Backend: Sealed + 'static {
+///
+/// The counter details are crate-internal, so the public API only names this
+/// marker (the three marker types above are the only implementors).
+pub trait Backend: Sealed + BackendOps + 'static {}
+
+/// The operations and configuration of a backend (crate-internal).
+pub(crate) trait BackendOps {
     /// The counter type.
     type Counter: Counter;
 
@@ -94,19 +98,38 @@ pub trait Backend: Sealed + 'static {
     const PANIC_ON_OVERFLOW: bool;
 }
 
-/// The type the backend aliases name: a counter type, and whether it panics
-/// on overflow.
-#[derive(Clone, Copy, Debug)]
-#[repr(transparent)]
-pub struct BackendImpl<C: Counter, const PANIC_ON_OVERFLOW: bool>(PhantomData<C>);
+#[cfg(target_has_atomic = "ptr")]
+impl BackendOps for Arc {
+    type Counter = AtomicCount;
 
-impl<C: Counter, const PANIC_ON_OVERFLOW: bool> Backend for BackendImpl<C, PANIC_ON_OVERFLOW> {
-    type Counter = C;
-
-    const PANIC_ON_OVERFLOW: bool = PANIC_ON_OVERFLOW;
+    const PANIC_ON_OVERFLOW: bool = true;
 }
 
-impl<C: Counter, const PANIC_ON_OVERFLOW: bool> Sealed for BackendImpl<C, PANIC_ON_OVERFLOW> {}
+impl BackendOps for Rc {
+    type Counter = Count;
+
+    const PANIC_ON_OVERFLOW: bool = true;
+}
+
+impl BackendOps for Unique {
+    type Counter = One;
+
+    const PANIC_ON_OVERFLOW: bool = false;
+}
+
+#[cfg(target_has_atomic = "ptr")]
+impl Backend for Arc {}
+
+impl Backend for Rc {}
+
+impl Backend for Unique {}
+
+#[cfg(target_has_atomic = "ptr")]
+impl Sealed for Arc {}
+
+impl Sealed for Rc {}
+
+impl Sealed for Unique {}
 
 /// Initial value of a vector header prefix, such as a fresh counter.
 ///
@@ -114,7 +137,7 @@ impl<C: Counter, const PANIC_ON_OVERFLOW: bool> Sealed for BackendImpl<C, PANIC_
 ///
 /// It exists for [`Counter`], which is sealed: implementing it for another
 /// type has no use.
-pub trait InitPrefix {
+pub(crate) trait InitPrefix {
     /// The initial value (for a counter: a single owner).
     fn init() -> Self;
 }
@@ -122,7 +145,7 @@ pub trait InitPrefix {
 /// Counter update result.
 #[must_use]
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum UpdateResult {
+pub(crate) enum UpdateResult {
     /// The update was successful.
     Done,
     /// No update was performed because the counter has already reached a boundary.
@@ -139,7 +162,7 @@ pub enum UpdateResult {
 ///
 /// The contract is the one on `CounterOps`: a counter that reports its state
 /// wrongly causes undefined behaviour in the smart pointers built on it.
-pub unsafe trait Counter: CounterOps + InitPrefix + 'static {}
+pub(crate) unsafe trait Counter: CounterOps + InitPrefix + 'static {}
 
 /// The operations of a [`Counter`] (crate-internal: the marker is what the
 /// public API names).

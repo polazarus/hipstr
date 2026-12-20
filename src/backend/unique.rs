@@ -7,7 +7,7 @@ use crate::common::ZeroUsize;
 
 /// Fake counter for unique smart pointers.
 #[repr(transparent)]
-pub struct One(ZeroUsize);
+pub(crate) struct One(ZeroUsize);
 
 impl super::InitPrefix for One {
     #[inline]

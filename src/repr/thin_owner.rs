@@ -19,8 +19,8 @@ use crate::common::header::ThinHeader;
 use crate::common::tagged_pointer::TaggedPointer;
 use crate::thin::TryReserveError;
 
-type Header<B> = ThinHeader<<B as Backend>::Counter>;
-type ThinBase<B> = crate::thin::Base<<B as Backend>::Counter>;
+type Header<B> = ThinHeader<<B as crate::backend::BackendOps>::Counter>;
+type ThinBase<B> = crate::thin::Base<<B as crate::backend::BackendOps>::Counter>;
 
 /// Thin-only heap handle (see the module documentation).
 ///

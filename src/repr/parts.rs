@@ -28,7 +28,7 @@ use super::owner::Owner;
 use crate::backend::{Backend, CounterOps, UpdateResult};
 
 /// A thin buffer of a backend.
-pub(crate) type ThinBase<B> = crate::thin::Base<<B as Backend>::Counter>;
+pub(crate) type ThinBase<B> = crate::thin::Base<<B as crate::backend::BackendOps>::Counter>;
 
 /// Largest inline capacity of the representations.
 pub const INLINE_MAX: usize = 3 * size_of::<usize>() - 1;

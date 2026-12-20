@@ -807,20 +807,20 @@ fn extract_if<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool>(
 /// Sealed: implemented by the crate only.
 ///
 #[doc = hip_bytes!()]
-pub trait ByteVec: sealed::ByteVec {
+pub trait ByteVec: sealed::ByteVec + ByteVecOps {}
+
+/// The operations [`ByteVec`] exposes to the crate (not public API).
+pub(crate) trait ByteVecOps {
     /// The bytes.
-    #[doc(hidden)]
     fn appended_bytes(&self) -> &[u8];
 
     /// Empties the vector.
-    #[doc(hidden)]
     fn clear_appended(&mut self);
 
     /// Takes the bytes out as a representation, leaving the vector empty:
     /// the buffer moves when `R` can hold it (a vector is adopted, a value
     /// changes representation or backend in place when unique), it is copied
     /// otherwise.
-    #[doc(hidden)]
     fn take_repr<'r, R: crate::repr::ReprOps<'r>>(&mut self) -> R;
 }
 
@@ -830,7 +830,8 @@ mod sealed {
 }
 
 impl sealed::ByteVec for Vec<u8> {}
-impl ByteVec for Vec<u8> {
+impl ByteVec for Vec<u8> {}
+impl ByteVecOps for Vec<u8> {
     #[inline]
     fn appended_bytes(&self) -> &[u8] {
         self
@@ -848,7 +849,8 @@ impl ByteVec for Vec<u8> {
 }
 
 impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> sealed::ByteVec for Hip<E, R> {}
-impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for Hip<E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for Hip<E, R> {}
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVecOps for Hip<E, R> {
     #[inline]
     fn appended_bytes(&self) -> &[u8] {
         self.bytes()
@@ -877,7 +879,8 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for Hip<E, R> {
 }
 
 impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> sealed::ByteVec for HipMut<'_, 'a, E, R> {}
-impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for HipMut<'_, 'a, E, R> {
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for HipMut<'_, 'a, E, R> {}
+impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVecOps for HipMut<'_, 'a, E, R> {
     #[inline]
     fn appended_bytes(&self) -> &[u8] {
         self.bytes()
@@ -889,7 +892,7 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> ByteVec for HipMut<'_, '
     }
 
     fn take_repr<'r, R2: crate::repr::ReprOps<'r>>(&mut self) -> R2 {
-        self.with_hip(ByteVec::take_repr)
+        self.with_hip(ByteVecOps::take_repr)
     }
 }
 

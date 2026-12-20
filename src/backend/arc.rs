@@ -12,7 +12,7 @@ use super::{CounterOps, UpdateResult};
 
 /// Atomic (thread-safe) counter.
 #[repr(transparent)]
-pub struct AtomicCount(pub(crate) AtomicUsize);
+pub(crate) struct AtomicCount(pub(crate) AtomicUsize);
 
 unsafe impl CounterOps for AtomicCount {
     #[inline]
