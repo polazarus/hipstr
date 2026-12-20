@@ -52,7 +52,7 @@ assert_eq!(s, "Goodbye world");
 
 ## Cargo features
 
-Default: every size and family, and `std`.
+Default: every size and std family, and `std` (`bstr` is opt-in).
 
 - sizes: `hip` (3 words), `small` (2 words), `tiny` (1 word)
 - families: `bytes`, `str`, `cstr`, `osstr` (implies `std`), `path` (implies

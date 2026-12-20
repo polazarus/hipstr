@@ -123,14 +123,19 @@
 //! - pointers have the same memory size as `usize`,
 //! - pointer alignment requirement is strictly greater than **2**.
 //!
+//! The `Arc` backend and the crate-root aliases (`HipStr`, `SmallStr`, …)
+//! additionally require pointer-width atomics (`target_has_atomic = "ptr"`).
+//! Without them, use the family aliases with `Rc` or `Unique`.
+//!
 //! For now, most common architectures are like that. However, `hipstr` will not
 //! work on new and future architectures relying on large tagged pointers (e.g.
 //! CHERI 128-bit pointers).
 //!
 //! # Features
 //!
-//! Each representation and each family can be disabled. All are enabled by
-//! default; with `default-features = false`, enable the ones you use:
+//! Each representation and each family can be disabled. All sizes and std
+//! families are enabled by default (`bstr` is opt-in); with
+//! `default-features = false`, enable the ones you use:
 //!
 //! | Feature | Enables | Implies |
 //! |---------|---------|---------|
