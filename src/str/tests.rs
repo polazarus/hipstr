@@ -515,7 +515,7 @@ fn test_try_slice_start_out_of_bounds() {
     assert_eq!(err.start(), 10);
     assert_eq!(err.end(), RUST_CRAB.len());
     assert_eq!(err.range(), 10..RUST_CRAB.len());
-    assert!(ptr::eq(err.source(), &RUST_CRAB));
+    assert!(ptr::eq(err.as_source(), &RUST_CRAB));
     assert_eq!(
         format!("{err:?}"),
         "SliceError { kind: StartOutOfBounds, start: 10, end: 9, string: \"Rust \u{1F980}\" }"

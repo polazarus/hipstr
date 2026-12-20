@@ -320,7 +320,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
 
     /// Converts into a `String` if valid UTF-8 (see `PathBuf::into_string`).
     ///
-    /// For a conversion keeping the storage, see [`into_str`](Self::into_str).
+    /// For a conversion keeping the storage, see `into_str`.
     ///
     /// # Errors
     ///
@@ -475,6 +475,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     /// let s = p.into_str();
     /// assert_eq!(s, Ok(HipStr::from("foo")));
     /// ```
+    #[cfg(feature = "str")]
     pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if self.as_path().to_str().is_some() {
             // SAFETY: checked UTF-8

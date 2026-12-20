@@ -151,6 +151,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
 
     /// Converts into bytes with the NUL terminator, keeping the
     /// representation (no copy).
+    #[cfg(feature = "bytes")]
     #[inline]
     #[must_use]
     pub const fn into_bytes_with_nul(self) -> Hip<Bytes, R> {
@@ -163,6 +164,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
     /// O(1) for the 3- and 2-word types (the view is shortened, unless a heap
     /// value fits inline after the operation); the 1-word types copy when
     /// shared.
+    #[cfg(feature = "bytes")]
     #[must_use]
     pub fn into_bytes(self) -> Hip<Bytes, R> {
         let mut repr = self.into_repr();
@@ -178,22 +180,32 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
     ///
     /// Returns an error if the bytes contain an interior NUL or do not end
     /// with NUL.
-    pub fn from_bytes_with_nul(bytes: Hip<Bytes, R>) -> Result<Self, FromBytesWithNulError> {
-        CStr::from_bytes_with_nul(bytes.as_inner())?;
-        // SAFETY: checked
-        Ok(unsafe { Self::from_repr(bytes.into_repr()) })
+    #[cfg(feature = "bytes")]
+    pub fn from_bytes_with_nul(
+        bytes: Hip<Bytes, R>,
+    ) -> Result<Self, crate::convert::ConvertError<Hip<Bytes, R>, FromBytesWithNulError>> {
+        match CStr::from_bytes_with_nul(bytes.as_inner()) {
+            Ok(_) => {
+                // SAFETY: checked
+                Ok(unsafe { Self::from_repr(bytes.into_repr()) })
+            }
+            Err(error) => Err(crate::convert::ConvertError::new(bytes, error)),
+        }
     }
 
-    /// Converts into a UTF-8 string without the terminator, sharing the
-    /// storage when possible (see [`into_bytes`](Self::into_bytes)).
+    /// Converts into a UTF-8 string without the terminator, keeping the view
+    /// (see `into_bytes` when the `bytes` feature is on).
     ///
     /// # Errors
     ///
     /// Returns `Err(self)` if the C string is not valid UTF-8.
+    #[cfg(feature = "str")]
     pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if self.as_inner().to_str().is_ok() {
+            let mut repr = self.into_repr();
+            repr.pop();
             // SAFETY: checked UTF-8, terminator removed
-            Ok(unsafe { Hip::from_repr(self.into_bytes().into_repr()) })
+            Ok(unsafe { Hip::from_repr(repr) })
         } else {
             Err(self)
         }

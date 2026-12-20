@@ -225,6 +225,7 @@ macro_rules! impl_const_str {
             ///
             /// [`from_utf8_unchecked`]: Self::from_utf8_unchecked
             /// [`into_bytes`]: Self::into_bytes
+            #[cfg(feature = "bytes")]
             pub const fn from_utf8(bytes: Hip<Bytes, $repr>) -> Result<Self, FromUtf8Error<$repr>> {
                 match core::str::from_utf8(bytes.repr().as_slice()) {
                     // SAFETY: checked
@@ -259,6 +260,7 @@ macro_rules! impl_const_str {
             ///
             /// assert_eq!("💖", sparkle_heart);
             /// ```
+            #[cfg(feature = "bytes")]
             #[inline]
             #[must_use]
             pub const unsafe fn from_utf8_unchecked(bytes: Hip<Bytes, $repr>) -> Self {
@@ -287,6 +289,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     ///
     /// assert_eq!(&[104, 101, 108, 108, 111][..], &b[..]);
     /// ```
+    #[cfg(feature = "bytes")]
     #[inline]
     #[must_use]
     pub const fn into_bytes(self) -> Hip<Bytes, R> {
@@ -489,6 +492,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     ///
     /// assert_eq!("Hello �World", output);
     /// ```
+    #[cfg(feature = "bytes")]
     #[must_use]
     pub fn from_utf8_lossy(bytes: Hip<Bytes, R>) -> Self {
         match String::from_utf8_lossy(bytes.as_inner()) {
@@ -1152,12 +1156,17 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromIterator<char> for Hip<Str, R> {
 
 /// Error of [`Hip::<Str, _>::from_utf8`], giving the bytes back.
 ///
+/// The conversion APIs use other error shapes: [`Hip::try_convert`](crate::Hip::try_convert)
+/// and `TryFrom<HipBytes>` return `ConvertError<HipBytes, Utf8Error>`, while
+/// `TryFrom<Vec<u8>>` uses std's `FromUtf8Error`.
+#[cfg(feature = "bytes")]
 #[doc = str_from_utf8!("`Hip::<Str, _>::from_utf8`")]
 pub struct FromUtf8Error<R> {
     bytes: Hip<Bytes, R>,
     error: Utf8Error,
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
     /// Returns a slice of [`u8`]s bytes that were attempted to convert to a `HipStr`.
     ///
@@ -1228,6 +1237,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> FromUtf8Error<R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> fmt::Debug for FromUtf8Error<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FromUtf8Error")
@@ -1237,6 +1247,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> fmt::Debug for FromUtf8Error<R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> Clone for FromUtf8Error<R> {
     fn clone(&self) -> Self {
         Self {
@@ -1246,14 +1257,17 @@ impl<'a, R: crate::repr::ReprOps<'a>> Clone for FromUtf8Error<R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> PartialEq for FromUtf8Error<R> {
     fn eq(&self, other: &Self) -> bool {
         self.bytes == other.bytes && self.error == other.error
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> Eq for FromUtf8Error<R> {}
 
+#[cfg(feature = "bytes")]
 impl<R> fmt::Display for FromUtf8Error<R> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1261,4 +1275,5 @@ impl<R> fmt::Display for FromUtf8Error<R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> core::error::Error for FromUtf8Error<R> {}

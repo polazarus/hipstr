@@ -133,6 +133,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
     }
 
     /// Converts into bytes, keeping the representation (no copy).
+    #[cfg(feature = "bytes")]
     #[inline]
     #[must_use]
     pub const fn into_bytes(self) -> Hip<Bytes, R> {
@@ -145,6 +146,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
     /// # Errors
     ///
     /// Returns `Err(self)` if the bytes are not valid UTF-8.
+    #[cfg(feature = "str")]
     pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if core::str::from_utf8(self.bytes()).is_ok() {
             // SAFETY: checked UTF-8

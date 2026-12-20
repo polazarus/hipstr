@@ -309,6 +309,7 @@ compile_error!("the test suite needs the default features (narrower sets are onl
 #[cfg(target_has_atomic = "ptr")]
 pub use backend::Arc;
 pub use backend::{Backend, Rc, Unique};
+pub use convert::{ConvertError, InlineConvertError, InteriorNulError, OsStrError};
 pub use hip::Hip;
 pub use hip_mut::HipMut;
 pub use inline::{CapacityError, Inline};
@@ -322,6 +323,10 @@ pub use repr::Tiny;
 /// 3-word representation (inline, borrowed or shared; O(1) slicing).
 #[cfg(feature = "hip")]
 pub use repr::Wide;
+#[cfg(any(feature = "bytes", feature = "str", feature = "bstr"))]
+pub use slice::{SliceError, SliceErrorKind};
+#[cfg(all(feature = "bytes", feature = "str"))]
+pub use str::FromUtf8Error;
 
 /// Inline string of up to 23 bytes (24 bytes in all); any capacity with
 /// [`inline::InlineStr<N>`](inline::InlineStr).

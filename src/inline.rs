@@ -787,6 +787,14 @@ impl<const N: usize> core::ops::DerefMut for Inline<Bytes, N> {
     }
 }
 
+#[cfg(feature = "bytes")]
+impl<const N: usize> core::borrow::BorrowMut<[u8]> for Inline<Bytes, N> {
+    #[inline]
+    fn borrow_mut(&mut self) -> &mut [u8] {
+        self.as_mut_slice()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // strings (`InlineStr`)
 
@@ -1075,6 +1083,22 @@ impl<const N: usize> core::ops::DerefMut for Inline<Str, N> {
     }
 }
 
+#[cfg(feature = "str")]
+impl<const N: usize> AsMut<str> for Inline<Str, N> {
+    #[inline]
+    fn as_mut(&mut self) -> &mut str {
+        self.as_mut_str()
+    }
+}
+
+#[cfg(feature = "str")]
+impl<const N: usize> core::borrow::BorrowMut<str> for Inline<Str, N> {
+    #[inline]
+    fn borrow_mut(&mut self) -> &mut str {
+        self.as_mut_str()
+    }
+}
+
 impl<const N: usize> AsRef<[u8]> for Inline<Str, N> {
     #[inline]
     fn as_ref(&self) -> &[u8] {
@@ -1199,6 +1223,22 @@ impl<const N: usize> Inline<enc::BStr, N> {
     #[must_use]
     pub const fn as_bytes(&self) -> &[u8] {
         self.bytes()
+    }
+}
+
+#[cfg(feature = "bstr")]
+impl<const N: usize> core::ops::DerefMut for Inline<enc::BStr, N> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut ::bstr::BStr {
+        ::bstr::ByteSlice::as_bstr_mut(self.as_mut_slice())
+    }
+}
+
+#[cfg(feature = "bstr")]
+impl<const N: usize> AsMut<::bstr::BStr> for Inline<enc::BStr, N> {
+    #[inline]
+    fn as_mut(&mut self) -> &mut ::bstr::BStr {
+        self
     }
 }
 

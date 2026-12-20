@@ -777,7 +777,7 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// # Representation stability
     ///
     /// The allocated representation may change to *inline* if the required
-    /// capacity is smaller than the inline capacity.
+    /// capacity is at most the inline capacity.
     ///
     /// # Examples
     ///

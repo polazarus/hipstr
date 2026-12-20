@@ -540,7 +540,7 @@ fn test_try_slice_start_out_of_bounds() {
     assert_eq!(err.start(), 7);
     assert_eq!(err.end(), 6);
     assert_eq!(err.range(), 7..6);
-    assert!(ptr::eq(err.source(), &H_ABCDEF));
+    assert!(ptr::eq(err.as_source(), &H_ABCDEF));
     assert_eq!(
         format!("{err:?}"),
         "SliceError { kind: StartOutOfBounds, start: 7, end: 6, bytes: [97, 98, 99, 100, 101, 102] }"

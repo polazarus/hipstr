@@ -118,7 +118,7 @@ impl fmt::Display for SliceErrorKind {
 /// let err = s.try_slice(5..6).unwrap_err();
 /// assert_eq!(err.kind(), SliceErrorKind::EndNotACharBoundary);
 /// assert_eq!(err.range(), 5..6);
-/// assert_eq!(err.source(), &s); // the value comes back, unsliced
+/// assert_eq!(err.as_source(), &s); // the value comes back, unsliced
 /// ```
 pub struct SliceError<'s, E: Encoding, R> {
     kind: SliceErrorKind,
@@ -135,6 +135,8 @@ impl<E: Encoding, R> Clone for SliceError<'_, E, R> {
         }
     }
 }
+
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Eq for SliceError<'_, E, R> where E::Slice: Eq {}
 
 impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> PartialEq for SliceError<'_, E, R>
 where
@@ -177,7 +179,7 @@ impl<'s, E: Encoding, R> SliceError<'s, E, R> {
     /// The value that failed to slice.
     #[inline]
     #[must_use]
-    pub const fn source(&self) -> &'s Hip<E, R> {
+    pub const fn as_source(&self) -> &'s Hip<E, R> {
         self.source
     }
 }

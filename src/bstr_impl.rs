@@ -14,6 +14,7 @@ use ::bstr::{BStr, BString, ByteSlice, ByteVec};
 use super::enc::{Bytes, Str};
 use super::hip::Hip;
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> AsRef<BStr> for Hip<Bytes, R> {
     #[inline]
     fn as_ref(&self) -> &BStr {
@@ -21,6 +22,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> AsRef<BStr> for Hip<Bytes, R> {
     }
 }
 
+#[cfg(feature = "str")]
 impl<'a, R: crate::repr::ReprOps<'a>> AsRef<BStr> for Hip<Str, R> {
     #[inline]
     fn as_ref(&self) -> &BStr {
@@ -28,6 +30,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> AsRef<BStr> for Hip<Str, R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> Borrow<BStr> for Hip<Bytes, R> {
     #[inline]
     fn borrow(&self) -> &BStr {
@@ -35,6 +38,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Borrow<BStr> for Hip<Bytes, R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> From<&'a BStr> for Hip<Bytes, R> {
     /// Borrows when the representation supports it, copies otherwise.
     #[inline]
@@ -43,6 +47,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<&'a BStr> for Hip<Bytes, R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> From<BString> for Hip<Bytes, R> {
     /// Adopts the buffer when it does not fit inline (no copy).
     #[inline]
@@ -51,6 +56,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<BString> for Hip<Bytes, R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, BStr>> for Hip<Bytes, R> {
     #[inline]
     fn from(value: Cow<'a, BStr>) -> Self {
@@ -61,6 +67,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, BStr>> for Hip<Bytes, R> {
     }
 }
 
+#[cfg(feature = "bytes")]
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Bytes, R>> for BString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
@@ -69,6 +76,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Bytes, R>> for BString {
     }
 }
 
+#[cfg(feature = "str")]
 impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<&'a BStr> for Hip<Str, R> {
     type Error = ::bstr::Utf8Error;
 
@@ -79,6 +87,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<&'a BStr> for Hip<Str, R> {
     }
 }
 
+#[cfg(feature = "str")]
 impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<BString> for Hip<Str, R> {
     type Error = ::bstr::FromUtf8Error;
 

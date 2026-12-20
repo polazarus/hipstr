@@ -289,7 +289,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
 
     /// Converts into its encoded bytes (see `OsString::into_encoded_bytes`).
     ///
-    /// For a conversion keeping the storage, see [`into_bytes`](Self::into_bytes).
+    /// For a conversion keeping the storage, see `into_bytes`.
     #[inline]
     #[must_use]
     pub fn into_encoded_bytes(self) -> Vec<u8> {
@@ -298,7 +298,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
 
     /// Converts into a `String` if valid UTF-8 (see `OsString::into_string`).
     ///
-    /// For a conversion keeping the storage, see [`into_str`](Self::into_str).
+    /// For a conversion keeping the storage, see `into_str`.
     ///
     /// # Errors
     ///
@@ -477,6 +477,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     ///
     /// assert_eq!(&[104, 101, 108, 108, 111][..], &b[..]);
     /// ```
+    #[cfg(feature = "bytes")]
     #[inline]
     #[must_use]
     pub const fn into_bytes(self) -> Hip<Bytes, R> {
@@ -531,6 +532,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     ///     assert_eq!(hip_os_str.to_str_lossy(), "fo�o");
     /// }
     /// ```
+    #[cfg(feature = "str")]
     #[must_use]
     pub fn to_str_lossy(&self) -> Hip<Str, R> {
         match self.as_os_str().to_string_lossy() {
@@ -556,6 +558,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     /// let s = os.into_str();
     /// assert_eq!(s, Ok(HipStr::from("foo")));
     /// ```
+    #[cfg(feature = "str")]
     pub fn into_str(self) -> Result<Hip<Str, R>, Self> {
         if self.to_str().is_some() {
             // SAFETY: checked UTF-8

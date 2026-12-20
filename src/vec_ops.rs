@@ -116,7 +116,8 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     }
 
     /// The spare capacity: empty if the value is borrowed or shared (writing
-    /// would need a copy first, see `reserve`).
+    /// would need a copy first; call `reserve` or `to_mut_slice` to make it
+    /// uniquely owned).
     #[inline]
     pub fn spare_capacity_mut(&mut self) -> &mut [MaybeUninit<u8>] {
         if !self.repr().is_unique() {

@@ -23,5 +23,5 @@ fn public_repr_types_are_nameable() {
     let s2: HipStr<'static> = HipStr::from("a string long enough for an error");
     let err: hipstr::slice::SliceError<'_, Str, Wide<'static, Arc>> =
         s2.try_slice(0..100).unwrap_err();
-    assert_eq!(err.source(), &s2);
+    assert_eq!(err.as_source(), &s2);
 }
