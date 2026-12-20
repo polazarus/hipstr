@@ -123,8 +123,22 @@ static GLOBAL: FailingAlloc = FailingAlloc;
 
 mod tests {
     use alloc::vec::Vec;
+    use core::sync::atomic::AtomicU8;
 
     use super::*;
+
+    /// Waits for `step` to reach `value`, with a bounded deadline so a
+    /// panicking peer cannot make the scoped test hang until the job timeout.
+    fn wait_for(step: &AtomicU8, value: u8, what: &str) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while step.load(Ordering::SeqCst) != value {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "timed out waiting for {what}"
+            );
+            core::hint::spin_loop();
+        }
+    }
 
     #[test]
     fn next_alloc_fails_once() {
@@ -157,7 +171,6 @@ mod tests {
         reason = "armed while the main thread allocates"
     )]
     fn other_threads_unaffected() {
-        use core::sync::atomic::AtomicU8;
         // 1: armed by the other thread, 2: allocated here
         let step = AtomicU8::new(0);
         std::thread::scope(|scope| {
@@ -168,14 +181,10 @@ mod tests {
                 )]
                 let armed = arm();
                 step.store(1, Ordering::SeqCst);
-                while step.load(Ordering::SeqCst) != 2 {
-                    core::hint::spin_loop();
-                }
+                wait_for(&step, 2, "main thread allocation check");
                 assert!(!armed.consumed(), "not consumed by the other thread");
             });
-            while step.load(Ordering::SeqCst) != 1 {
-                core::hint::spin_loop();
-            }
+            wait_for(&step, 1, "armed failure");
             let ok = Vec::<u8>::new().try_reserve(10).is_ok();
             step.store(2, Ordering::SeqCst);
             assert!(ok);
@@ -184,15 +193,12 @@ mod tests {
 
     #[test]
     fn one_test_at_a_time() {
-        use core::sync::atomic::AtomicU8;
         // 1: armed here, 2: armed by the other thread
         let step = AtomicU8::new(0);
         std::thread::scope(|scope| {
             // spawned before arming: spawning allocates
             let waiter = scope.spawn(|| {
-                while step.load(Ordering::SeqCst) != 1 {
-                    core::hint::spin_loop();
-                }
+                wait_for(&step, 1, "main thread arming");
                 let _guard = arm();
                 step.store(2, Ordering::SeqCst);
             });
