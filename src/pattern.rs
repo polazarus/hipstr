@@ -128,9 +128,11 @@ impl<'borrow, B: Backend> Adopt<'borrow, B> for (usize, &str) {
 /// [`Pattern`] (or by a `str` method), as shared slices.
 ///
 /// It borrows the haystack, so the source cannot be edited while the iterator
-/// is alive. Pieces of a borrowed or shared value are slices of it (no copy);
-/// pieces of an inline value are copied inline, as slicing one always does. It
-/// is a `DoubleEndedIterator` when the pattern's iterator is.
+/// is alive. Pieces of a borrowed value are slices of it; pieces of a shared
+/// heap value share its buffer only when longer than the inline capacity
+/// (short pieces are copied inline, as are pieces of an inline value), and the
+/// `Unique` backend copies. It is a `DoubleEndedIterator` when the pattern's
+/// iterator is.
 ///
 /// # Examples
 ///

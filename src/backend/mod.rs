@@ -153,9 +153,10 @@ pub unsafe trait Counter: CounterOps + InitPrefix + 'static {}
 pub(crate) unsafe trait CounterOps {
     /// Tries to increment the counter.
     ///
-    /// In case of atomics, the [`Ordering::Release`] semantics is expected on the write.
+    /// In case of atomics, [`Ordering::Relaxed`] is sufficient for the
+    /// increment of an existing reference (the pattern of `std::sync::Arc`).
     ///
-    /// [`Ordering::Release`]: core::sync::atomic::Ordering
+    /// [`Ordering::Relaxed`]: core::sync::atomic::Ordering
     fn incr(&self) -> UpdateResult;
 
     /// Tries to decrement the counter.

@@ -187,6 +187,17 @@ stand now, and become `0.10.0` when it is cut.
   file name returned `false` instead of panicking)
 - every public item is documented, including the `pattern` traits
 
+## [0.9.1] - 2026-12-16
+
+### Fixed
+
+- converting a shared heap value (`Wide` or `Small`) to the 1-word `Tiny`
+  representation no longer writes `header.len` on a shared buffer; only a
+  unique view shorter than its buffer updates the header. The old in-place
+  write was a data race under the `Arc` backend.
+- added regression tests and a shared-conversion matrix covering every size,
+  backend and family (backport of the 0.10.0-alpha.4 tests).
+
 ## [0.9.0] - 2026-11-28
 
 A rewrite of the crate around one generic type, `Hip<E, R>` (encoding ×
@@ -259,7 +270,7 @@ representation), with the old names kept as aliases. See
   `AsRef<BStr>`
 - **breaking**: public modules `vecs`, `smart`, `common` and the deprecated
   `Local`/`ThreadSafe` backend aliases removed; new public modules `bstr`,
-  `cstr`, `enc`, `hip`, `repr`
+  `cstr`, `enc`, `hip` (`Repr` is re-exported at the crate root)
 - MSRV 1.100, edition 2024; no more exposed provenance (Miri strict
   provenance clean)
 - the 2- and 1-word types keep only their own (thin) buffers: their heap
@@ -481,6 +492,11 @@ Initial release
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0...HEAD -->
 
 [0.10.0]: https://github.com/polazarus/hipstr/compare/0.9.0...0.10.0
+[0.10.0-alpha.4]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.4
+[0.10.0-alpha.3]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.3
+[0.10.0-alpha.2]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.2
+[0.10.0-alpha.1]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.1
+[0.9.1]: https://github.com/polazarus/hipstr/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/polazarus/hipstr/compare/0.8.1...0.9.0
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/polazarus/hipstr/compare/0.8.0...0.8.1

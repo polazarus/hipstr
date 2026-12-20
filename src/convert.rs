@@ -6,7 +6,9 @@
 //! - **families** share their bytes: a conversion only checks them (for
 //!   example, that bytes are UTF-8) and, to or from C strings, adds or drops
 //!   the NUL terminator (adding it may allocate, since the target buffer grows
-//!   by one byte; dropping it never copies);
+//!   by one byte; dropping it is a view change when the representation and the
+//!   target can share the bytes, and copies otherwise, e.g. for a shared
+//!   `Tiny` source or a heap value that fits inline);
 //! - **representations** hand over their buffer (see the table below);
 //! - **backends** hand over a uniquely owned buffer, by rewriting its
 //!   counter in place, and copy a shared one.
@@ -27,7 +29,10 @@
 //! A heap value short enough for the target's inline storage is copied
 //! inline, which releases the buffer. A unique view that starts past the
 //! beginning of its buffer is moved to the start: the allocation is kept, the
-//! bytes are not.
+//! bytes are not copied. A shared heap view converts to `Tiny` only when it is
+//! the whole buffer (the header length is read, never written while shared);
+//! a shorter shared view is copied, while a unique shorter view updates the
+//! header in place.
 //!
 //! Family conversions, by rule (see [`Recode`]):
 //!

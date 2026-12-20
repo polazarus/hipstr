@@ -382,7 +382,8 @@ impl<E: Encoding, const N: usize> Inline<E, N> {
     }
 
     /// Copies `value` inline, if it fits (works for every family, including
-    /// OS strings and paths; `try_inline` is the `const` version).
+    /// OS strings and paths; for families with a `const` byte conversion,
+    /// `try_inline` is the `const` version).
     ///
     /// # Errors
     ///

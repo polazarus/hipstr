@@ -710,7 +710,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// `Lowercase`.
     ///
     /// Since some characters can expand into multiple characters when changing
-    /// the case, this function returns a [`String`] instead of modifying the
+    /// the case, this function returns a new value instead of modifying the
     /// parameter in-place.
     ///
     /// # Examples
@@ -828,7 +828,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// `Uppercase`.
     ///
     /// Since some characters can expand into multiple characters when changing
-    /// the case, this function returns a [`String`] instead of modifying the
+    /// the case, this function returns a new value instead of modifying the
     /// parameter in-place.
     ///
     /// # Examples

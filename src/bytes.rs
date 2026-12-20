@@ -272,12 +272,12 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
     }
 
     /// Returns a new `HipBytes` containing a copy of this slice where each byte
-    /// is mapped to its ASCII lower case equivalent.
+    /// is mapped to its ASCII upper case equivalent.
     ///
-    /// ASCII letters 'A' to 'Z' are mapped to 'a' to 'z',
+    /// ASCII letters 'a' to 'z' are mapped to 'A' to 'Z',
     /// but non-ASCII letters are unchanged.
     ///
-    /// To lowercase the value in-place, use [`make_ascii_lowercase`].
+    /// To uppercase the value in-place, use [`make_ascii_uppercase`].
     ///
     /// # Examples
     ///
@@ -288,7 +288,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
     /// assert_eq!(h2, b"!ABC\0OK\x80");
     /// ```
     ///
-    /// [`make_ascii_lowercase`]: Self::make_ascii_lowercase
+    /// [`make_ascii_uppercase`]: Self::make_ascii_uppercase
     #[must_use]
     pub fn to_ascii_uppercase(&self) -> Self {
         let mut result = self.clone();

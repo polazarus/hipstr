@@ -11,11 +11,11 @@
 //!   [`slice_ref_unchecked`], for every family, C
 //!   strings, OS strings, paths and `bstr` byte strings included.
 //!
-//! `slice` and `slice_ref` panic on an invalid request; `try_slice` and
-//! `try_slice_ref` return a [`SliceError`], which reports the requested range,
-//! the kind of failure (`kind`) and the value itself (`source`); the
-//! `_unchecked` functions are `unsafe`, trusting the caller for the range or
-//! the containment instead of checking it.
+//! `slice` and `slice_ref` panic on an invalid request; `try_slice` returns a
+//! [`SliceError`], which reports the requested range, the kind of failure
+//! (`kind`) and the value itself (`source`), while `try_slice_ref` returns
+//! `None`; the `_unchecked` functions are `unsafe`, trusting the caller for the
+//! range or the containment instead of checking it.
 //!
 //! Slicing is not always free: a slice of a heap value that fits inline is
 //! copied into the slice's own inline storage, and the `Unique` backend copies

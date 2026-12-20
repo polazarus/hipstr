@@ -36,9 +36,11 @@
 //! | 2 words | [`SmallStr`], [`SmallBytes`], …      | 15 bytes        | yes      | no           | no (copies)           |
 //! | 1 word  | [`TinyStr`], [`TinyBytes`], …        | 7 bytes         | no       | no           | no (copies)           |
 //!
-//! Slicing a 3-word value gives an owned value that shares its parent's
-//! buffer, so it outlives it; a slice short enough to fit inline is copied
-//! inline instead, which keeps every value normalized.
+//! C strings reserve one inline byte for their NUL terminator (22, 14 and 6
+//! content bytes respectively). Slicing a 3-word value gives an owned value
+//! that shares its parent's buffer, so it outlives it; a slice short enough to
+//! fit inline is copied inline instead, which keeps every value normalized.
+//! The `Unique` backend copies instead of sharing.
 //!
 //! Every size has the same niche: `Option<T>` is as large as `T`.
 //!
@@ -61,7 +63,8 @@
 //!
 //! Most operations keep values **normalized**, that is, if the value is not
 //! borrowed, the inline representation is preferred when possible. Empty
-//! values are always inline.
+//! non-borrowed values are inline; a 3-word value borrowed from an empty slice
+//! stays borrowed.
 //!
 //! [`Vec`]: alloc::vec::Vec
 //!
@@ -371,7 +374,7 @@ macro_rules! aliases {
 /// Declares the backend-generic aliases of one family, in its module.
 macro_rules! generic_aliases {
     ($enc:ty, $wide:ident, $small:ident, $tiny:ident, $what:literal) => {
-        #[doc = concat!("3-word ", $what, ": inline, borrowed or shared; slices share the parent's buffer.")]
+        #[doc = concat!("3-word ", $what, ": inline, borrowed or shared; slices share the parent's buffer (the `Unique` backend copies).")]
         #[cfg(feature = "hip")]
         pub type $wide<'a, B> = $crate::hip::Hip<$enc, $crate::Wide<'a, B>>;
         #[doc = concat!("2-word ", $what, ": inline, borrowed or shared.")]

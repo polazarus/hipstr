@@ -28,13 +28,16 @@ A value is inline, borrowed or a shared heap buffer, depending on its size:
 | 2 words (`Small*`) | 15 bytes | yes | no | no (copies) |
 | 1 word (`Tiny*`) | 7 bytes | no | no | no (copies) |
 
-`Option<T>` is as large as `T`. Heap buffers are reference counted: atomically
-by default (`Arc`), or not with the `Local*` aliases (`Rc`). Fixed-capacity,
+C strings reserve one inline byte for their NUL terminator (22, 14 and 6
+content bytes respectively). `Option<T>` is as large as `T`. Heap buffers are
+reference counted: atomically by default (`Arc`), or not with the `Local*`
+aliases (`Rc`); the `Unique` backend has no counter (clones copy, and slices
+copy instead of sharing). Fixed-capacity,
 never-allocating `InlineStr`, `InlineBytes`, … (up to 254 bytes, mostly `const`)
 complete the set. Conversions between families, sizes and backends keep the
 buffer whenever the target can hold it.
 
-Upgrading from 0.8? See [MIGRATION.md](MIGRATION.md).
+Upgrading from 0.8 or 0.9? See [MIGRATION.md](MIGRATION.md).
 
 ## Example
 
@@ -72,8 +75,9 @@ Opt-in:
 ## Safety
 
 The compact representations use `unsafe` code (tagged pointers, bit-packed
-inline buffers), confined to the representation layer. It is tested on 32- and
-64-bit, little- and big-endian targets, with [Miri] (strict provenance),
+inline buffers), confined to the storage/representation and checked
+conversion/slicing layers. It is tested on 32- and 64-bit, little- and
+big-endian targets, with [Miri]
 [loom], differential tests against `Vec<u8>`/`String`, and full line
 coverage. Std parity is tracked in [`compat/LEDGER.md`](compat/LEDGER.md).
 

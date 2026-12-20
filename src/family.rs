@@ -103,6 +103,11 @@ macro_rules! impl_borrowed_ctors {
             $crate::hip::Hip<$enc, $crate::repr::$repr<'a, B>>
         {
             /// Borrows the value without copying, in a `const` context too.
+            ///
+            /// # Panics
+            ///
+            /// On 32-bit targets, panics if the value is longer than the
+            /// representation's borrowed-length limit (1 GiB on `Small*`).
             #[inline]
             #[must_use]
             pub const fn borrowed($v: &'a $slice) -> Self {
@@ -110,6 +115,10 @@ macro_rules! impl_borrowed_ctors {
             }
 
             /// Borrows a static value; alias of `borrowed` kept for clarity.
+            ///
+            /// # Panics
+            ///
+            /// Same as [`borrowed`](Self::borrowed).
             #[inline]
             #[must_use]
             pub const fn from_static($v: &'static $slice) -> Self {

@@ -89,7 +89,8 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<&OsStr> for Hip<enc::Path, R> {
 }
 
 impl<'a, R: crate::repr::ReprOps<'a>> From<OsString> for Hip<enc::Path, R> {
-    /// Adopts the buffer when it does not fit inline (no copy).
+    /// Adopts the buffer when it does not fit inline for the 3-word types;
+    /// the 2- and 1-word types copy it into their own buffer.
     #[inline]
     fn from(value: OsString) -> Self {
         Self::from_owned(value.into())
@@ -97,7 +98,8 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<OsString> for Hip<enc::Path, R> {
 }
 
 impl<'a, R: crate::repr::ReprOps<'a>> From<String> for Hip<enc::Path, R> {
-    /// Adopts the buffer when it does not fit inline (no copy).
+    /// Adopts the buffer when it does not fit inline for the 3-word types;
+    /// the 2- and 1-word types copy it into their own buffer.
     #[inline]
     fn from(value: String) -> Self {
         Self::from_owned(value.into())
@@ -233,7 +235,8 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     }
 
     /// Truncates to the parent (see `PathBuf::pop`), without copying a
-    /// borrowed or shared value.
+    /// borrowed or shared value (except a shared 1-word value or a heap value
+    /// that fits inline after the operation, which is copied inline).
     ///
     /// Returns `false` and does nothing if there is no parent.
     ///

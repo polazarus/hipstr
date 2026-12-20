@@ -11,7 +11,8 @@
 //!
 //! Conventions shared by every representation:
 //!
-//! - empty values are inline (no allocation, no borrowed empty slice);
+//! - empty non-borrowed values are inline (no allocation; a 3-word value
+//!   borrowed from an empty slice stays borrowed);
 //! - `ReprOps::from_slice` and `ReprOps::from_vec` go inline when the elements
 //!   fit, otherwise a thin heap (slice) or an adopted vector (without copying);
 //! - mutation goes through [`ReprOps::try_reserve`], which makes the value

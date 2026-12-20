@@ -160,8 +160,9 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
 
     /// Converts into bytes without the NUL terminator.
     ///
-    /// O(1) for the 3- and 2-word types (the view is shortened); the 1-word
-    /// types copy when shared.
+    /// O(1) for the 3- and 2-word types (the view is shortened, unless a heap
+    /// value fits inline after the operation); the 1-word types copy when
+    /// shared.
     #[must_use]
     pub fn into_bytes(self) -> Hip<Bytes, R> {
         let mut repr = self.into_repr();

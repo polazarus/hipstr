@@ -10,9 +10,10 @@
 //! The point is bulk editing. `Hip`'s own mutating methods copy a borrowed or
 //! shared value once and then check the representation and the capacity on
 //! every call, and they cannot hand out the raw buffer with its spare
-//! capacity. The guard does those checks once and gives the bytes, the spare
-//! capacity and the length directly (`as_mut_slice`, `spare_capacity_mut`,
-//! `set_len`).
+//! capacity. The guard does those checks once; for byte strings it gives the
+//! bytes, the spare capacity and the length directly (`as_mut_slice`,
+//! `spare_capacity_mut`, `set_len`), while the other families expose their own
+//! string/OS-string/path editing API.
 //!
 //! # Examples
 //!

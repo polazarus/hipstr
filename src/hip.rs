@@ -58,14 +58,13 @@ pub struct Hip<E: Encoding, R> {
 
 #[cfg(feature = "hip")]
 impl<'a, E: Encoding, B: Backend> Hip<E, Wide<'a, B>> {
-    /// Creates an empty `HipStr`.
+    /// Creates an empty value.
     ///
     /// Function provided for `String::new` replacement.
     ///
     /// # Representation
     ///
-    /// ⚠️ Warning! The used representation of the empty string is unspecified.
-    /// It may be *borrowed* or *inlined* but will never be allocated.
+    /// The value is inline.
     ///
     /// # Examples
     ///
@@ -91,14 +90,13 @@ impl<'a, E: Encoding, B: Backend> Hip<E, Wide<'a, B>> {
 
 #[cfg(feature = "small")]
 impl<'a, E: Encoding, B: Backend> Hip<E, Small<'a, B>> {
-    /// Creates an empty `HipStr`.
+    /// Creates an empty value.
     ///
     /// Function provided for `String::new` replacement.
     ///
     /// # Representation
     ///
-    /// ⚠️ Warning! The used representation of the empty string is unspecified.
-    /// It may be *borrowed* or *inlined* but will never be allocated.
+    /// The value is inline.
     ///
     /// # Examples
     ///
@@ -124,14 +122,13 @@ impl<'a, E: Encoding, B: Backend> Hip<E, Small<'a, B>> {
 
 #[cfg(feature = "tiny")]
 impl<E: Encoding, B: Backend> Hip<E, Tiny<B>> {
-    /// Creates an empty `HipStr`.
+    /// Creates an empty value.
     ///
     /// Function provided for `String::new` replacement.
     ///
     /// # Representation
     ///
-    /// ⚠️ Warning! The used representation of the empty string is unspecified.
-    /// It may be *borrowed* or *inlined* but will never be allocated.
+    /// The value is inline.
     ///
     /// # Examples
     ///
@@ -291,7 +288,7 @@ macro_rules! impl_const_accessors {
                 self.repr.is_borrowed()
             }
 
-            /// Returns `true` if this `HipStr` is a shared heap-allocated string, `false` otherwise.
+            /// Returns `true` if this value is heap-allocated (shared or unique), `false` otherwise.
             ///
             /// # Examples
             ///
@@ -1059,7 +1056,8 @@ where
     E::Slice: alloc::borrow::ToOwned<Owned = E::Owned>,
 {
     /// Borrows `Cow::Borrowed` (copies if the representation cannot borrow),
-    /// adopts `Cow::Owned`.
+    /// adopts `Cow::Owned` when the representation can hold the buffer (the
+    /// 2- and 1-word types copy it).
     #[inline]
     fn from(value: Cow<'a, E::Slice>) -> Self {
         match value {
