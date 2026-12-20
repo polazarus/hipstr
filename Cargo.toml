@@ -85,11 +85,6 @@ features = []
 [target.'cfg(loom)'.dependencies]
 loom = { version = "0.7", optional = true }
 
-[target.'cfg(not(loom))'.dev-dependencies]
-arcstr = "1.2.0"
-ecow = "0.2.3"
-kstring = "2.0.2"
-
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = [
     'cfg(coverage)',
