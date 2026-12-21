@@ -6,7 +6,7 @@ Notable changes only.
 
 ### Added
 
-- `HipBStr::from_static_bytes` as a `const` alias of `borrowed_bytes` for
+- `HipBStr::from_static(&'static [u8])` as a `const` constructor for
   byte-string literals, matching `from_static` on the other families.
 - clarified `from_static` (the `const` string-literal shorthand) versus
   `borrowed` (the generic `AsRef<OsStr/Path>` constructor, including
@@ -78,6 +78,8 @@ conversion errors preserve the original `Hip` value, and the Windows
 
 ### Changed
 
+- **breaking**: `HipBStr::from_static` now takes `&'static [u8]` instead of
+  `&'static BStr`; use `HipBStr::borrowed(&BStr)` for `BStr` slices.
 - **breaking**: error unification around `ConvertError`. `FromUtf8Error<R>` is
   now a type alias for `ConvertError<HipBytes, Utf8Error>` (keeping the
   `as_bytes`, `into_bytes` and `utf8_error` convenience methods);

@@ -12,7 +12,7 @@
 //! use bstr::ByteSlice;
 //! use hipstr::HipBStr;
 //!
-//! const GREETING: HipBStr = HipBStr::borrowed_bytes(b"Hello, \xF0\x9F\xA6\x80!");
+//! const GREETING: HipBStr = HipBStr::from_static(b"Hello, \xF0\x9F\xA6\x80!");
 //! assert_eq!(GREETING.find("!"), Some(11));
 //! assert_eq!(format!("{GREETING}"), "Hello, 🦀!");
 //! ```
@@ -31,7 +31,7 @@ use core::fmt;
 use ::bstr::{BStr, BString};
 
 use super::enc::{self, Bytes, Str};
-use super::family::{impl_borrowed_ctors, impl_std_glue};
+use super::family::impl_std_glue;
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;
 pub use crate::slice::{SliceError, SliceErrorKind};
@@ -63,7 +63,6 @@ const fn bytes_from_bstr(bstr: &BStr) -> &[u8] {
 
 // `BString` has no `From<Box<BStr>>`
 impl_std_glue!(enc::BStr, BStr, BString, no_box);
-impl_borrowed_ctors!(enc::BStr, BStr, |value| bytes_from_bstr(value));
 super::hip::impl_const_typed_accessors!(enc::BStr, BStr, |b| bstr_from_bytes(b), |v| {
     bytes_from_bstr(v)
 });
@@ -99,31 +98,46 @@ macro_rules! impl_const_bstr {
 
 crate::repr::for_each_repr!(impl_const_bstr);
 
-/// `const` borrowing from plain bytes (byte string literals), for the
+/// `const` borrowing constructors for `BStr` and plain byte slices, for the
 /// borrowing representations.
-macro_rules! impl_borrowed_bytes {
+macro_rules! impl_borrowed_bstr {
     ($($feat:literal $repr:ident),*) => {$(
         #[cfg(feature = $feat)]
         impl<'a, B: super::backend::Backend> Hip<enc::BStr, super::repr::$repr<'a, B>> {
+            /// Borrows a byte string without copying, in a `const` context too.
+            ///
+            /// # Panics
+            ///
+            /// On 32-bit targets, panics if the slice exceeds the
+            /// representation's borrowed-length limit (1 GiB on `SmallBStr`).
+            #[inline]
+            #[must_use]
+            pub const fn borrowed(value: &'a BStr) -> Self {
+                Self::from_repr_const(super::repr::$repr::borrowed(bytes_from_bstr(value)))
+            }
+
+            /// Borrows a `'static` byte slice without copying, in a `const`
+            /// context too.
+            ///
+            /// This is the `const` shorthand for byte-string literals
+            /// (`b"..."`). For a `BStr` slice use [`borrowed`](Self::borrowed).
+            #[inline]
+            #[must_use]
+            pub const fn from_static(bytes: &'static [u8]) -> Self {
+                Self::from_repr_const(super::repr::$repr::borrowed(bytes))
+            }
+
             /// Borrows bytes without copying, in a `const` context too.
             #[inline]
             #[must_use]
             pub const fn borrowed_bytes(bytes: &'a [u8]) -> Self {
-                Self::borrowed(bstr_from_bytes(bytes))
-            }
-
-            /// Borrows a `'static` byte slice without copying, in a `const`
-            /// context too; alias of [`borrowed_bytes`](Self::borrowed_bytes).
-            #[inline]
-            #[must_use]
-            pub const fn from_static_bytes(bytes: &'static [u8]) -> Self {
-                Self::borrowed_bytes(bytes)
+                Self::from_repr_const(super::repr::$repr::borrowed(bytes))
             }
         }
     )*};
 }
 
-impl_borrowed_bytes!("hip" Wide, "small" Small);
+impl_borrowed_bstr!("hip" Wide, "small" Small);
 
 impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
     /// Adopts a byte vector (inline if it fits).
@@ -486,7 +500,7 @@ mod tests {
     #[test]
     fn mutation_and_consts() {
         const C: SmallBStr<'static> = SmallBStr::borrowed_bytes(b"static");
-        const C2: SmallBStr<'static> = SmallBStr::from_static_bytes(b"static");
+        const C2: SmallBStr<'static> = SmallBStr::from_static(b"static");
         assert_eq!(C, C2);
         const I: TinyBStr = TinyBStr::new();
         let mut m = C.clone();

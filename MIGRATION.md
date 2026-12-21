@@ -55,6 +55,9 @@ Errors from consuming conversions now preserve the Hip value through
 `HipCStr::into_string` still returns std's `IntoStringError`, mirroring
 `CString::into_string`.
 
+`HipBStr::from_static` now takes a `&'static [u8]` byte literal; use
+`HipBStr::borrowed(&BStr)` for a `BStr` slice.
+
 Nothing else changes: the rest of this page covers 0.8 → 0.9, and it still
 applies.
 
