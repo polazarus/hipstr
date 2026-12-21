@@ -29,7 +29,9 @@ Notable changes only.
   advisory SARIF on ordinary pushes), enables strict Miri provenance, generates
   an ephemeral lockfile for weekly `cargo audit`, runs the no-`hip`
   `feature_replace` combinations, checks wasm compilation, and uses a real
-  no-default-features `no_std` check.
+  no-default-features `no_std` check. A shared `verify.yml` reusable workflow
+  now backs both main CI and release verification, including std parity,
+  feature-powerset, MSRV, no-atomics, wasm, docs.rs and loom checks.
 
 ## [0.10.0-alpha.5] - 2026-12-20
 

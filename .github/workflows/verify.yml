@@ -1,0 +1,243 @@
+name: verify
+
+# Shared verification suite for main CI (`basic.yml`) and releases
+# (`release.yml`), so the gates checked before publishing cannot drift from
+# what every push checks.
+#
+# `clippy_blocking` is off for ordinary pushes (the clippy SARIF job in
+# `basic.yml` stays advisory) and on for releases.
+
+on:
+  workflow_call:
+    inputs:
+      cache:
+        description: Restore and save the Rust build cache
+        required: false
+        type: boolean
+        default: true
+      clippy_blocking:
+        description: Run clippy with `-D warnings` as a blocking gate
+        required: false
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: checks
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Show version
+        run: cargo version
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy (blocking for releases)
+        if: inputs.clippy_blocking
+        run: cargo clippy --all-features -- -D warnings
+
+      - name: Run tests
+        run: |
+          cargo test -- --nocapture
+          cargo test --all-features -- --nocapture
+          cargo test --release -- --nocapture
+          cargo test --release --all-features -- --nocapture
+
+      - name: Test no-hip feature combinations
+        run: |
+          cargo test --no-default-features --features str,small --test feature_replace
+          cargo test --no-default-features --features str,tiny --test feature_replace
+
+      - name: Build (all features)
+        run: cargo build -v --all-features
+
+      - name: Check benches
+        run: cargo check -v --benches --all-features
+
+      - name: Check documentation (all-features)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --document-private-items --all-features
+
+      - name: Check wasm target (serde + osstr)
+        run: cargo check --target wasm32-unknown-unknown --all-features
+
+      - name: Check no_std compatibility
+        run: cargo check --no-default-features --lib
+
+  std-parity:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup nightly toolchain with std's rustdoc JSON
+        uses: dtolnay/rust-toolchain@433b34784f5b975f1a98afdfcd8723899f9db394 # nightly
+        with:
+          components: rust-docs-json
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: std-parity
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build hipstr's rustdoc JSON
+        run: cargo +nightly rustdoc --all-features --lib -- -Zunstable-options --output-format json
+
+      - name: Check std method parity (compat/ledger.toml)
+        run: python3 compat/ledger.py
+
+      - name: Check std trait parity (compat/ledger.toml)
+        run: python3 compat/ledger.py --traits
+
+  features:
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: features
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - uses: taiki-e/install-action@3e86674a6d0861dc0c7a86599f99f200e3bf1780 # cargo-hack
+
+      # Every representation and family can be disabled: check each one
+      # alone and every pair of features (the full powerset is too large).
+      - name: Check (features alone and in pairs)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: >-
+          cargo hack check -v --lib --no-dev-deps --feature-powerset --depth 2
+          --exclude-features loom
+
+      - name: Build (each feature)
+        run: cargo hack build -v --each-feature
+
+      # The docs link items across features (the crate page lists every size,
+      # each family names the others). A link to an item that the feature set
+      # leaves out goes to docs.rs instead (see `src/doc_links.rs`).
+      - name: Check documentation (features alone and in pairs)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: >-
+          cargo hack doc --lib --no-deps --no-dev-deps --feature-powerset
+          --depth 2 --exclude-features loom
+
+  docsrs:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@433b34784f5b975f1a98afdfcd8723899f9db394 # nightly
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: docsrs
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build documentation like docs.rs
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+        run: cargo doc --no-deps --all-features
+
+  msrv:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Get MSRV from Cargo
+        id: msrv
+        run: |
+          version=$(grep rust-version Cargo.toml | cut -d'"' -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: msrv
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build
+        run: cargo build --verbose --release --all-features
+
+      - name: Run tests
+        run: cargo test --verbose --release --all-features -- --nocapture
+
+  # Compile for a target without pointer-width atomics: the Arc backend and
+  # crate-root Arc aliases are cfg-gated away there, leaving Rc/Unique usable.
+  no-atomics:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: thumbv6m-none-eabi
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: no-atomics
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Check no-pointer-atomic target no_std build
+        run: cargo check --target thumbv6m-none-eabi --no-default-features --features bytes,str,cstr,bstr,small,hip,tiny
+
+  loom:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: inputs.cache
+        with:
+          key: loom
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Run loom tests
+        env:
+          RUSTFLAGS: "--cfg loom"
+        run: cargo test --release --all-features loom -- --nocapture

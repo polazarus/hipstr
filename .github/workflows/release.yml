@@ -32,22 +32,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    timeout-minutes: 60
+  tag:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
+    outputs:
+      semver_exempt: ${{ steps.tag.outputs.semver_exempt }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          components: clippy, rustfmt
-
-      # No cache: a cache saved by a tag run is scoped to that tag, which never
-      # runs again (each release left a dead 70 MB entry), and its key is not
-      # one `main` saves, so it never restored anything either (the job takes
-      # under a minute cold).
 
       - name: Check the tag
         id: tag
@@ -77,21 +73,26 @@ jobs:
             *)   echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
 
-      - name: Test
-        run: |
-          cargo test --all-features
-          cargo test
+  # Same verification suite as `main` CI, without a cache (a cache saved by a
+  # tag run is scoped to that tag and never reused; each release left a dead
+  # 70 MB entry).
+  verify:
+    needs: tag
+    uses: ./.github/workflows/verify.yml
+    with:
+      cache: false
+      clippy_blocking: true
 
-      - name: Docs
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: cargo doc --no-deps --all-features
+  gate:
+    needs: [tag, verify]
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
-      - name: Formatting
-        run: cargo fmt --all --check
-
-      - name: Clippy (blocking for releases)
-        run: cargo clippy --all-features -- -D warnings
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       # before the semver checks, which leave their build in the checkout
       # (cargo publish refuses a dirty tree)
@@ -99,22 +100,22 @@ jobs:
         run: cargo publish --dry-run
 
       - name: Semver checks against crates.io
-        if: steps.tag.outputs.semver_exempt != 'true' && steps.tag.outputs.prerelease != 'true'
+        if: needs.tag.outputs.semver_exempt != 'true' && needs.tag.outputs.prerelease != 'true'
         uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2
 
       - name: Semver checks skipped
-        if: steps.tag.outputs.semver_exempt == 'true'
+        if: needs.tag.outputs.semver_exempt == 'true'
         run: echo "::warning::semver checks skipped ([semver-exempt] in the tag message)"
 
       - name: Semver checks are not for a pre-release
-        if: steps.tag.outputs.prerelease == 'true' && steps.tag.outputs.semver_exempt != 'true'
+        if: needs.tag.outputs.prerelease == 'true' && needs.tag.outputs.semver_exempt != 'true'
         run: echo "::notice::pre-release, so semver checks are skipped"
 
   # Nothing is published unless the whole target sweep passes on this commit:
   # `publish` needs both jobs. The weekly run in `analysis.yml` uses the same
   # reusable workflow, so release and CI cannot test different sets.
   miri:
-    needs: verify
+    needs: [tag, verify]
     uses: ./.github/workflows/miri.yml
     with:
       targets: >-
@@ -124,7 +125,7 @@ jobs:
       many-seeds: true
 
   publish:
-    needs: [verify, miri]
+    needs: [gate, miri]
     timeout-minutes: 30
     runs-on: ubuntu-latest
     environment: release

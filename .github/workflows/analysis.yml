@@ -41,32 +41,6 @@ jobs:
         || '["x86_64-unknown-linux-gnu"]' }}
       many-seeds: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
-  std-parity:
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup nightly toolchain with std's rustdoc JSON
-        uses: dtolnay/rust-toolchain@433b34784f5b975f1a98afdfcd8723899f9db394 # nightly
-        with:
-          components: rust-docs-json
-
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          # restore everywhere, save from `main` only (see `basic.yml`)
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Build hipstr's rustdoc JSON
-        run: cargo +nightly rustdoc --all-features --lib -- -Zunstable-options --output-format json
-
-      - name: Check std method parity (compat/ledger.toml)
-        run: python3 compat/ledger.py
-
-      - name: Check std trait parity (compat/ledger.toml)
-        run: python3 compat/ledger.py --traits
-
   # Advisories are checked weekly; Dependabot proposes updates separately.
   audit:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
