@@ -2,7 +2,12 @@
 
 Notable changes only.
 
-## [Unreleased]
+## [0.10.0-alpha.6] - 2026-12-21
+
+Follow-up after 0.10.0-alpha.5: const and platform-string input constructors
+are clearer, Windows WTF-8 conversion is validated, unwind paths are covered,
+CI is shared between main and releases, and the consuming conversion surface
+is smaller.
 
 ### Added
 
@@ -628,7 +633,8 @@ Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0...HEAD -->
 
-[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-alpha.5...HEAD
+[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-alpha.6...HEAD
+[0.10.0-alpha.6]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.6
 [0.10.0-alpha.5]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.5
 [0.10.0]: https://github.com/polazarus/hipstr/compare/0.9.0...0.10.0
 [0.10.0-alpha.4]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.4
