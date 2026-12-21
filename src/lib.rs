@@ -207,10 +207,10 @@
     clippy::redundant_pub_crate,
     reason = "crate-internal items are marked `pub(crate)`, not `pub`"
 )]
-// Public markers (`Backend`, `Repr`, `ByteVec`) and generic types expose
-// bounds on crate-private operation traits (`BackendOps`, `ReprOps`,
-// `ByteVecOps`) and sealed markers: that keeps the operations out of the
-// documented API and seals them while the public types remain nameable.
+// Public markers (`Backend`, `ByteVec`) and generic types expose bounds on
+// crate-private operation traits (`BackendOps`, `ReprOps`, `ByteVecOps`) and
+// sealed markers: that keeps the operations out of the documented API and
+// seals them while the public types remain nameable.
 #![allow(
     private_bounds,
     private_interfaces,
@@ -320,8 +320,7 @@ pub use backend::{Backend, Rc, Unique};
 pub use convert::{ConvertError, InlineConvertError, InteriorNulError, OsStrError};
 pub use hip::Hip;
 pub use hip_mut::HipMut;
-pub use inline::{CapacityError, Inline};
-pub use repr::Repr;
+pub use inline::CapacityError;
 /// 2-word representation (inline, borrowed or shared).
 #[cfg(feature = "small")]
 pub use repr::Small;

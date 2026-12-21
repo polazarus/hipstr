@@ -99,12 +99,11 @@ applies.
 Writing generic code over the old types: name the generic type
 `Hip<E, R>` with `E: hipstr::enc::Encoding` and a concrete representation type
 (`Wide<'a, B>`, `Small<'a, B>` or `Tiny<B>`) with its backend `B`. The
-representation types `Wide`, `Small` and `Tiny` are public, while `Repr`'s
-operations are crate-internal behind `ReprOps`; `Repr` itself only carries the
-associated types and constants, so a generic `R: Repr<'a>` bound can name a
-value but cannot call `Hip`'s methods. The family aliases
-(`str::HipStr<'a, B>`, `str::SmallStr<'a, B>`, …) remain the usual way to name
-a value.
+representation types `Wide`, `Small` and `Tiny` are public; the `Repr` trait
+and its operations are crate-internal behind `ReprOps`. The `Repr` trait is not
+part of the public API and is no longer re-exported at the crate root. The
+family aliases (`str::HipStr<'a, B>`, `str::SmallStr<'a, B>`, …) remain the
+usual way to name a value.
 
 Internal machinery is not public API:
 
@@ -113,7 +112,7 @@ Internal machinery is not public API:
 | `backend::BackendImpl`, `backend::{Counter, InitPrefix, UpdateResult, Count, AtomicCount, One}` | crate-private; use `Arc`, `Rc` or `Unique` (opaque marker types) with the family aliases |
 | `backend::CounterOps` | crate-private |
 | `ByteVec::{appended_bytes, clear_appended, take_repr}` | crate-private behind an opaque `ByteVec` marker bound for `append` |
-| `Repr`'s operations (`from_slice`, `push`, `reserve`, …) | crate-private behind `ReprOps` |
+| `Repr` and its operations (`from_slice`, `push`, `reserve`, …) | crate-private behind `ReprOps`; not re-exported at the root |
 
 With `default-features = false`, enable the representations (`hip`, `small`,
 `tiny`) and families (`bytes`, `str`, `cstr`, `osstr`, `path`) you use: in

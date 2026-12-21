@@ -2,6 +2,15 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Changed
+
+- **breaking**: removed the `Repr` and `Inline` crate-root re-exports.
+  `Repr` is now crate-internal; use the public `Wide`, `Small` and `Tiny`
+  representation types directly. The generic `Inline` type remains available
+  at `hipstr::inline::Inline` (the root `Inline*` aliases are unchanged).
+
 ## [0.10.0-alpha.7] - 2026-12-21
 
 Performance release after 0.10.0-alpha.6: construction and cleanup are faster
