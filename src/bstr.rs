@@ -349,6 +349,23 @@ impl<'a, R: crate::repr::ReprOps<'a>, const N: usize> From<&[u8; N]> for Hip<enc
     }
 }
 
+#[cfg(feature = "str")]
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::BStr, R>> for String {
+    type Error = crate::convert::ConvertError<Hip<enc::BStr, R>, core::str::Utf8Error>;
+
+    /// Checks UTF-8 and preserves the original byte string on failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConvertError`](crate::ConvertError) with the original
+    /// `HipBStr` (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
+    /// (`reason`) if the bytes are not valid UTF-8.
+    #[inline]
+    fn try_from(value: Hip<enc::BStr, R>) -> Result<Self, Self::Error> {
+        value.into_str().map(Self::from)
+    }
+}
+
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
     /// The bytes, reusing the buffer when the value uniquely owns it, copying
     /// otherwise (like `HipBytes`'s conversion).

@@ -34,20 +34,27 @@ into_raw_parts_with_allocator = "no allocator parameter"
 into_flattened = "only for `Vec<[T; N]>`"
 
 [str."n/a"]
+into_boxed_bytes = "use `Box::<[u8]>::from(hip_str)` (reuses the buffer when possible)"
+into_string = "use `String::from(hip_str)` (O(1) when possible)"
 as_mut_vec = "there is no `Vec` inside; use `mutate()` for in-place edits (`HipMut`), or `to_mut_str`"
 from_raw_parts = "the storage is not a bare `String` buffer; use `From<String>` (O(1))"
 from_utf8_mut = "associated function on `str` bytes; construct a mutable string via `to_mut_str` or `HipMut`"
 from_utf8_unchecked_mut = "associated function on `str` bytes; construct via `HipStr::from_utf8_unchecked` and `to_mut_str`"
-into_raw_parts = "the storage may be inline, borrowed or shared; use `into_string` (O(1) when possible)"
+into_raw_parts = "the storage may be inline, borrowed or shared; use `String::from` (O(1) when possible)"
 
 [cstr."n/a"]
+into_string = "use `String::try_from(hip_cstr)` (ConvertError preserves the HipCStr), or `CString::from(hip_cstr).into_string()` for std's IntoStringError"
 from_raw = "takes back a pointer from `CString::into_raw`: use `CString::from_raw`, then `From<CString>` (O(1))"
 from_bytes_until_nul = "associated function on borrowed bytes; use `CStr::from_bytes_until_nul` then `From<&CStr>`"
 from_bytes_with_nul_unchecked = "associated unsafe function; use `HipCStr::from_bytes_with_nul` or `from_vec_with_nul_unchecked`"
 from_ptr = "takes a raw pointer; use `CStr::from_ptr` then `From<&CStr>`"
 into_raw = "use `into_c_string().into_raw()`: the pointer must be released by `CString::from_raw`"
 
+[os_str."n/a"]
+into_string = "use `String::try_from(hip_osstr)` (ConvertError preserves the HipOsStr), or `OsString::from(hip_osstr).into_string()` for std's error shape"
+
 [path."n/a"]
+into_string = "use `String::try_from(hip_path)` (ConvertError preserves the HipPath), or `PathBuf::from(hip_path).into_string()` for std's error shape"
 as_mut_os_string = "there is no `OsString` inside; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf`"
 as_mut_os_str = "no mutable dereference to `Path`; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf`"
 
@@ -103,7 +110,7 @@ to_ascii_uppercase = "returns Self instead of Vec<u8>"
 [str."adapted"]
 as_mut_ptr = "returns Option<*mut u8> via the generic byte pointer; use as_mut_ptr_unchecked"
 as_mut_str = "returns Option<&mut str>; use to_mut_str to copy-on-write first"
-into_bytes = "returns HipBytes instead of Vec<u8>; use into_string for std's owned form"
+into_bytes = "returns HipBytes instead of Vec<u8>; use String::from for std's owned form"
 repeat = "returns Self instead of String"
 to_ascii_lowercase = "returns Self instead of String"
 to_ascii_uppercase = "returns Self instead of String"

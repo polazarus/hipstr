@@ -96,3 +96,81 @@ fn bytes_compare_with_mut_slice() {
     assert!(h == &mut buf[..]);
     assert!(&mut buf[..] == h);
 }
+
+#[cfg(all(feature = "osstr", feature = "str"))]
+#[test]
+fn hip_os_str_try_into_string_preserves_source() {
+    use hipstr::HipOsStr;
+
+    let ok: String = String::try_from(HipOsStr::from("abc")).unwrap();
+    assert_eq!(ok, "abc");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+
+        let bad = HipOsStr::from(std::ffi::OsStr::from_bytes(b"a\xff"));
+        let err = String::try_from(bad).unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 1);
+        assert_eq!(err.into_source().as_encoded_bytes(), b"a\xff");
+    }
+    #[cfg(windows)]
+    {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+
+        let bad = HipOsStr::from(OsString::from_wide(&[u16::from(b'a'), 0xD800]));
+        let err = String::try_from(bad).unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 1);
+        assert_eq!(
+            err.into_source().as_encoded_bytes(),
+            &[b'a', 0xED, 0xA0, 0x80]
+        );
+    }
+}
+
+#[cfg(all(feature = "path", feature = "str"))]
+#[test]
+fn hip_path_try_into_string_preserves_source() {
+    use hipstr::HipPath;
+
+    let ok: String = String::try_from(HipPath::from("a/b")).unwrap();
+    assert_eq!(ok, "a/b");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+
+        let bad = HipPath::from(std::ffi::OsStr::from_bytes(b"/\xff"));
+        let err = String::try_from(bad).unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 1);
+        assert_eq!(err.into_source().as_os_str().as_encoded_bytes(), b"/\xff");
+    }
+    #[cfg(windows)]
+    {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+
+        let bad = HipPath::from(OsString::from_wide(&[u16::from(b'a'), 0xD800]));
+        let err = String::try_from(bad).unwrap_err();
+        assert_eq!(err.reason().valid_up_to(), 1);
+        assert_eq!(
+            err.into_source().as_os_str().as_encoded_bytes(),
+            &[b'a', 0xED, 0xA0, 0x80]
+        );
+    }
+}
+
+#[cfg(all(feature = "bstr", feature = "str"))]
+#[test]
+fn hip_bstr_try_into_string_preserves_source() {
+    use hipstr::HipBStr;
+
+    let ok: String = String::try_from(HipBStr::from("abc")).unwrap();
+    assert_eq!(ok, "abc");
+
+    let bad = HipBStr::from(&b"a\xff"[..]);
+    let err = String::try_from(bad).unwrap_err();
+    assert_eq!(err.reason().valid_up_to(), 1);
+    assert_eq!(err.into_source().as_bytes(), b"a\xff");
+}

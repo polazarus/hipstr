@@ -297,14 +297,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
         unsafe { Hip::from_repr(self.into_repr()) }
     }
 
-    /// Converts into a `String`, in O(1) when the value uniquely owns an
-    /// adopted buffer, by copying otherwise.
-    #[inline]
-    #[must_use]
-    pub fn into_string(self) -> String {
-        self.into_owned_std()
-    }
-
     /// Extracts a mutable string slice of the entire `HipStr` if possible.
     ///
     /// # Examples

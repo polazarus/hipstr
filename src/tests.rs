@@ -50,7 +50,7 @@ macro_rules! string_suite {
                 let ptr = string.as_ptr();
                 let s = S::from(string);
                 assert_eq!(s.as_str().as_ptr() == ptr, $adopts);
-                let back: String = s.into_string();
+                let back: String = s.into();
                 // (a copy may land at the freed address)
                 if $adopts {
                     assert_eq!(back.as_ptr(), ptr);
@@ -1320,7 +1320,7 @@ mod parity {
         let nz: Vec<core::num::NonZero<u8>> =
             b"xy".iter().map(|&b| b.try_into().unwrap()).collect();
         assert_eq!(TinyCStr::from(nz), c"xy");
-        assert_eq!(c.clone().into_string().unwrap(), "abc");
+        assert_eq!(String::try_from(c.clone()).unwrap(), "abc");
         assert_eq!(&*c.clone().into_boxed_c_str(), c"abc");
         let v = HipCStr::from_vec_with_nul(b"z\0".to_vec()).unwrap();
         assert_eq!(v, c"z");
@@ -1341,7 +1341,7 @@ mod parity {
         let mut o: HipOsStr = ["a", "b"].iter().map(OsStr::new).collect();
         write!(o, "{}", 1).unwrap();
         assert_eq!(o, OsStr::new("ab1"));
-        assert_eq!(o.clone().into_string().unwrap(), "ab1");
+        assert_eq!(String::try_from(o.clone()).unwrap(), "ab1");
         assert_eq!(o.clone().into_encoded_bytes(), b"ab1");
         let shared = o.clone();
         o.make_ascii_uppercase();
@@ -1525,7 +1525,7 @@ mod parity_coverage {
         assert!(p.pop());
         assert_eq!(p, Path::new("/a"));
         assert!(!HipPath::from("").add_extension("x"));
-        assert_eq!(p.clone().into_string().unwrap(), "/a");
+        assert_eq!(String::try_from(p.clone()).unwrap(), "/a");
         assert_eq!(&*p.clone().into_boxed_path(), Path::new("/a"));
         assert_eq!(
             HipPath::from(Cow::<str>::Owned(String::from("q"))),
@@ -1547,8 +1547,8 @@ mod parity_coverage {
     fn os_and_path_non_utf8() {
         use std::os::unix::ffi::OsStrExt;
         let bad = std::ffi::OsStr::from_bytes(b"\xff");
-        assert!(HipOsStr::from(bad).into_string().is_err());
-        assert!(HipPath::from(bad).into_string().is_err());
+        assert!(String::try_from(HipOsStr::from(bad)).is_err());
+        assert!(String::try_from(HipPath::from(bad)).is_err());
     }
 }
 
@@ -2825,10 +2825,10 @@ mod tiny_shared_conversion {
         let reader_barrier = StdArc::clone(&barrier);
         let handle = thread::spawn(move || {
             reader_barrier.wait();
-            // `into_string` copies through the owner's `len` field (see
+            // `String::from` copies through the owner's `len` field (see
             // `Owner::as_slice`): this is the conflicting read on the old
             // code, while the main thread converts a shared clone to `Tiny`.
-            assert_eq!(reader.clone().into_string(), LONG);
+            assert_eq!(String::from(reader.clone()), LONG);
             drop(reader);
         });
         barrier.wait();

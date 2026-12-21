@@ -131,17 +131,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
         Self::from_owned(unsafe { CString::from_vec_with_nul_unchecked(v) })
     }
 
-    /// Converts into a `String` if valid UTF-8 (see `CString::into_string`).
-    ///
-    /// # Errors
-    ///
-    /// Returns std's error, which gives the C string back, if the bytes are
-    /// not valid UTF-8.
-    #[inline]
-    pub fn into_string(self) -> Result<String, alloc::ffi::IntoStringError> {
-        self.into_c_string().into_string()
-    }
-
     /// Converts into a boxed C string.
     #[inline]
     #[must_use]

@@ -465,14 +465,14 @@ macro_rules! str_differential {
                         }
                         StrOp::TakeClone => clones.push((h.clone(), v.clone())),
                         StrOp::DropClone => { clones.pop(); }
-                        StrOp::RoundTrip => h = H::from(h.into_string()),
+                        StrOp::RoundTrip => h = H::from(String::from(h)),
                     }
                     prop_assert_eq!(h.as_str(), v.as_str());
                     for (c, cv) in &clones {
                         prop_assert_eq!(c.as_str(), cv.as_str(), "a clone changed");
                     }
                 }
-                prop_assert_eq!(h.into_string(), v);
+                prop_assert_eq!(String::from(h), v);
             }
         }
     };

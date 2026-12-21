@@ -150,7 +150,7 @@ fn leaked_guard_leaves_an_empty_value<R: crate::repr::ReprOps<'static>>() {
         s.push_str("ok");
         let c = s.clone();
         assert_eq!(c, "ok", "{name}");
-        assert_eq!(s.clone().into_string(), "ok", "{name}");
+        assert_eq!(String::from(s.clone()), "ok", "{name}");
         drop(c);
         {
             s.mutate().push_str(LONG);

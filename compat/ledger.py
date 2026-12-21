@@ -267,7 +267,9 @@ def future_items(fam):
                     continue
                 inputs = m["inner"]["function"]["sig"]["inputs"]
                 has_self = bool(inputs) and inputs[0][0] == "self"
-                mutable = has_self and ty(inputs[0][1]).startswith("&mut ")
+                receiver = ty(inputs[0][1]) if has_self else ""
+                has_self = has_self and receiver.startswith("&")
+                mutable = has_self and receiver.startswith("&mut ")
                 methods.setdefault(m["name"], (f"{name}::{m['name']}", mutable, has_self, st))
     return methods
 
@@ -292,7 +294,9 @@ def std_items(fam):
                     if m and "function" in m["inner"] and stable(m) and m["visibility"] == "public":
                         inputs = m["inner"]["function"]["sig"]["inputs"]
                         has_self = bool(inputs) and inputs[0][0] == "self"
-                        mutable = has_self and ty(inputs[0][1]).startswith("&mut ")
+                        receiver = ty(inputs[0][1]) if has_self else ""
+                        has_self = has_self and receiver.startswith("&")
+                        mutable = has_self and receiver.startswith("&mut ")
                         methods.setdefault(m["name"], (f"{name}::{m['name']}", mutable, has_self))
             elif stable(impl):
                 tr = ty({"resolved_path": im["trait"]})

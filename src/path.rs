@@ -137,11 +137,11 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Cow<'a, OsStr>> for Hip<enc::Path, R>
 
 #[cfg(feature = "str")]
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for PathBuf {
-    /// Converts through `into_string`, copying unless the value uniquely owns
+    /// Converts through `String::from`, copying unless the value uniquely owns
     /// an adopted buffer.
     #[inline]
     fn from(value: Hip<Str, R>) -> Self {
-        Self::from(value.into_string())
+        Self::from(String::from(value))
     }
 }
 
@@ -318,21 +318,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
         }
     }
 
-    /// Converts into a `String` if valid UTF-8 (see `PathBuf::into_string`).
-    ///
-    /// For a conversion keeping the storage, see `into_str`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the value unchanged if it is not valid UTF-8.
-    pub fn into_string(self) -> Result<String, Self> {
-        if self.as_path().to_str().is_some() {
-            Ok(self.into_path_buf().into_string().unwrap_or_default())
-        } else {
-            Err(self)
-        }
-    }
-
     /// Converts into a boxed path.
     #[inline]
     #[must_use]
@@ -486,6 +471,23 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
         }
         // SAFETY: checked UTF-8
         Ok(unsafe { Hip::from_repr(self.into_repr()) })
+    }
+}
+
+#[cfg(feature = "str")]
+impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::Path, R>> for String {
+    type Error = crate::convert::ConvertError<Hip<enc::Path, R>, core::str::Utf8Error>;
+
+    /// Checks UTF-8 and preserves the original path on failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConvertError`](crate::ConvertError) with the original
+    /// `HipPath` (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
+    /// (`reason`) if the bytes are not valid UTF-8.
+    #[inline]
+    fn try_from(value: Hip<enc::Path, R>) -> Result<Self, Self::Error> {
+        value.into_str().map(Self::from)
     }
 }
 

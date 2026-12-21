@@ -251,14 +251,14 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     /// Converts into a boxed string slice.
     #[must_use]
     pub fn into_boxed_str(self) -> Box<str> {
-        self.into_string().into_boxed_str()
+        String::from(self).into_boxed_str()
     }
 
     /// Leaks the string, returning a mutable reference to it (see
     /// `String::leak`).
     #[must_use]
     pub fn leak<'b>(self) -> &'b mut str {
-        self.into_string().leak()
+        String::from(self).leak()
     }
 }
 

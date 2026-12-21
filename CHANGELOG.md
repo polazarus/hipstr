@@ -78,6 +78,11 @@ conversion errors preserve the original `Hip` value, and the Windows
 
 ### Changed
 
+- **breaking**: removed the inherent `into_string` methods from `HipStr`,
+  `HipCStr`, `HipOsStr` and `HipPath` in favor of `From`/`TryFrom`:
+  `String::from(hip_str)` remains infallible, while `String::try_from` for
+  `HipBytes`, `HipCStr`, `HipOsStr`, `HipPath` and `HipBStr` returns
+  `ConvertError<Source, Utf8Error>` and preserves the original value on failure.
 - **breaking**: `HipBStr::from_static` now takes `&'static [u8]` instead of
   `&'static BStr`; use `HipBStr::borrowed(&BStr)` for `BStr` slices.
 - **breaking**: error unification around `ConvertError`. `FromUtf8Error<R>` is

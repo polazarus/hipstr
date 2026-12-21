@@ -201,7 +201,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Strings (`HipStr`, `SmallStr`, `TinyStr`) vs `String` / `str`
 
-6 adapted, 41 deref, 71 done, 5 n/a
+6 adapted, 40 deref, 70 done, 7 n/a
 
 | std method | status |
 |---|---|
@@ -248,11 +248,11 @@ the end: they never allocate, so most of the std API is absent by design.
 | `str::get_unchecked_mut` | deref |
 | `String::insert` | done |
 | `String::insert_str` | done |
-| `str::into_boxed_bytes` | deref |
+| `str::into_boxed_bytes` | n/a: use `Box::<[u8]>::from(hip_str)` (reuses the buffer when possible) |
 | `String::into_boxed_str` | done |
-| `String::into_bytes` | adapted: returns HipBytes instead of Vec<u8>; use into_string for std's owned form |
-| `String::into_raw_parts` | n/a: the storage may be inline, borrowed or shared; use `into_string` (O(1) when possible) |
-| `str::into_string` | done |
+| `String::into_bytes` | adapted: returns HipBytes instead of Vec<u8>; use String::from for std's owned form |
+| `String::into_raw_parts` | n/a: the storage may be inline, borrowed or shared; use `String::from` (O(1) when possible) |
+| `str::into_string` | n/a: use `String::from(hip_str)` (O(1) when possible) |
 | `str::is_ascii` | deref |
 | `str::is_char_boundary` | deref |
 | `String::is_empty` | done |
@@ -331,7 +331,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## C strings (`HipCStr`, `SmallCStr`, `TinyCStr`) vs `CString` / `CStr`
 
-3 adapted, 4 deref, 11 done, 5 n/a
+3 adapted, 4 deref, 10 done, 6 n/a
 
 | std method | status |
 |---|---|
@@ -352,7 +352,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `CString::into_bytes` | adapted: returns HipBytes (without the NUL) instead of Vec<u8> |
 | `CString::into_bytes_with_nul` | done |
 | `CString::into_raw` | n/a: use `into_c_string().into_raw()`: the pointer must be released by `CString::from_raw` |
-| `CString::into_string` | done |
+| `CString::into_string` | n/a: use `String::try_from(hip_cstr)` (ConvertError preserves the HipCStr), or `CString::from(hip_cstr).into_string()` for std's IntoStringError |
 | `CStr::is_empty` | done |
 | `CString::new` | adapted: no-argument empty constructor rather than CString::new(T) -> Result |
 | `CStr::to_bytes` | deref |
@@ -361,7 +361,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## OS strings (`HipOsStr`, `SmallOsStr`, `TinyOsStr`) vs `OsString` / `OsStr`
 
-4 deref, 27 done
+4 deref, 26 done, 1 n/a
 
 | std method | status |
 |---|---|
@@ -375,7 +375,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `OsString::into_boxed_os_str` | done |
 | `OsString::into_encoded_bytes` | done |
 | `OsStr::into_os_string` | done |
-| `OsString::into_string` | done |
+| `OsString::into_string` | n/a: use `String::try_from(hip_osstr)` (ConvertError preserves the HipOsStr), or `OsString::from(hip_osstr).into_string()` for std's error shape |
 | `OsStr::is_ascii` | deref |
 | `OsStr::is_empty` | done |
 | `OsString::leak` | done |
@@ -399,7 +399,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Paths (`HipPath`, `SmallPath`, `TinyPath`) vs `PathBuf` / `Path`
 
-31 deref, 25 done, 2 n/a
+31 deref, 24 done, 3 n/a
 
 | std method | status |
 |---|---|
@@ -424,7 +424,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `PathBuf::into_boxed_path` | done |
 | `PathBuf::into_os_string` | done |
 | `Path::into_path_buf` | done |
-| `PathBuf::into_string` | done |
+| `PathBuf::into_string` | n/a: use `String::try_from(hip_path)` (ConvertError preserves the HipPath), or `PathBuf::from(hip_path).into_string()` for std's error shape |
 | `Path::is_absolute` | deref |
 | `Path::is_dir` | deref |
 | `Path::is_empty` | done |
@@ -662,10 +662,10 @@ missing method here is a design consequence, not a gap.
 | family | done | deref | n/a |
 |---|---|---|---|
 | `InlineBytes` vs `Vec<u8>` / `[u8]` | 15 | 121 | 41 |
-| `InlineStr` vs `String` / `str` | 21 | 75 | 27 |
+| `InlineStr` vs `String` / `str` | 21 | 73 | 29 |
 | `InlineCStr` vs `CString` / `CStr` | 6 | 4 | 13 |
-| `InlineOsStr` vs `OsString` / `OsStr` | 7 | 9 | 15 |
-| `InlinePath` vs `PathBuf` / `Path` | 5 | 35 | 18 |
+| `InlineOsStr` vs `OsString` / `OsStr` | 7 | 8 | 16 |
+| `InlinePath` vs `PathBuf` / `Path` | 5 | 34 | 19 |
 | `InlineBStr` vs `BString` / `[u8]` | 15 | 121 | 41 |
 
 ### `InlineBytes` vs `Vec<u8>` / `[u8]`

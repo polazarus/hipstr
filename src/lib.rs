@@ -55,9 +55,10 @@
 //! - an inline sequence (up to `inline_capacity()` bytes),
 //! - a borrowed slice (3- and 2-word types),
 //! - or a shared heap buffer (cheaply clonable). The 3-word types may adopt a
-//!   [`Vec`] without copying (`From<String>`, `From<Vec<u8>>`, …, and back with
-//!   `into_string`, `into_vec`, …); the 2- and 1-word types always copy into
-//!   their own buffer, which keeps their reads to a pointer and a length.
+//!   [`Vec`] without copying (`From<String>`, `From<Vec<u8>>`, …; back with
+//!   `into_vec` and `String::from`/`TryFrom` conversions); the 2- and 1-word
+//!   types always copy into their own buffers, which keeps their reads to a
+//!   pointer and a length.
 //!
 //! The shared reference can be thread-safe or not, depending on the backend.
 //!
