@@ -1240,9 +1240,13 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> HipMut<'_, 'a, E, R> {
     pub fn append<V: ByteVec + ?Sized>(&mut self, other: &mut V) {
         // bytes that fit inline are copied: cheaper than moving a buffer
         if self.is_empty() && other.appended_bytes().len() > R::INLINE_CAPACITY {
+            // Build the representation before syncing the guard: a capacity
+            // overflow in `take_repr` must unwind before `with_hip`, not
+            // through it.
+            let repr: R = other.take_repr();
             // the guard makes the buffer unique again (copying a shared one)
             // SAFETY: no invariant
-            self.with_hip(|h| *h = unsafe { Hip::from_repr(other.take_repr()) });
+            self.with_hip(|h| *h = unsafe { Hip::from_repr(repr) });
         } else {
             self.push_slice(other.appended_bytes());
             other.clear_appended();
