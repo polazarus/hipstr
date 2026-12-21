@@ -6,14 +6,18 @@ Notable changes only.
 
 ### Fixed
 
+- Windows family conversions now accept well-formed WTF-8 instead of only
+  UTF-8, so valid OS strings containing lone UTF-16 surrogates round-trip
+  through `HipBytes`/`HipPath` safely; paired three-byte surrogate sequences
+  remain rejected.
 - `HipMut` now restores its cached pointer, length and capacity if a
   `with_hip` operation unwinds, so catching a panic and reusing the guard is
   safe.
 - `serde` support for OS strings and paths now compiles on
   non-Unix/non-Windows `std` targets (the OS-string impls are gated where
   serde's own `OsStr` impls exist).
-- updated documentation for copy wording, Windows WTF-8 conversion limits,
-  representation/feature contracts and `ExtractIf` leak behaviour.
+- updated documentation for copy wording, representation/feature contracts
+  and `ExtractIf` leak behaviour.
 
 ### Changed
 

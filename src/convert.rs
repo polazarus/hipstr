@@ -47,10 +47,10 @@
 //!
 //! ✓: always succeeds; UTF-8: fails on invalid UTF-8 ([`Utf8Error`]); NUL:
 //! fails on an interior NUL ([`InteriorNulError`]); OS: fails on bytes that
-//! are not representable safely on the platform ([`OsStrError`]). On Unix and
-//! WASI any bytes are valid; elsewhere only UTF-8 is accepted currently
-//! (Windows OS strings with lone UTF-16 surrogates are therefore rejected by
-//! these safe conversions; keep them as OS strings or use encoded bytes).
+//! are not a valid OS string encoding ([`OsStrError`]). On Unix and WASI any
+//! bytes are valid; on Windows the bytes must be well-formed WTF-8 (UTF-8
+//! plus unpaired UTF-16 surrogates, but not paired surrogate byte sequences);
+//! on other platforms only UTF-8 is accepted.
 //!
 //! # Examples
 //!
@@ -195,13 +195,13 @@ impl fmt::Display for InteriorNulError {
 
 impl core::error::Error for InteriorNulError {}
 
-/// Bytes that are not a safely representable OS string of the platform.
+/// Bytes that are not a valid OS string encoding of the platform.
 ///
-/// Never happens on Unix and WASI, where any bytes are. Elsewhere the check
-/// currently requires UTF-8, which is more conservative than the platform's
-/// encoding: on Windows, OS strings with lone UTF-16 surrogates are valid
-/// WTF-8 but are rejected here. Keep such values as OS strings, or use their
-/// encoded bytes with the unchecked constructors.
+/// Never happens on Unix and WASI, where any bytes are. On Windows, well-formed
+/// WTF-8 is accepted: valid UTF-8 plus unpaired UTF-16 surrogate byte
+/// sequences (lead and trail surrogates must not form a six-byte surrogate
+/// pair; that is represented by a four-byte scalar instead). On other
+/// platforms only UTF-8 is accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OsStrError {
     pub(crate) valid_up_to: usize,
@@ -288,9 +288,16 @@ const fn os(_: &[u8]) -> Result<(), OsStrError> {
     Ok(())
 }
 
+/// On Windows, accept well-formed WTF-8 (see [`OsStrError`]).
+#[cfg(windows)]
+#[inline]
+fn os(content: &[u8]) -> Result<(), OsStrError> {
+    validate_wtf8(content)
+}
+
 /// Elsewhere, only UTF-8 is accepted (a conservative subset of the
 /// platform's encoding; see [`OsStrError`]).
-#[cfg(not(any(unix, target_os = "wasi")))]
+#[cfg(not(any(unix, windows, target_os = "wasi")))]
 #[inline]
 fn os(content: &[u8]) -> Result<(), OsStrError> {
     core::str::from_utf8(content)
@@ -298,6 +305,61 @@ fn os(content: &[u8]) -> Result<(), OsStrError> {
         .map_err(|e| OsStrError {
             valid_up_to: e.valid_up_to(),
         })
+}
+
+/// True for a lead surrogate byte sequence, false for a trail surrogate, and
+/// `None` for anything else. The caller has already established that the
+/// bytes are not valid UTF-8, so any other `ED A0..BF` sequence is malformed.
+#[cfg(any(windows, test))]
+#[inline]
+const fn surrogate_at(bytes: &[u8]) -> Option<bool> {
+    if bytes.len() < 3
+        || bytes[0] != 0xED
+        || bytes[1] < 0xA0
+        || bytes[1] > 0xBF
+        || bytes[2] < 0x80
+        || bytes[2] > 0xBF
+    {
+        return None;
+    }
+    // ED A0..AF is a lead surrogate (U+D800..U+DBFF); ED B0..BF is a trail
+    // surrogate (U+DC00..U+DFFF).
+    Some(bytes[1] <= 0xAF)
+}
+
+/// Validates well-formed WTF-8: UTF-8, plus unpaired surrogate sequences, but
+/// not a six-byte lead+trail surrogate pair (that is a four-byte scalar).
+///
+/// The common case (no surrogates) calls `core::str::from_utf8` exactly once,
+/// inheriting its optimized UTF-8 fast path; only inputs containing surrogates
+/// take the additional segment loop. Every accepted sequence is the canonical
+/// WTF-8 encoding of a UTF-16 sequence (no paired 3-byte surrogates), so it
+/// satisfies `OsStr::from_encoded_bytes_unchecked`'s precondition.
+#[cfg(any(windows, test))]
+fn validate_wtf8(bytes: &[u8]) -> Result<(), OsStrError> {
+    let mut pos = 0;
+    let mut prev_lead = false;
+    loop {
+        let err = match core::str::from_utf8(&bytes[pos..]) {
+            Ok(_) => return Ok(()),
+            Err(error) => error,
+        };
+        let skipped = err.valid_up_to();
+        let bad = pos + skipped;
+        if skipped != 0 {
+            prev_lead = false;
+        }
+        match surrogate_at(&bytes[bad..]) {
+            Some(is_lead) => {
+                if !is_lead && prev_lead {
+                    return Err(OsStrError { valid_up_to: bad });
+                }
+                prev_lead = is_lead;
+                pos = bad + 3;
+            }
+            None => return Err(OsStrError { valid_up_to: bad }),
+        }
+    }
 }
 
 /// Implements [`Recode`] for each pair of families, gated by the features
@@ -704,5 +766,94 @@ mod methods {
         {
             self.clone().try_convert()
         }
+    }
+}
+
+#[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wtf8_validation_accepts_utf8_and_surrogates() {
+        for valid in [
+            &b""[..],
+            b"hello",
+            "héllo 🦀".as_bytes(),
+            // U+D83D (lead) and U+DE00 (trail) alone
+            &[0xED, 0xA0, 0xBD],
+            &[0xED, 0xB8, 0x80],
+            // two leads and trail-then-lead are unpaired, not a pair
+            &[0xED, 0xA0, 0xBD, 0xED, 0xA0, 0xBD],
+            &[0xED, 0xB8, 0x80, 0xED, 0xA0, 0xBD],
+            // separator between a lead and a trail
+            &[0xED, 0xA0, 0xBD, b'x', 0xED, 0xB8, 0x80],
+            // supplementary scalar encoded as four bytes (U+1F600)
+            &[0xF0, 0x9F, 0x98, 0x80],
+        ] {
+            assert_eq!(validate_wtf8(valid), Ok(()), "{valid:?}");
+        }
+    }
+
+    #[test]
+    fn wtf8_validation_rejects_malformed_bytes() {
+        for (invalid, valid_up_to) in [
+            (&b"\x80"[..], 0),
+            (&b"\xC0\x80"[..], 0),
+            (&b"\xE2\x82"[..], 0),
+            (&b"\xED\xA0\x7F"[..], 0),
+            (&b"\xF4\x90\x80\x80"[..], 0),
+            // a six-byte surrogate pair is not well-formed WTF-8
+            (&b"\xED\xA0\x80\xED\xB0\x80"[..], 3),
+            (&b"ab\xED\xA0\x80\xED\xB0\x80"[..], 5),
+            // a malformed byte after a valid surrogate
+            (&b"\xED\xA0\x80\xFF"[..], 3),
+            // a truncated surrogate/invalid continuation
+            (&b"\xED\xA0"[..], 0),
+        ] {
+            assert_eq!(
+                validate_wtf8(invalid),
+                Err(OsStrError { valid_up_to }),
+                "{invalid:?}"
+            );
+        }
+    }
+
+    #[cfg(all(
+        windows,
+        feature = "std",
+        feature = "osstr",
+        feature = "bytes",
+        feature = "str"
+    ))]
+    #[test]
+    fn windows_wtf8_family_conversion_round_trips() {
+        use alloc::vec;
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+
+        for wide in [
+            vec![u16::from(b'a'), 0xD83D],
+            vec![0xDE00, u16::from(b'b')],
+            vec![0xD83D, 0xDE00, u16::from(b'c')],
+            vec![u16::from(b'a'), 0xD83D, u16::from(b'b'), 0xDE00],
+        ] {
+            let os = OsString::from_wide(&wide);
+            let value = crate::HipOsStr::from(os.clone());
+            let bytes: crate::HipBytes = value.clone().convert();
+            assert_eq!(bytes.as_slice(), os.as_encoded_bytes());
+            let back: crate::HipOsStr = bytes.try_convert().unwrap();
+            assert_eq!(back.as_os_str(), os.as_os_str());
+        }
+
+        // Two 3-byte surrogate sequences forming a pair are not well-formed
+        // WTF-8 and must be rejected by the safe byte -> OS-string conversion.
+        let pair = crate::HipBytes::from(&[0xED, 0xA0, 0x80, 0xED, 0xB0, 0x80][..]);
+        let result: Result<crate::HipOsStr, _> = pair.try_convert();
+        assert!(result.is_err());
+
+        // Unicode conversion remains strict: a lone surrogate is not a str.
+        let lone = crate::HipOsStr::from(OsString::from_wide(&[0xD83D]));
+        assert!(lone.into_str().is_err());
     }
 }
