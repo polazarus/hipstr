@@ -173,7 +173,7 @@ fn backends() {
     let p = w.as_ptr();
     let local: HipBytes<'static, Rc> = w.convert();
     assert_eq!(local.as_ptr(), p);
-    let vec = local.into_vec();
+    let vec = Vec::from(local);
     assert_eq!(vec.as_ptr(), p, "still the adopted vector");
 
     // borrowed and inline values
@@ -273,7 +273,7 @@ fn clones() {
     assert_eq!(t.as_ptr(), w.as_ptr());
     let s: Result<SmallStr, _> = w.try_to_converted();
     assert_eq!(s.unwrap().as_bytes(), LONG);
-    let v: Vec<u8> = w.into_vec();
+    let v: Vec<u8> = w.into();
     assert_eq!(v, LONG);
 }
 
@@ -987,7 +987,7 @@ mod shared_conversions {
                 let reader_barrier = StdArc::clone(&barrier);
                 let handle = thread::spawn(move || {
                     reader_barrier.wait();
-                    assert_eq!(reader.clone().into_vec(), LONG);
+                    assert_eq!(Vec::from(reader.clone()), LONG);
                     drop(reader);
                 });
                 barrier.wait();
@@ -1013,7 +1013,7 @@ mod shared_conversions {
         let reader_barrier = StdArc::clone(&barrier);
         let handle = thread::spawn(move || {
             reader_barrier.wait();
-            assert_eq!(reader.clone().into_vec(), LONG);
+            assert_eq!(Vec::from(reader.clone()), LONG);
             drop(reader);
         });
         barrier.wait();

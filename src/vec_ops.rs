@@ -12,7 +12,6 @@
 //! copies a borrowed or shared value to keep the modification, as `Vec::pop_if`
 //! does.
 
-use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::fmt;
 use core::iter::FusedIterator;
@@ -452,13 +451,6 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Hip<E, R> {
             raw: extract_if(self, range, filter),
             borrow: PhantomData,
         }
-    }
-
-    /// Converts into a boxed slice (copying unless the value uniquely owns an
-    /// adopted buffer of the exact size).
-    #[must_use]
-    pub fn into_boxed_slice(self) -> Box<[u8]> {
-        self.into_repr().into_vec().into_boxed_slice()
     }
 
     /// Leaks the bytes, returning a mutable reference to them (see

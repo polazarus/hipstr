@@ -188,7 +188,7 @@ macro_rules! impl_const_str {
             /// of this function, [`from_utf8_unchecked`], which has the same behavior
             /// but skips the check.
             ///
-            /// The inverse of this method is [`into_bytes`].
+            /// The inverse conversion is `HipBytes::from(hip_str)`.
             ///
             /// # Errors
             ///
@@ -224,7 +224,6 @@ macro_rules! impl_const_str {
             /// with this error.
             ///
             /// [`from_utf8_unchecked`]: Self::from_utf8_unchecked
-            /// [`into_bytes`]: Self::into_bytes
             #[cfg(feature = "bytes")]
             pub const fn from_utf8(bytes: Hip<Bytes, $repr>) -> Result<Self, FromUtf8Error<$repr>> {
                 match core::str::from_utf8(bytes.repr().as_slice()) {
@@ -274,29 +273,6 @@ macro_rules! impl_const_str {
 crate::repr::for_each_repr!(impl_const_str);
 
 impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
-    /// Converts a `HipStr` into a `HipBytes`.
-    ///
-    /// It consumes the `HipStr` without copying the content.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// # use hipstr::HipStr;
-    /// let s = HipStr::from("hello");
-    /// let b = s.into_bytes();
-    ///
-    /// assert_eq!(&[104, 101, 108, 108, 111][..], &b[..]);
-    /// ```
-    #[cfg(feature = "bytes")]
-    #[inline]
-    #[must_use]
-    pub const fn into_bytes(self) -> Hip<Bytes, R> {
-        // SAFETY: no invariant on bytes
-        unsafe { Hip::from_repr(self.into_repr()) }
-    }
-
     /// Extracts a mutable string slice of the entire `HipStr` if possible.
     ///
     /// # Examples
@@ -1069,7 +1045,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u
     fn from(value: Hip<Str, R>) -> Self {
         #[cfg(feature = "bytes")]
         {
-            value.into_bytes().into_vec().into_boxed_slice()
+            Self::from(Hip::<Bytes, R>::from(value))
         }
         #[cfg(not(feature = "bytes"))]
         {
@@ -1096,7 +1072,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<Bytes, R>> for String {
             return Err(crate::convert::ConvertError::new(value, reason));
         }
         // SAFETY: just checked
-        Ok(unsafe { Self::from_utf8_unchecked(value.into_vec()) })
+        Ok(unsafe { Self::from_utf8_unchecked(Vec::from(value)) })
     }
 }
 

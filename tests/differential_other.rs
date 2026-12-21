@@ -136,18 +136,19 @@ macro_rules! cstr_differential {
                             prop_assert_eq!(h.as_bytes(), v.as_slice());
                             prop_assert_eq!(h.as_bytes_with_nul(), want_nul.as_slice());
                             prop_assert_eq!(h.as_c_str(), CStr::from_bytes_with_nul(want_nul.as_slice()).unwrap());
-                            let bytes = h.clone().into_bytes();
+                            let bytes: hipstr::Hip<hipstr::enc::Bytes, _> = h.clone().into();
                             prop_assert_eq!(bytes.as_slice(), v.as_slice());
                             let with_nul = h.clone().into_bytes_with_nul();
                             prop_assert_eq!(with_nul.as_slice(), want_nul.as_slice());
-                            let as_str = h.clone().into_str();
+                            let as_str: Result<hipstr::Hip<hipstr::enc::Str, _>, _> =
+                                h.clone().try_into();
                             prop_assert_eq!(as_str.is_ok(), std::str::from_utf8(v.as_slice()).is_ok());
                             if let Ok(s) = as_str {
                                 prop_assert_eq!(s.as_str(), std::str::from_utf8(v.as_slice()).unwrap());
                             }
                         }
                         COp::RoundTrip => {
-                            h = H::from(h.into_c_string());
+                            h = H::from(CString::from(h));
                         }
                         COp::TakeClone => clones.push((h.clone(), v.clone())),
                         COp::DropClone => { clones.pop(); }
@@ -158,7 +159,7 @@ macro_rules! cstr_differential {
                         prop_assert_eq!(c.as_bytes(), cv.as_slice(), "a clone changed");
                     }
                 }
-                prop_assert_eq!(h.into_c_string().into_bytes(), v);
+                prop_assert_eq!(CString::from(h).into_bytes(), v);
             }
         }
     };
@@ -255,7 +256,7 @@ macro_rules! os_differential {
                             prop_assert_eq!(to_str_lossy.as_str(), v.as_str());
                         }
                         OOp::RoundTrip => {
-                            h = H::from(h.into_os_string());
+                            h = H::from(OsString::from(h));
                         }
                         OOp::TakeClone => clones.push((h.clone(), v.clone())),
                         OOp::DropClone => { clones.pop(); }
@@ -265,7 +266,7 @@ macro_rules! os_differential {
                         prop_assert_eq!(c.as_os_str(), OsStr::new(cv), "a clone changed");
                     }
                 }
-                prop_assert_eq!(h.into_os_string(), OsString::from(v));
+                prop_assert_eq!(OsString::from(h), OsString::from(v));
             }
         }
     };
@@ -399,7 +400,7 @@ macro_rules! path_differential {
                             prop_assert_eq!(h_lossy.as_ref(), v_lossy.as_ref());
                         }
                         POp::RoundTrip => {
-                            h = H::from(h.into_path_buf());
+                            h = H::from(PathBuf::from(h));
                         }
                         POp::TakeClone => clones.push((h.clone(), v.clone())),
                         POp::DropClone => { clones.pop(); }
@@ -409,7 +410,7 @@ macro_rules! path_differential {
                         prop_assert_eq!(c.as_path(), cv.as_path(), "a clone changed");
                     }
                 }
-                prop_assert_eq!(h.into_path_buf(), v);
+                prop_assert_eq!(PathBuf::from(h), v);
             }
         }
     };

@@ -117,7 +117,7 @@ macro_rules! string_suite {
 
             #[test]
             fn utf8() {
-                let bytes = <S as Default>::default().into_bytes();
+                let bytes: Hip<crate::enc::Bytes, _> = Hip::from(<S as Default>::default());
                 assert!(S::from_utf8(bytes).unwrap().is_empty());
                 let err = S::try_from(alloc::vec![0xff, 0xfe]).unwrap_err();
                 assert_eq!(err.utf8_error().valid_up_to(), 0);
@@ -313,7 +313,7 @@ fn bytes() {
     b.push_slice(LONG.as_bytes());
     assert_eq!(b.len(), 4 + LONG.len());
     assert_eq!(b.pop(), Some(b'y'));
-    let v: Vec<u8> = b.clone().into_vec();
+    let v: Vec<u8> = Vec::from(b.clone());
     assert_eq!(v, b.as_slice());
     let mut s = HipBytes::new();
     let spare = s.spare_capacity_mut();
@@ -330,7 +330,7 @@ fn bytes() {
 fn conversions_keep_storage() {
     let s = HipStr::from(LONG);
     let ptr = s.as_ptr();
-    let b = s.into_bytes();
+    let b = HipBytes::from(s);
     assert_eq!(b.as_ptr(), ptr);
     let s = HipStr::from_utf8(b).unwrap();
     assert_eq!(s.as_ptr(), ptr);
@@ -338,7 +338,7 @@ fn conversions_keep_storage() {
     assert_eq!(os.as_encoded_bytes().as_ptr(), ptr);
     let p = HipPath::from(os);
     assert_eq!(p.as_os_str().as_encoded_bytes().as_ptr(), ptr);
-    let s = p.into_str().unwrap();
+    let s = HipStr::try_from(p).unwrap();
     assert_eq!(s.as_ptr(), ptr);
 }
 
@@ -434,9 +434,7 @@ mod const_accessors {
         assert!(b.is_borrowed() && b.as_bytes().len() == 39);
         assert!(b.as_borrowed().is_some() && !b.as_ptr().is_null());
         let _: &::bstr::BStr = b.as_bstr();
-        let bytes = b.into_bytes();
-        assert!(bytes.as_slice().len() == 39);
-        forget(bytes);
+        forget(b);
         let empty = TinyBStr::new();
         let i = TinyBStr::try_inline(empty.as_bstr());
         assert!(i.is_some());
@@ -520,10 +518,8 @@ mod const_accessors {
                 forget(r);
 
                 let s = <$str>::from_static("static");
-                let b = s.into_bytes();
-                let r = <$str>::from_utf8(b);
-                assert!(r.is_ok());
-                forget(r);
+                assert!(s.as_str().len() == 6);
+                forget(s);
 
                 let b = <$byt>::borrowed(b"bytes");
                 assert!(b.as_slice().len() == 5);
@@ -746,7 +742,7 @@ mod loom_threads {
             let mut source: HipBytes<'static> = HipBytes::from(LONG.as_bytes());
             let reader = source.clone();
             let t = thread::spawn(move || {
-                assert_eq!(reader.into_vec(), LONG.as_bytes());
+                assert_eq!(Vec::from(reader), LONG.as_bytes());
             });
             let mut target: TinyBytes = TinyBytes::default();
             target.append(&mut source);
@@ -903,7 +899,7 @@ mod glue {
         let v: Vec<u8> = c.into();
         assert_eq!(v, LONG.as_bytes());
         let latin1 = SmallCStr::try_from(b"caf\xe9".as_slice()).unwrap();
-        let back = latin1.into_str().unwrap_err();
+        let back = crate::SmallStr::try_from(latin1).unwrap_err();
         assert_eq!(back.reason().valid_up_to(), 3);
         assert_eq!(back.into_source().as_bytes(), b"caf\xe9");
     }
@@ -934,7 +930,7 @@ mod glue {
         assert_eq!(bytes, LONG.as_bytes());
         let v: Vec<u8> = os.clone().into();
         assert_eq!(v, LONG.as_bytes());
-        assert_eq!(os.into_os_string(), OsString::from(LONG));
+        assert_eq!(OsString::from(os), OsString::from(LONG));
     }
 
     #[test]
@@ -962,7 +958,7 @@ mod glue {
         assert_eq!(HipOsStr::from(&p), os);
         assert_eq!(OsString::from(p.clone()), OsString::from(LONG));
         assert_eq!(HipOsStr::from(p.clone()), os);
-        assert_eq!(p.into_os_str(), os);
+        assert_eq!(HipOsStr::from(p), os);
         assert_eq!(SmallPath::from(LONG).as_path(), Path::new(LONG));
     }
 
@@ -1321,7 +1317,7 @@ mod parity {
             b"xy".iter().map(|&b| b.try_into().unwrap()).collect();
         assert_eq!(TinyCStr::from(nz), c"xy");
         assert_eq!(String::try_from(c.clone()).unwrap(), "abc");
-        assert_eq!(&*c.clone().into_boxed_c_str(), c"abc");
+        assert_eq!(&*Box::<core::ffi::CStr>::from(c.clone()), c"abc");
         let v = HipCStr::from_vec_with_nul(b"z\0".to_vec()).unwrap();
         assert_eq!(v, c"z");
         // SAFETY: no NUL
@@ -1384,6 +1380,7 @@ mod parity {
 /// One call per new std-parity method not reached by the other tests (most
 /// are otherwise only exercised by doctests, which coverage does not count).
 mod parity_coverage {
+    use alloc::boxed::Box;
     use alloc::format;
     use core::borrow::BorrowMut;
 
@@ -1415,7 +1412,7 @@ mod parity_coverage {
         assert_eq!(d, [b'a', b'b', 1, 2]);
         d.resize_with(1, || 0);
         assert_eq!(d, b"a");
-        assert_eq!(&*HipBytes::from(b"xy").into_boxed_slice(), b"xy");
+        assert_eq!(&*Box::<[u8]>::from(HipBytes::from(b"xy")), b"xy");
 
         let mut s = HipBytes::from(b"abcdef");
         let mut sp = s.splice(1..4, [b'X']);
@@ -1472,7 +1469,7 @@ mod parity_coverage {
         );
         let mut s = HipStr::from("aéb");
         assert_eq!(s.remove(1), 'é');
-        assert_eq!(&*s.clone().into_boxed_str(), "ab");
+        assert_eq!(&*Box::<str>::from(s.clone()), "ab");
         let d = s.drain(..);
         assert_eq!(<_ as AsRef<str>>::as_ref(&d), "ab");
         assert_eq!(<_ as AsRef<[u8]>>::as_ref(&d), b"ab");
@@ -1506,7 +1503,7 @@ mod parity_coverage {
         use std::path::Path;
 
         let o: HipOsStr = "x".parse().unwrap();
-        assert_eq!(&*o.clone().into_boxed_os_str(), OsStr::new("x"));
+        assert_eq!(&*Box::<OsStr>::from(o.clone()), OsStr::new("x"));
         // SAFETY: bytes from `into_encoded_bytes`
         let back =
             unsafe { SmallOsStr::from_encoded_bytes_unchecked(o.clone().into_encoded_bytes()) };
@@ -1526,7 +1523,7 @@ mod parity_coverage {
         assert_eq!(p, Path::new("/a"));
         assert!(!HipPath::from("").add_extension("x"));
         assert_eq!(String::try_from(p.clone()).unwrap(), "/a");
-        assert_eq!(&*p.clone().into_boxed_path(), Path::new("/a"));
+        assert_eq!(&*Box::<Path>::from(p.clone()), Path::new("/a"));
         assert_eq!(
             HipPath::from(Cow::<str>::Owned(String::from("q"))),
             Path::new("q")
@@ -2121,7 +2118,7 @@ mod perf {
         let big = SmallBytes::from(bytes(1000));
         let mut s = big.clone();
         s.truncate(100);
-        let v = s.into_vec();
+        let v = Vec::from(s);
         assert_eq!(v, bytes(100));
         assert_eq!(v.capacity(), 100, "only the view copied");
         // unique adopted vector (3 words): O(1), truncated
@@ -2130,20 +2127,20 @@ mod perf {
         let ptr = vec.as_ptr();
         let mut s = HipBytes::from(vec);
         s.truncate(100);
-        let v = s.into_vec();
+        let v = Vec::from(s);
         assert_eq!((v.as_ptr(), v.len()), (ptr, 100));
         // a 2-word value copies vectors into a thin buffer: a copy back
         let mut s = SmallBytes::from(bytes(1000));
         s.truncate(100);
-        assert_eq!(s.into_vec().capacity(), 100);
+        assert_eq!(Vec::from(s).capacity(), 100);
         // unique thin buffer (wide, tiny): a copy of the elements only
         let mut w = HipBytes::from(&bytes(1000)[..]);
         w.truncate(100);
-        assert_eq!(w.into_vec().capacity(), 100);
+        assert_eq!(Vec::from(w).capacity(), 100);
         let t = TinyBytes::from(&bytes(1000)[..]);
-        assert_eq!(t.into_vec(), bytes(1000));
+        assert_eq!(Vec::from(t), bytes(1000));
         let t = TinyBytes::from(bytes(1000));
-        assert_eq!(t.into_vec(), bytes(1000));
+        assert_eq!(Vec::from(t), bytes(1000));
     }
 
     #[test]

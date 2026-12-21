@@ -270,7 +270,7 @@ macro_rules! byte_differential {
                         }
                         ByteOp::TakeClone => clones.push((h.clone(), v.clone())),
                         ByteOp::DropClone => { clones.pop(); }
-                        ByteOp::RoundTrip => h = H::from(h.into_vec()),
+                        ByteOp::RoundTrip => h = H::from(Vec::from(h)),
                     }
                     prop_assert_eq!(h.as_slice(), v.as_slice());
                     prop_assert_eq!(h.len(), v.len());
@@ -279,7 +279,7 @@ macro_rules! byte_differential {
                         prop_assert_eq!(c.as_slice(), cv.as_slice(), "a clone changed");
                     }
                 }
-                prop_assert_eq!(h.into_vec(), v);
+                prop_assert_eq!(Vec::from(h), v);
             }
         }
     };

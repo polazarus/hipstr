@@ -49,10 +49,10 @@ Errors from consuming conversions now preserve the Hip value through
 |---|---|
 | `String::try_from(hip_bytes)` → `Utf8Error` | `ConvertError<HipBytes, Utf8Error>` (`reason()`, `into_source()`) |
 | `String::try_from(hip_cstr)` → `IntoStringError` | `ConvertError<HipCStr, Utf8Error>` (the source is the `HipCStr`, not a `CString`) |
-| `HipBStr` / `HipCStr` / `HipOsStr` / `HipPath` `into_str()` → `Result<HipStr, Self>` | `Result<HipStr, ConvertError<Self, Utf8Error>>` (`into_source()`, `reason()`, `map_reason()`) |
+| `HipBStr` / `HipCStr` / `HipOsStr` / `HipPath` `into_str()` → `Result<HipStr, Self>` | removed; use `HipStr::try_from(value)` / `.try_convert()`, returning `Result<HipStr, ConvertError<Self, Utf8Error>>` (`into_source()`, `reason()`, `map_reason()`) |
 | `FromUtf8Error<R>` struct | alias for `ConvertError<HipBytes, Utf8Error>`, keeping `as_bytes`, `into_bytes` and `utf8_error` |
 
-The inherent `into_string` methods were removed in favor of `From`/`TryFrom`:
+The inherent consuming conversions were removed in favor of `From`/`TryFrom`:
 
 | 0.9 | Now |
 |---|---|
@@ -60,8 +60,19 @@ The inherent `into_string` methods were removed in favor of `From`/`TryFrom`:
 | `HipCStr::into_string()` → `Result<String, IntoStringError>` | `String::try_from(hip_cstr)` (`ConvertError<HipCStr, Utf8Error>`); `CString::from(hip_cstr).into_string()` for std's error |
 | `HipOsStr::into_string()` → `Result<String, Self>` | `String::try_from(hip_osstr)` (`ConvertError<HipOsStr, Utf8Error>`) |
 | `HipPath::into_string()` → `Result<String, Self>` | `String::try_from(hip_path)` (`ConvertError<HipPath, Utf8Error>`) |
+| `HipBStr` / `HipCStr` / `HipOsStr` / `HipPath` `into_str()` | `HipStr::try_from(...)` / `.try_convert()` |
+| `HipBytes::into_vec()` | `Vec::from(hip_bytes)` |
+| `HipStr::into_bytes()` | `HipBytes::from(hip_str)` (or `Vec::from` for `Vec<u8>`) |
+| `HipBStr::into_bstring()` / `into_bytes()` | `BString::from(hip_bstr)` / `HipBytes::from(hip_bstr)` |
+| `HipCStr::into_c_string()` / `into_bytes()` | `CString::from(hip_cstr)` / `HipBytes::from(hip_cstr)` (drops NUL); `into_bytes_with_nul()` remains |
+| `HipOsStr::into_os_string()` / `into_bytes()` | `OsString::from(hip_osstr)` / `HipBytes::from(hip_osstr)` |
+| `HipPath::into_path_buf()` / `into_os_string()` / `into_os_str()` | `PathBuf::from(hip_path)` / `OsString::from(hip_path)` / `HipOsStr::from(hip_path)` |
+| `into_boxed_slice` / `into_boxed_str` / `into_boxed_c_str` / `into_boxed_os_str` / `into_boxed_path` | `Box::from(hip)` (`Box::<[u8]>`, `Box::<str>`, `Box::<CStr>`, `Box::<OsStr>`, `Box::<Path>`) |
 
 `HipBStr` also has `TryFrom<HipBStr> for String`; `HipBytes` already did.
+Family `From`/`TryFrom` conversions keep the representation and backend; for a
+different size or backend use the matching alias (`SmallStr`, `LocalHipStr`, …)
+or `Hip::convert`/`try_convert`.
 
 `HipBStr::from_static` now takes a `&'static [u8]` byte literal; use
 `HipBStr::borrowed(&BStr)` for a `BStr` slice.
@@ -74,8 +85,8 @@ applies.
 | 0.8 | Now |
 |---|---|
 | `features = ["unstable"]` | removed (it has had no effect since 0.5): drop it |
-| `s.into_string()` → `Result<String, Self>` | `s.into_string()` → `String` in 0.9 (O(1) when possible, else copies; removed in 0.10, see above); same for `into_vec`, `into_os_string`, `into_path_buf` |
-| `os.to_str()` → `Option<HipStr>` | `os.to_str()` → `Option<&str>` (std's); `os.into_str()` keeps the storage (in 0.10 its error is `ConvertError<Self, Utf8Error>`, see above) |
+| `s.into_string()` → `Result<String, Self>` | `s.into_string()` → `String` in 0.9 (O(1) when possible, else copies; in 0.10 all inherent consuming conversions, including `into_string`, `into_vec`, `into_os_string`, `into_path_buf` and `into_str`, are removed in favor of `From`/`TryFrom`, see above) |
+| `os.to_str()` → `Option<HipStr>` | `os.to_str()` → `Option<&str>` (std's); to keep the storage use `HipStr::try_from(os)` / `.try_convert()` (`into_str` was removed in 0.10) |
 | `hipstr::vecs`, `hipstr::smart`, `hipstr::common` | removed (internal) |
 | `hipstr::Local`, `hipstr::ThreadSafe` | `hipstr::Rc`, `hipstr::Arc` |
 | `HipBytes` deref to `BStr` (`bstr` feature) | `HipBStr` (derefs to `BStr`), or `bytes.as_ref()` as `&BStr` |
@@ -114,9 +125,10 @@ imply `std`.
 
 - **Getting buffers back.** `From<String>`, `From<Vec<u8>>`, `From<PathBuf>`,
   … still take the buffer without copying for the 3-word types (`HipStr`, …);
-  `String::from`/`TryFrom`, `into_vec`, and the other `into_*` conversions give
-  it back in O(1) if it is still uniquely owned, and copy otherwise instead of
-  failing. The new 2- and 1-word types (`SmallStr`, `TinyStr`, …) always copy,
+  `String::from`/`TryFrom`, `Vec::from`, and the other `From`/`TryFrom`
+  conversions give it back in O(1) if it is still uniquely owned, and copy
+  otherwise instead of failing. The new 2- and 1-word types (`SmallStr`,
+  `TinyStr`, …) always copy,
   both ways.
 - **Capacity.** `capacity()` of a shared value is its length (writing needs a
   copy first). Heap capacities may be rounded up: `with_capacity(42)` may

@@ -5,7 +5,6 @@
 //! Mutating methods copy borrowed or shared values first (copy-on-write);
 //! `retain` keeps them as they are when every character is kept.
 
-use alloc::boxed::Box;
 use alloc::string::{FromUtf16Error, String};
 use alloc::vec::Vec;
 use core::fmt;
@@ -246,12 +245,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
             raw: unsafe { RawDrain::new(self, range) },
             borrow: PhantomData,
         }
-    }
-
-    /// Converts into a boxed string slice.
-    #[must_use]
-    pub fn into_boxed_str(self) -> Box<str> {
-        String::from(self).into_boxed_str()
     }
 
     /// Leaks the string, returning a mutable reference to it (see

@@ -56,7 +56,7 @@
 //! - a borrowed slice (3- and 2-word types),
 //! - or a shared heap buffer (cheaply clonable). The 3-word types may adopt a
 //!   [`Vec`] without copying (`From<String>`, `From<Vec<u8>>`, …; back with
-//!   `into_vec` and `String::from`/`TryFrom` conversions); the 2- and 1-word
+//!   `Vec::from` and the other `From`/`TryFrom` conversions); the 2- and 1-word
 //!   types always copy into their own buffers, which keeps their reads to a
 //!   pointer and a length.
 //!
@@ -108,10 +108,11 @@
 //! Each family mirrors the API of its std counterpart: `Vec<u8>`, `String`,
 //! `CString`, `OsString`, `PathBuf` (and `bstr`'s `BString`). Inherent methods
 //! have the same names, with signatures adapted where ownership or storage
-//! differs (for example `as_mut_ptr`/`as_mut_slice` return `Option`, family
-//! `into_bytes` conversions return the Hip byte representation, `HipCStr::new()`
-//! takes no argument, `CStr::as_ptr` is shadowed by the generic byte pointer,
-//! and `concat`/`join` are associated constructors), the borrowed type's
+//! differs (for example `as_mut_ptr`/`as_mut_slice` return `Option`, owned
+//! conversions such as `into_vec`/`into_bytes`/`into_path_buf` are provided as
+//! `From`/`TryFrom` impls instead of inherent methods, `HipCStr::new()` takes
+//! no argument, `CStr::as_ptr` is shadowed by the generic byte pointer, and
+//! `concat`/`join` are associated constructors), the borrowed type's
 //! methods are reached through `Deref`, and the std trait impls (comparisons,
 //! `Extend`, `FromIterator`, `From`/`TryFrom`, `fmt::Write`, `io::Write`,
 //! `IntoIterator`, `Add`, …) are provided. Mutating methods are

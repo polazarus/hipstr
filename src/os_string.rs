@@ -4,9 +4,9 @@
 //! arbitrary bytes elsewhere), so its bytes are not necessarily UTF-8. The API
 //! mirrors `OsString`, the values dereference to `OsStr`, `to_str` is the
 //! checked way to read them as text, and `to_str_lossy` replaces whatever is
-//! not UTF-8. Conversions keep the storage: `into_os_string` hands back the
-//! adopted buffer, `into_str` and `into_bytes` pass the same bytes to another
-//! family.
+//! not UTF-8. Conversions keep the storage: `OsString::from` hands back the
+//! adopted buffer, and `From`/`TryFrom` conversions pass the same bytes to
+//! another family.
 //!
 //! The three sizes trade the same things as the string ones (see the
 //! [three sizes](crate#three-sizes) table). The aliases here are generic over
@@ -52,7 +52,7 @@ use alloc::vec::Vec;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 
-use super::enc::{self, Bytes, Str};
+use super::enc::{self, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;
@@ -222,7 +222,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::OsStr, R>> for Vec<u8> {
     /// The encoded bytes, O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::OsStr, R>) -> Self {
-        value.into_os_string().into_encoded_bytes()
+        OsString::from(value).into_encoded_bytes()
     }
 }
 
@@ -244,14 +244,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     #[must_use]
     pub fn as_os_str(&self) -> &OsStr {
         self.as_inner()
-    }
-
-    /// Converts into an `OsString`, in O(1) when the value uniquely owns an
-    /// adopted buffer, by copying otherwise.
-    #[inline]
-    #[must_use]
-    pub fn into_os_string(self) -> OsString {
-        self.into_owned_std()
     }
 
     /// Appends a given string slice onto the end of this `HipOsStr`.
@@ -290,18 +282,12 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
 
     /// Converts into its encoded bytes (see `OsString::into_encoded_bytes`).
     ///
-    /// For a conversion keeping the storage, see `into_bytes`.
+    /// For a conversion to `HipBytes` keeping the storage, use
+    /// `HipBytes::from(hip_os_str)`.
     #[inline]
     #[must_use]
     pub fn into_encoded_bytes(self) -> Vec<u8> {
-        self.into_os_string().into_encoded_bytes()
-    }
-
-    /// Converts into a boxed OS string.
-    #[inline]
-    #[must_use]
-    pub fn into_boxed_os_str(self) -> Box<OsStr> {
-        self.into_os_string().into_boxed_os_str()
+        OsString::from(self).into_encoded_bytes()
     }
 
     /// Leaks the OS string, returning a mutable reference to it (see
@@ -309,7 +295,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
     #[inline]
     #[must_use]
     pub fn leak<'b>(self) -> &'b mut OsStr {
-        self.into_os_string().leak()
+        OsString::from(self).leak()
     }
 
     /// Converts ASCII letters to lowercase in place (see
@@ -441,29 +427,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
         self.borrowed_inner().map_or_else(|| Err(self), Ok)
     }
 
-    /// Converts a `HipOsStr` into a `HipBytes`.
-    ///
-    /// It consumes the `HipOsStr` without copying the content.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// # use hipstr::HipOsStr;
-    /// let s = HipOsStr::from("hello");
-    /// let b = s.into_bytes();
-    ///
-    /// assert_eq!(&[104, 101, 108, 108, 111][..], &b[..]);
-    /// ```
-    #[cfg(feature = "bytes")]
-    #[inline]
-    #[must_use]
-    pub const fn into_bytes(self) -> Hip<Bytes, R> {
-        // SAFETY: no invariant on bytes
-        unsafe { Hip::from_repr(self.into_repr()) }
-    }
-
     /// Converts a `HipOsStr` to a `HipStr`.
     ///
     /// Any non-Unicode sequences are replaced with
@@ -521,34 +484,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
             Cow::Owned(s) => unsafe { Hip::from_repr(R::from_vec(s.into_bytes())) },
         }
     }
-
-    /// Converts the `HipOsStr` into a `HipStr` if it contains valid Unicode data.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`ConvertError`](crate::ConvertError) with the original
-    /// `HipOsStr` (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
-    /// (`reason`) if it contains invalid Unicode data.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use hipstr::{HipStr,HipOsStr};
-    ///
-    /// let os = HipOsStr::from("foo");
-    /// let s = os.into_str();
-    /// assert_eq!(s, Ok(HipStr::from("foo")));
-    /// ```
-    #[cfg(feature = "str")]
-    pub fn into_str(
-        self,
-    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
-        if let Err(reason) = core::str::from_utf8(self.as_os_str().as_encoded_bytes()) {
-            return Err(crate::convert::ConvertError::new(self, reason));
-        }
-        // SAFETY: checked UTF-8
-        Ok(unsafe { Hip::from_repr(self.into_repr()) })
-    }
 }
 
 #[cfg(feature = "str")]
@@ -564,7 +499,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::OsStr, R>> for String {
     /// (`reason`) if the bytes are not valid UTF-8.
     #[inline]
     fn try_from(value: Hip<enc::OsStr, R>) -> Result<Self, Self::Error> {
-        value.into_str().map(Self::from)
+        value.try_convert::<Str, R>().map(Self::from)
     }
 }
 

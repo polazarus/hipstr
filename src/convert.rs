@@ -854,6 +854,6 @@ mod tests {
 
         // Unicode conversion remains strict: a lone surrogate is not a str.
         let lone = crate::HipOsStr::from(OsString::from_wide(&[0xD83D]));
-        assert!(lone.into_str().is_err());
+        assert!(crate::HipStr::try_from(lone).is_err());
     }
 }

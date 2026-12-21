@@ -623,18 +623,18 @@ fn test_empty_slice() {
 
 #[test]
 fn test_into_vec() {
-    // `into_vec` is infallible: O(1) when the value uniquely owns an adopted
+    // `Vec::from` is infallible: O(1) when the value uniquely owns an adopted
     // vector starting at its first byte, a copy otherwise.
     {
         // static
         let a = H::borrowed(ABC);
-        assert_eq!(a.into_vec(), ABC);
+        assert_eq!(Vec::from(a), ABC);
     }
 
     {
         // inline
         let a = H::from(ABC);
-        assert_eq!(a.into_vec(), ABC);
+        assert_eq!(Vec::from(a), ABC);
     }
 
     let v = vec![42; INLINE_CAPACITY + 2];
@@ -643,7 +643,7 @@ fn test_into_vec() {
         let v = v.clone();
         let p = v.as_ptr();
         let a = H::from(v);
-        let v = a.into_vec();
+        let v = Vec::from(a);
         assert_eq!(p, v.as_ptr());
         assert_eq!(INLINE_CAPACITY + 2, v.len());
     }
@@ -652,7 +652,7 @@ fn test_into_vec() {
         // allocated, shared: copy
         let a = H::from(v.clone());
         let b = a.clone();
-        let w = a.into_vec();
+        let w = Vec::from(a);
         assert_ne!(w.as_ptr(), b.as_ptr());
         assert_eq!(w, v);
     }
@@ -662,7 +662,7 @@ fn test_into_vec() {
         let v = v.clone();
         let p = v.as_ptr();
         let a = H::from(v).slice(0..=INLINE_CAPACITY);
-        let v = a.into_vec();
+        let v = Vec::from(a);
         assert_eq!(v.len(), INLINE_CAPACITY + 1);
         assert_eq!(v.as_ptr(), p);
     }
@@ -670,7 +670,7 @@ fn test_into_vec() {
     {
         // allocated, unique, sliced elsewhere: copy
         let a = H::from(v).slice(1..5);
-        assert_eq!(a.into_vec(), [42; 4]);
+        assert_eq!(Vec::from(a), [42; 4]);
     }
 }
 

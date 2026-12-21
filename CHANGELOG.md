@@ -29,6 +29,17 @@ Notable changes only.
 
 ### Changed
 
+- **breaking**: removed the inherent consuming conversion methods that
+  duplicate `From`/`TryFrom`: `into_str` on `HipBStr`, `HipCStr`, `HipOsStr`
+  and `HipPath`; `into_vec` on `HipBytes`; `into_bytes` on `HipStr`,
+  `HipBStr`, `HipCStr` and `HipOsStr`; `into_bstring`/`into_c_string`/
+  `into_os_string`/`into_path_buf`; `into_os_str` on `HipPath`; and the
+  `into_boxed_slice`/`into_boxed_str`/`into_boxed_c_str`/`into_boxed_os_str`/
+  `into_boxed_path` methods. Use the corresponding `From`/`TryFrom` impls
+  (`Vec::from`, `String::from`/`try_from`, `HipBytes::from`, etc.);
+  `HipCStr::into_bytes_with_nul` remains because keeping the NUL has no
+  `From` equivalent. Const input constructors (`borrowed`, `from_static`,
+  `from_utf8`, `inline`, …) are unchanged.
 - internal cleanup guards use `core::mem::DropGuard` where it is equivalent
   (`HipMut::sync`, `Tiny::with_owner`, and compaction in `retain`/`dedup` and
   `str::retain`, now sharing one guard implementation); regression tests pin

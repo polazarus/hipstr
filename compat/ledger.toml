@@ -13,9 +13,10 @@ from_parts = "the storage is not a bare `Vec` buffer; use `From<Vec<u8>>` (O(1))
 from_parts_in = "no allocator parameter"
 from_raw_parts = "the storage is not a bare `Vec` buffer; use `From<Vec<u8>>` (O(1))"
 from_raw_parts_in = "no allocator parameter"
-into_parts = "the storage may be inline, borrowed or shared; use `into_vec` (O(1) when possible)"
+into_boxed_slice = "use `Box::<[u8]>::from(hip_bytes)` (reuses the buffer when possible)"
+into_parts = "the storage may be inline, borrowed or shared; use `Vec::from(hip_bytes)` (O(1) when possible)"
 into_parts_with_allocator = "no allocator parameter"
-into_raw_parts = "the storage may be inline, borrowed or shared; use `into_vec` (O(1) when possible)"
+into_raw_parts = "the storage may be inline, borrowed or shared; use `Vec::from(hip_bytes)` (O(1) when possible)"
 into_raw_parts_with_allocator = "no allocator parameter"
 into_flattened = "only for `Vec<[T; N]>`"
 
@@ -27,36 +28,46 @@ from_parts = "the storage is not a bare `Vec` buffer; use `From<BString>` (O(1))
 from_parts_in = "no allocator parameter"
 from_raw_parts = "the storage is not a bare `Vec` buffer; use `From<BString>` (O(1))"
 from_raw_parts_in = "no allocator parameter"
-into_parts = "the storage may be inline, borrowed or shared; use `into_bstring` (O(1) when possible)"
+into_boxed_slice = "use `Box::<[u8]>::from(hip_bstr)` (reuses the buffer when possible)"
+into_parts = "the storage may be inline, borrowed or shared; use `Vec::from(hip_bstr)` or `BString::from(hip_bstr)` (O(1) when possible)"
 into_parts_with_allocator = "no allocator parameter"
-into_raw_parts = "the storage may be inline, borrowed or shared; use `into_bstring` (O(1) when possible)"
+into_raw_parts = "the storage may be inline, borrowed or shared; use `Vec::from(hip_bstr)` or `BString::from(hip_bstr)` (O(1) when possible)"
 into_raw_parts_with_allocator = "no allocator parameter"
 into_flattened = "only for `Vec<[T; N]>`"
 
 [str."n/a"]
-into_boxed_bytes = "use `Box::<[u8]>::from(hip_str)` (reuses the buffer when possible)"
-into_string = "use `String::from(hip_str)` (O(1) when possible)"
 as_mut_vec = "there is no `Vec` inside; use `mutate()` for in-place edits (`HipMut`), or `to_mut_str`"
 from_raw_parts = "the storage is not a bare `String` buffer; use `From<String>` (O(1))"
 from_utf8_mut = "associated function on `str` bytes; construct a mutable string via `to_mut_str` or `HipMut`"
 from_utf8_unchecked_mut = "associated function on `str` bytes; construct via `HipStr::from_utf8_unchecked` and `to_mut_str`"
+into_boxed_bytes = "use `Box::<[u8]>::from(hip_str)` (reuses the buffer when possible)"
+into_boxed_str = "use `Box::<str>::from(hip_str)` (O(1) when possible)"
+into_bytes = "use `HipBytes::from(hip_str)` (keeps the buffer) or `Vec::from(hip_str)` for `Vec<u8>`"
 into_raw_parts = "the storage may be inline, borrowed or shared; use `String::from` (O(1) when possible)"
+into_string = "use `String::from(hip_str)` (O(1) when possible)"
 
 [cstr."n/a"]
-into_string = "use `String::try_from(hip_cstr)` (ConvertError preserves the HipCStr), or `CString::from(hip_cstr).into_string()` for std's IntoStringError"
-from_raw = "takes back a pointer from `CString::into_raw`: use `CString::from_raw`, then `From<CString>` (O(1))"
 from_bytes_until_nul = "associated function on borrowed bytes; use `CStr::from_bytes_until_nul` then `From<&CStr>`"
 from_bytes_with_nul_unchecked = "associated unsafe function; use `HipCStr::from_bytes_with_nul` or `from_vec_with_nul_unchecked`"
 from_ptr = "takes a raw pointer; use `CStr::from_ptr` then `From<&CStr>`"
-into_raw = "use `into_c_string().into_raw()`: the pointer must be released by `CString::from_raw`"
+from_raw = "takes back a pointer from `CString::into_raw`: use `CString::from_raw`, then `From<CString>` (O(1))"
+into_boxed_c_str = "use `Box::<CStr>::from(hip_cstr)` (O(1) when possible)"
+into_bytes = "use `HipBytes::from(hip_cstr)` (drops the NUL and keeps the storage), or `CString::from(hip_cstr).into_bytes()`"
+into_raw = "use `CString::from(hip_cstr).into_raw()`: the pointer must be released by `CString::from_raw`"
+into_string = "use `String::try_from(hip_cstr)` (ConvertError preserves the HipCStr), or `CString::from(hip_cstr).into_string()` for std's IntoStringError"
 
 [os_str."n/a"]
+into_boxed_os_str = "use `Box::<OsStr>::from(hip_osstr)` (O(1) when possible)"
+into_os_string = "use `OsString::from(hip_osstr)` (O(1) when possible)"
 into_string = "use `String::try_from(hip_osstr)` (ConvertError preserves the HipOsStr), or `OsString::from(hip_osstr).into_string()` for std's error shape"
 
 [path."n/a"]
+as_mut_os_str = "no mutable dereference to `Path`; use `mutate()` for in-place edits (`HipMut`), or `PathBuf::from(hip_path)`"
+as_mut_os_string = "there is no `OsString` inside; use `mutate()` for in-place edits (`HipMut`), or `PathBuf::from(hip_path)`"
+into_boxed_path = "use `Box::<Path>::from(hip_path)` (O(1) when possible)"
+into_os_string = "use `OsString::from(hip_path)`, or `PathBuf::from(hip_path).into_os_string()`"
+into_path_buf = "use `PathBuf::from(hip_path)` (O(1) when possible)"
 into_string = "use `String::try_from(hip_path)` (ConvertError preserves the HipPath), or `PathBuf::from(hip_path).into_string()` for std's error shape"
-as_mut_os_string = "there is no `OsString` inside; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf`"
-as_mut_os_str = "no mutable dereference to `Path`; use `mutate()` for in-place edits (`HipMut`), or `into_path_buf`"
 
 # Traits deliberately not implemented for a family. Checked by
 # `python3 compat/ledger.py --traits`; trait names are matched against the
@@ -79,12 +90,12 @@ Drop = "handled by the representation's drop glue; Hip has no manual Drop impl"
 StructuralPartialEq = "compiler marker for structural equality; PartialEq is implemented manually"
 
 [os_str."n/a traits"]
-DerefMut = "no mutable deref to OsStr; use mutate() (HipMut) or into_os_string"
-IndexMut = "no mutable deref to OsStr; use mutate() (HipMut) or into_os_string"
+DerefMut = "no mutable deref to OsStr; use mutate() (HipMut) or OsString::from(hip_osstr)"
+IndexMut = "no mutable deref to OsStr; use mutate() (HipMut) or OsString::from(hip_osstr)"
 OsStringExt = "platform extension trait; use from_encoded_bytes_unchecked / into_encoded_bytes"
 
 [path."n/a traits"]
-DerefMut = "no mutable deref to Path; use mutate() (HipMut) or into_path_buf"
+DerefMut = "no mutable deref to Path; use mutate() (HipMut) or PathBuf::from(hip_path)"
 
 # Methods whose name matches std but whose signature/return type is adapted
 # where ownership or storage differs. Checked by `compat/ledger.py`.
@@ -110,7 +121,6 @@ to_ascii_uppercase = "returns Self instead of Vec<u8>"
 [str."adapted"]
 as_mut_ptr = "returns Option<*mut u8> via the generic byte pointer; use as_mut_ptr_unchecked"
 as_mut_str = "returns Option<&mut str>; use to_mut_str to copy-on-write first"
-into_bytes = "returns HipBytes instead of Vec<u8>; use String::from for std's owned form"
 repeat = "returns Self instead of String"
 to_ascii_lowercase = "returns Self instead of String"
 to_ascii_uppercase = "returns Self instead of String"
@@ -118,4 +128,3 @@ to_ascii_uppercase = "returns Self instead of String"
 [cstr."adapted"]
 new = "no-argument empty constructor rather than CString::new(T) -> Result"
 as_ptr = "resolves to the generic byte pointer (*const u8), not CStr's *const c_char"
-into_bytes = "returns HipBytes (without the NUL) instead of Vec<u8>"

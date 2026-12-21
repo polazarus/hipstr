@@ -114,14 +114,6 @@ macro_rules! impl_const_bytes {
 crate::repr::for_each_repr!(impl_const_bytes);
 
 impl<'a, R: crate::repr::ReprOps<'a>> Hip<Bytes, R> {
-    /// Converts into a `Vec`, in O(1) when the value uniquely owns an
-    /// adopted buffer, by copying otherwise.
-    #[inline]
-    #[must_use]
-    pub fn into_vec(self) -> Vec<u8> {
-        self.into_owned_std()
-    }
-
     /// Appends a byte to this `HipBytes`.
     ///
     /// Pushes in place when the value is inline or uniquely owned; a shared or

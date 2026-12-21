@@ -5,7 +5,7 @@
 //! and the values dereference to `Path`. The edits are made on the bytes
 //! directly on Unix, and through a `PathBuf` elsewhere; `pop` shrinks the view
 //! without copying, even on a borrowed value. Conversions with the OS strings
-//! and the strings keep the storage (`into_os_str`, `into_str`).
+//! and the strings keep the storage (`From`/`TryFrom` impls).
 //!
 //! The three sizes trade the same things as the string ones (see the
 //! [three sizes](crate#three-sizes) table). The aliases here are generic over
@@ -146,11 +146,11 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for PathBuf {
 }
 
 impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::OsStr, R>> for PathBuf {
-    /// Converts through `into_os_string`, copying unless the value uniquely
+    /// Converts through `OsString::from`, copying unless the value uniquely
     /// owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::OsStr, R>) -> Self {
-        Self::from(value.into_os_string())
+        Self::from(OsString::from(value))
     }
 }
 
@@ -158,7 +158,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::Path, R>> for OsString {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::Path, R>) -> Self {
-        value.into_os_string()
+        PathBuf::from(value).into_os_string()
     }
 }
 
@@ -199,14 +199,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     #[must_use]
     pub fn as_os_str(&self) -> &OsStr {
         self.as_path().as_os_str()
-    }
-
-    /// Converts into a `PathBuf`, in O(1) when the value uniquely owns an
-    /// adopted buffer, by copying otherwise.
-    #[inline]
-    #[must_use]
-    pub fn into_path_buf(self) -> PathBuf {
-        self.into_owned_std()
     }
 
     /// Extends the path with `path` (see `PathBuf::push`: an absolute `path`
@@ -318,49 +310,12 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
         }
     }
 
-    /// Converts into a boxed path.
-    #[inline]
-    #[must_use]
-    pub fn into_boxed_path(self) -> Box<Path> {
-        self.into_path_buf().into_boxed_path()
-    }
-
     /// Leaks the path, returning a mutable reference to it (see
     /// `PathBuf::leak`).
     #[inline]
     #[must_use]
     pub fn leak<'b>(self) -> &'b mut Path {
-        self.into_path_buf().leak()
-    }
-
-    /// Converts into an `OsString` (see [`into_path_buf`](Self::into_path_buf)).
-    #[inline]
-    #[must_use]
-    pub fn into_os_string(self) -> OsString {
-        self.into_path_buf().into_os_string()
-    }
-
-    /// Converts a `HipPath` into a `HipOsStr`.
-    ///
-    /// It consumes the `HipPath` without copying the content.
-    ///
-    /// # Examples
-    ///
-    /// Basic usage:
-    ///
-    /// ```
-    /// # use hipstr::HipPath;
-    /// # use std::ffi::OsStr;
-    /// let s = HipPath::from("hello");
-    /// let b = s.into_os_str();
-    ///
-    /// assert_eq!(b, OsStr::new("hello"));
-    /// ```
-    #[inline]
-    #[must_use]
-    pub const fn into_os_str(self) -> Hip<enc::OsStr, R> {
-        // SAFETY: same encoding of bytes
-        unsafe { Hip::from_repr(self.into_repr()) }
+        PathBuf::from(self).leak()
     }
 
     /// Returns the borrowed slice if this `Path` is actually borrowed, `None`
@@ -445,33 +400,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::Path, R> {
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
         self.as_path().to_string_lossy()
     }
-
-    /// Converts the `HipPath` into a `HipStr` if it contains valid Unicode data.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`ConvertError`](crate::ConvertError) with the original
-    /// `HipPath` (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
-    /// (`reason`) if it contains invalid Unicode data.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// # use hipstr::{HipStr,HipPath};
-    /// let p = HipPath::from("foo");
-    /// let s = p.into_str();
-    /// assert_eq!(s, Ok(HipStr::from("foo")));
-    /// ```
-    #[cfg(feature = "str")]
-    pub fn into_str(
-        self,
-    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
-        if let Err(reason) = core::str::from_utf8(self.as_os_str().as_encoded_bytes()) {
-            return Err(crate::convert::ConvertError::new(self, reason));
-        }
-        // SAFETY: checked UTF-8
-        Ok(unsafe { Hip::from_repr(self.into_repr()) })
-    }
 }
 
 #[cfg(feature = "str")]
@@ -487,7 +415,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::Path, R>> for String {
     /// (`reason`) if the bytes are not valid UTF-8.
     #[inline]
     fn try_from(value: Hip<enc::Path, R>) -> Result<Self, Self::Error> {
-        value.into_str().map(Self::from)
+        value.try_convert::<Str, R>().map(Self::from)
     }
 }
 

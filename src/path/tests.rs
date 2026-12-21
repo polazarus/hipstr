@@ -203,7 +203,7 @@ fn test_as_borrowed() {
 #[test]
 fn test_into_os_string() {
     let h = H::from("A".repeat(42));
-    let os_string = h.into_os_string();
+    let os_string = std::ffi::OsString::from(h);
     assert_eq!(os_string.len(), 42);
     assert_eq!(os_string.as_encoded_bytes(), [b'A'; 42]);
 }
@@ -211,7 +211,7 @@ fn test_into_os_string() {
 #[test]
 fn test_into_path_buf() {
     let h = H::from("A".repeat(42));
-    let path_buf = h.into_path_buf();
+    let path_buf = std::path::PathBuf::from(h);
     assert_eq!(path_buf.as_os_str().len(), 42);
     assert_eq!(path_buf, Path::new(&"A".repeat(42)));
 }
@@ -219,7 +219,7 @@ fn test_into_path_buf() {
 #[test]
 fn test_into_str() {
     let h = H::from("A".repeat(42));
-    let string = h.into_str().unwrap();
+    let string = crate::HipStr::try_from(h).unwrap();
     assert_eq!(string.len(), 42);
     assert_eq!(string, "A".repeat(42));
 
@@ -230,7 +230,7 @@ fn test_into_str() {
         let shorts = [u16::from(b'a'), u16::from(b'b'), u16::from(b'c'), 0xD800];
         let source = OsString::from_wide(&shorts);
         let hp = H::from(source);
-        let err = hp.into_str().unwrap_err();
+        let err = crate::HipStr::try_from(hp).unwrap_err();
         assert_eq!(err.reason().valid_up_to(), 3);
         assert_eq!(
             err.into_source().as_os_str(),
@@ -242,7 +242,7 @@ fn test_into_str() {
         use std::os::unix::ffi::OsStrExt;
         let bytes = b"abc\x80";
         let hp = H::from(OsStr::from_bytes(bytes));
-        let err = hp.into_str().unwrap_err();
+        let err = crate::HipStr::try_from(hp).unwrap_err();
         assert_eq!(err.reason().valid_up_to(), 3);
         assert_eq!(err.into_source().as_os_str().as_encoded_bytes(), bytes);
     }

@@ -23,7 +23,6 @@
 #![doc = cstr_small!()]
 #![doc = cstr_tiny!()]
 
-use alloc::boxed::Box;
 use alloc::ffi::{CString, NulError};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -76,14 +75,6 @@ macro_rules! impl_const_cstr {
 crate::repr::for_each_repr!(impl_const_cstr);
 
 impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
-    /// Converts into a `CString`, in O(1) when the value uniquely owns an
-    /// adopted buffer, by copying otherwise.
-    #[inline]
-    #[must_use]
-    pub fn into_c_string(self) -> CString {
-        self.into_owned_std()
-    }
-
     /// Takes a vector without interior NUL and appends the terminator (see
     /// `CString::from_vec_unchecked`).
     ///
@@ -131,13 +122,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
         Self::from_owned(unsafe { CString::from_vec_with_nul_unchecked(v) })
     }
 
-    /// Converts into a boxed C string.
-    #[inline]
-    #[must_use]
-    pub fn into_boxed_c_str(self) -> Box<CStr> {
-        self.into_c_string().into_boxed_c_str()
-    }
-
     /// Converts into bytes with the NUL terminator, keeping the
     /// representation (no copy).
     #[cfg(feature = "bytes")]
@@ -146,20 +130,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
     pub const fn into_bytes_with_nul(self) -> Hip<Bytes, R> {
         // SAFETY: no invariant on bytes
         unsafe { Hip::from_repr(self.into_repr()) }
-    }
-
-    /// Converts into bytes without the NUL terminator.
-    ///
-    /// O(1) for the 3- and 2-word types (the view is shortened, unless a heap
-    /// value fits inline after the operation); the 1-word types copy when
-    /// shared.
-    #[cfg(feature = "bytes")]
-    #[must_use]
-    pub fn into_bytes(self) -> Hip<Bytes, R> {
-        let mut repr = self.into_repr();
-        repr.pop();
-        // SAFETY: no invariant on bytes
-        unsafe { Hip::from_repr(repr) }
     }
 
     /// Converts bytes ending with the only NUL into a C string, keeping the
@@ -180,30 +150,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
             }
             Err(error) => Err(crate::convert::ConvertError::new(bytes, error)),
         }
-    }
-
-    /// Converts into a UTF-8 string without the terminator.
-    ///
-    /// O(1) for the 3- and 2-word types (the view is shortened, unless a heap
-    /// value fits inline after dropping the NUL); the 1-word types copy when
-    /// shared.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`ConvertError`](crate::ConvertError) with the original C
-    /// string (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
-    /// (`reason`) if it is not valid UTF-8.
-    #[cfg(feature = "str")]
-    pub fn into_str(
-        self,
-    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
-        if let Err(reason) = self.as_inner().to_str() {
-            return Err(crate::convert::ConvertError::new(self, reason));
-        }
-        let mut repr = self.into_repr();
-        repr.pop();
-        // SAFETY: checked UTF-8, terminator removed
-        Ok(unsafe { Hip::from_repr(repr) })
     }
 }
 
@@ -270,10 +216,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::CStr, R>> for alloc::stri
     /// (`reason`) if the bytes are not valid UTF-8.
     #[inline]
     fn try_from(value: Hip<enc::CStr, R>) -> Result<Self, Self::Error> {
-        if let Err(reason) = value.as_inner().to_str() {
-            return Err(crate::convert::ConvertError::new(value, reason));
-        }
-        Ok(value.into_c_string().into_string().unwrap_or_default())
+        value.try_convert::<Str, R>().map(Self::from)
     }
 }
 
@@ -281,7 +224,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::CStr, R>> for Vec<u8> {
     /// The bytes without the NUL terminator, like `CString::into_bytes`.
     #[inline]
     fn from(value: Hip<enc::CStr, R>) -> Self {
-        value.into_c_string().into_bytes()
+        CString::from(value).into_bytes()
     }
 }
 
@@ -334,7 +277,7 @@ mod tests {
         let ptr = c.as_ptr();
         let h = HipCStr::from(c);
         assert_eq!(h.as_ptr().cast(), ptr);
-        let back = h.into_c_string();
+        let back = CString::from(h);
         assert_eq!(back.as_ptr(), ptr);
     }
 
@@ -367,10 +310,10 @@ mod tests {
         );
         assert_eq!(err.into_source().as_slice(), b"no nul");
 
-        let b = c.clone().into_bytes();
+        let b = crate::HipBytes::from(c.clone());
         assert_eq!(b, LONG.to_bytes());
         assert_eq!(b.as_ptr(), ptr, "the view shrinks, no copy");
-        let s = c.into_str().unwrap();
+        let s = crate::HipStr::try_from(c).unwrap();
         assert_eq!(s, LONG.to_str().unwrap());
     }
 

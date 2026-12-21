@@ -1353,7 +1353,7 @@ fn test_pattern() {
 #[test]
 fn test_into_bytes() {
     let s = H::from("A".repeat(42));
-    let bytes = s.into_bytes();
+    let bytes = HipBytes::from(s);
     assert_eq!(bytes.len(), 42);
     assert_eq!(bytes.as_slice(), [b'A'; 42]);
 }

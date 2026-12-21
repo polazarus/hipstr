@@ -30,7 +30,7 @@ use core::fmt;
 
 use ::bstr::{BStr, BString};
 
-use super::enc::{self, Bytes, Str};
+use super::enc::{self, Str};
 use super::family::impl_std_glue;
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;
@@ -145,41 +145,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
     #[inline]
     pub(crate) fn from_owned_bytes(bytes: Vec<u8>) -> Self {
         Self::from_owned(BString::new(bytes))
-    }
-
-    /// Converts into a `BString`, in O(1) when the value uniquely owns an
-    /// adopted buffer, by copying otherwise.
-    #[inline]
-    #[must_use]
-    pub fn into_bstring(self) -> BString {
-        self.into_owned_std()
-    }
-
-    /// Converts into bytes, keeping the representation (no copy).
-    #[cfg(feature = "bytes")]
-    #[inline]
-    #[must_use]
-    pub const fn into_bytes(self) -> Hip<Bytes, R> {
-        // SAFETY: no invariant on bytes
-        unsafe { Hip::from_repr(self.into_repr()) }
-    }
-
-    /// Converts into a UTF-8 string, keeping the representation (no copy).
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`ConvertError`](crate::ConvertError) with the original byte
-    /// string (`into_source`) and a [`Utf8Error`](core::str::Utf8Error)
-    /// (`reason`) if the bytes are not valid UTF-8.
-    #[cfg(feature = "str")]
-    pub fn into_str(
-        self,
-    ) -> Result<Hip<Str, R>, crate::convert::ConvertError<Self, core::str::Utf8Error>> {
-        if let Err(reason) = core::str::from_utf8(self.bytes()) {
-            return Err(crate::convert::ConvertError::new(self, reason));
-        }
-        // SAFETY: checked UTF-8
-        Ok(unsafe { Hip::from_repr(self.into_repr()) })
     }
 
     /// Mutable access without copying, if inline or uniquely owned.
@@ -362,7 +327,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::BStr, R>> for String {
     /// (`reason`) if the bytes are not valid UTF-8.
     #[inline]
     fn try_from(value: Hip<enc::BStr, R>) -> Result<Self, Self::Error> {
-        value.into_str().map(Self::from)
+        value.try_convert::<Str, R>().map(Self::from)
     }
 }
 
@@ -371,7 +336,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Box<[u8]> {
     /// otherwise (like `HipBytes`'s conversion).
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {
-        Vec::from(value.into_bstring()).into_boxed_slice()
+        Vec::from(BString::from(value)).into_boxed_slice()
     }
 }
 
@@ -398,7 +363,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
     /// O(1) when the value uniquely owns an adopted buffer.
     #[inline]
     fn from(value: Hip<enc::BStr, R>) -> Self {
-        value.into_bstring().into()
+        BString::from(value).into()
     }
 }
 
@@ -502,14 +467,14 @@ mod tests {
         let ptr = v.as_ptr();
         let b = HipBStr::from(v);
         assert_eq!(b.as_ptr(), ptr);
-        let byt: HipBytes<'_> = b.clone().into_bytes();
+        let byt = HipBytes::from(b.clone());
         assert_eq!(byt.as_ptr(), ptr);
-        let s: HipStr<'_> = b.clone().into_str().unwrap();
+        let s = HipStr::try_from(b.clone()).unwrap();
         assert_eq!(s.as_ptr(), ptr);
         assert_eq!(HipBStr::from(s).as_ptr(), ptr);
         drop(byt);
-        assert_eq!(b.into_bstring().as_ptr(), ptr);
-        let err = HipBStr::from(b"\xff".as_slice()).into_str().unwrap_err();
+        assert_eq!(BString::from(b).as_ptr(), ptr);
+        let err = HipStr::try_from(HipBStr::from(b"\xff".as_slice())).unwrap_err();
         assert_eq!(err.reason().valid_up_to(), 0);
         assert_eq!(err.into_source().as_bytes(), b"\xff");
     }

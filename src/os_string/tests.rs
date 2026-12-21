@@ -284,9 +284,10 @@ fn test_as_borrowed() {
 }
 
 #[test]
+#[cfg(feature = "bytes")]
 fn test_into_bytes() {
     let s = HipOsStr::from("A".repeat(42));
-    let bytes = s.into_bytes();
+    let bytes = crate::HipBytes::from(s);
     assert_eq!(bytes.len(), 42);
     assert_eq!(bytes.as_slice(), [b'A'; 42]);
 }
@@ -402,7 +403,7 @@ fn test_into_str() {
     let s = "*".repeat(42);
     let ho = HipOsStr::from(s);
     assert!(ho.is_allocated());
-    let hs = ho.clone().into_str().unwrap();
+    let hs = crate::HipStr::try_from(ho.clone()).unwrap();
     assert!(core::ptr::eq(ho.as_os_str(), OsStr::new(hs.as_str())));
 
     #[cfg(windows)]
@@ -412,7 +413,7 @@ fn test_into_str() {
         let shorts = [u16::from(b'a'), u16::from(b'b'), u16::from(b'c'), 0xD800];
         let source = OsString::from_wide(&shorts);
         let ho = HipOsStr::from(source);
-        let err = ho.into_str().unwrap_err();
+        let err = crate::HipStr::try_from(ho).unwrap_err();
         assert_eq!(err.reason().valid_up_to(), 3);
         assert_eq!(err.into_source().as_os_str(), OsString::from_wide(&shorts));
     }
@@ -421,7 +422,7 @@ fn test_into_str() {
         use std::os::unix::ffi::OsStrExt;
         let bytes = b"abc\x80";
         let ho = HipOsStr::from(OsStr::from_bytes(bytes));
-        let err = ho.into_str().unwrap_err();
+        let err = crate::HipStr::try_from(ho).unwrap_err();
         assert_eq!(err.reason().valid_up_to(), 3);
         assert_eq!(err.into_source().as_encoded_bytes(), bytes);
     }
