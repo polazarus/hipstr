@@ -335,7 +335,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
 
     /// Converts ASCII letters to lowercase in place (see
     /// `OsStr::make_ascii_lowercase`), copying a borrowed or shared value
-    /// first.
+    /// first when a byte changes.
     #[inline]
     pub fn make_ascii_lowercase(&mut self) {
         if self.as_encoded_bytes().iter().any(u8::is_ascii_uppercase) {
@@ -347,7 +347,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
 
     /// Converts ASCII letters to uppercase in place (see
     /// `OsStr::make_ascii_uppercase`), copying a borrowed or shared value
-    /// first.
+    /// first when a byte changes.
     #[inline]
     pub fn make_ascii_uppercase(&mut self) {
         if self.as_encoded_bytes().iter().any(u8::is_ascii_lowercase) {

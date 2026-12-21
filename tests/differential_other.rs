@@ -2,7 +2,18 @@
 //! comparing random operation sequences with std's `CString`, `OsString`
 //! and `PathBuf` across every size and backend.
 
-#![cfg(not(miri))]
+#![cfg(all(
+    not(miri),
+    feature = "cstr",
+    feature = "osstr",
+    feature = "path",
+    feature = "str",
+    feature = "hip",
+    feature = "small",
+    feature = "tiny",
+    feature = "std",
+    target_has_atomic = "ptr"
+))]
 
 use std::ffi::{CStr, CString, OsStr, OsString};
 use std::path::{Path, PathBuf};

@@ -34,6 +34,7 @@ use super::enc::{self, Bytes, Str};
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;
+pub use crate::slice::{SliceError, SliceErrorKind};
 pub use crate::std_traits::IntoIter;
 pub use crate::vec_ops::{ByteVec, Drain, DrainMut, ExtractIf, ExtractIfMut, Splice, SpliceMut};
 

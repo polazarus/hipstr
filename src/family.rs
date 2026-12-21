@@ -107,8 +107,9 @@ macro_rules! impl_borrowed_ctors {
             ///
             /// # Panics
             ///
-            /// On 32-bit targets, panics if the value is longer than the
-            /// representation's borrowed-length limit (1 GiB on `Small*`).
+            /// On 32-bit targets, panics if the stored slice (including a C
+            /// string's NUL terminator) exceeds the representation's
+            /// borrowed-length limit (1 GiB on `Small*`).
             #[inline]
             #[must_use]
             pub const fn borrowed($v: &'a $slice) -> Self {

@@ -5,10 +5,12 @@
 //! Methods that may leave the content unchanged (`retain`, `dedup`, …) keep
 //! borrowed or shared values as they are when nothing is removed. `pop_if`
 //! runs its predicate on a local copy of the last byte: if the predicate
-//! accepts, the byte is removed (or the mutation returned) without copying;
-//! if it rejects without modifying the byte, the value is untouched; only a
-//! rejected predicate that modified the byte copies a borrowed or shared
-//! value to keep the modification, as `Vec::pop_if` does.
+//! accepts, the byte is removed (or the mutation returned) without a
+//! copy-on-write copy; normalizing a shortened heap value inline or a shared
+//! one-word value may still copy. If it rejects without modifying the byte,
+//! the value is untouched; only a rejected predicate that modified the byte
+//! copies a borrowed or shared value to keep the modification, as `Vec::pop_if`
+//! does.
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -444,7 +446,9 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// Removes and yields the bytes in `range` for which `filter` returns
     /// `true`, keeping the others in order.
     ///
-    /// Bytes not yet visited when the iterator is dropped are kept.
+    /// Bytes not yet visited when the iterator is dropped are kept. If the
+    /// iterator is leaked after yielding some items, the value is left
+    /// partially compacted with its original length and unspecified contents.
     ///
     /// # Panics
     ///
@@ -710,6 +714,9 @@ macro_rules! byte_iterators {
         #[doc = "Yields the `u8`s in the range for which the filter returned `true`,"]
         #[doc = "removing them as it goes. The bytes it has not reached when dropped are"]
         #[doc = "kept, in order."]
+        #[doc = ""]
+        #[doc = "If leaked after yielding some items, the value is left partially"]
+        #[doc = "compacted with its original length; its contents are unspecified."]
         pub struct $extract<$($lt,)* 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>, F: FnMut(&mut u8) -> bool> {
             raw: RawExtractIf<'g, $buf, F>,
             borrow: PhantomData<&'a ()>,
@@ -1448,7 +1455,9 @@ impl<'h, 'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, E, R>
     /// Removes and yields the bytes in `range` for which `filter` returns
     /// `true`, keeping the others in order (see `Vec::extract_if`).
     ///
-    /// Bytes not yet visited when the iterator is dropped are kept.
+    /// Bytes not yet visited when the iterator is dropped are kept. If the
+    /// iterator is leaked after yielding some items, the value is left
+    /// partially compacted with its original length and unspecified contents.
     ///
     /// # Panics
     ///

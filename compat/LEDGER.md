@@ -5,7 +5,9 @@
 Every stable (at the MSRV, 1.100.0) inherent method of the std types each family
 mirrors, and how hipstr provides it:
 
-- **done**: an inherent method of the same name;
+- **done**: an inherent method of the same name and shape;
+- **adapted**: an inherent method whose signature or return type differs
+  for storage/ownership reasons (reasons in `compat/ledger.toml`);
 - **deref**: a method of the borrowed type, reached through `Deref` (or, for
   `&mut self` methods, the copy-on-write `DerefMut` of bytes, `str` and `BStr`);
 - **n/a**: deliberately not provided (reasons in `compat/ledger.toml`).
@@ -15,7 +17,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Byte strings (`HipBytes`, `SmallBytes`, `TinyBytes`) vs `Vec<u8>` / `[u8]`
 
-114 deref, 51 done, 12 n/a
+7 adapted, 114 deref, 44 done, 12 n/a
 
 | std method | status |
 |---|---|
@@ -30,9 +32,9 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::as_chunks_unchecked` | deref |
 | `[u8]::as_chunks_unchecked_mut` | deref |
 | `[u8]::as_mut_array` | deref |
-| `Vec::as_mut_ptr` | done |
+| `Vec::as_mut_ptr` | adapted: returns Option<*mut u8>; use as_mut_ptr_unchecked for the raw pointer |
 | `[u8]::as_mut_ptr_range` | deref |
-| `Vec::as_mut_slice` | done |
+| `Vec::as_mut_slice` | adapted: returns Option<&mut [u8]>; use to_mut_slice to copy-on-write first |
 | `Vec::as_ptr` | done |
 | `[u8]::as_ptr_range` | deref |
 | `[u8]::as_rchunks` | deref |
@@ -50,7 +52,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::chunks_mut` | deref |
 | `Vec::clear` | done |
 | `[u8]::clone_from_slice` | deref |
-| `[u8]::concat` | done |
+| `[u8]::concat` | adapted: associated constructor on HipBytes rather than a slice method |
 | `[u8]::contains` | deref |
 | `[u8]::copy_from_slice` | deref |
 | `[u8]::copy_within` | deref |
@@ -97,7 +99,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::is_sorted_by_key` | deref |
 | `[u8]::iter` | deref |
 | `[u8]::iter_mut` | deref |
-| `[u8]::join` | done |
+| `[u8]::join` | adapted: associated constructor on HipBytes rather than a slice method |
 | `[u8]::last` | deref |
 | `[u8]::last_chunk` | deref |
 | `[u8]::last_chunk_mut` | deref |
@@ -118,7 +120,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::rchunks_exact_mut` | deref |
 | `[u8]::rchunks_mut` | deref |
 | `Vec::remove` | done |
-| `[u8]::repeat` | done |
+| `[u8]::repeat` | adapted: returns Self instead of Vec<u8> |
 | `Vec::reserve` | done |
 | `Vec::reserve_exact` | done |
 | `Vec::resize` | done |
@@ -181,8 +183,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::swap` | deref |
 | `Vec::swap_remove` | done |
 | `[u8]::swap_with_slice` | deref |
-| `[u8]::to_ascii_lowercase` | done |
-| `[u8]::to_ascii_uppercase` | done |
+| `[u8]::to_ascii_lowercase` | adapted: returns Self instead of Vec<u8> |
+| `[u8]::to_ascii_uppercase` | adapted: returns Self instead of Vec<u8> |
 | `[u8]::to_vec` | deref |
 | `[u8]::trim_ascii` | deref |
 | `[u8]::trim_ascii_end` | deref |
@@ -199,14 +201,14 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## Strings (`HipStr`, `SmallStr`, `TinyStr`) vs `String` / `str`
 
-41 deref, 77 done, 5 n/a
+6 adapted, 41 deref, 71 done, 5 n/a
 
 | std method | status |
 |---|---|
 | `String::as_bytes` | done |
 | `str::as_bytes_mut` | deref |
-| `str::as_mut_ptr` | done |
-| `String::as_mut_str` | done |
+| `str::as_mut_ptr` | adapted: returns Option<*mut u8> via the generic byte pointer; use as_mut_ptr_unchecked |
+| `String::as_mut_str` | adapted: returns Option<&mut str>; use to_mut_str to copy-on-write first |
 | `String::as_mut_vec` | n/a: there is no `Vec` inside; use `mutate()` for in-place edits (`HipMut`), or `to_mut_str` |
 | `str::as_ptr` | done |
 | `String::as_str` | done |
@@ -248,7 +250,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `String::insert_str` | done |
 | `str::into_boxed_bytes` | deref |
 | `String::into_boxed_str` | done |
-| `String::into_bytes` | done |
+| `String::into_bytes` | adapted: returns HipBytes instead of Vec<u8>; use into_string for std's owned form |
 | `String::into_raw_parts` | n/a: the storage may be inline, borrowed or shared; use `into_string` (O(1) when possible) |
 | `str::into_string` | done |
 | `str::is_ascii` | deref |
@@ -268,7 +270,7 @@ the end: they never allocate, so most of the std API is absent by design.
 | `String::push` | done |
 | `String::push_str` | done |
 | `String::remove` | done |
-| `str::repeat` | done |
+| `str::repeat` | adapted: returns Self instead of String |
 | `str::replace` | done |
 | `String::replace_range` | done |
 | `str::replacen` | done |
@@ -303,8 +305,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `str::strip_prefix` | done |
 | `str::strip_suffix` | done |
 | `str::substr_range` | deref |
-| `str::to_ascii_lowercase` | done |
-| `str::to_ascii_uppercase` | done |
+| `str::to_ascii_lowercase` | adapted: returns Self instead of String |
+| `str::to_ascii_uppercase` | adapted: returns Self instead of String |
 | `str::to_lowercase` | done |
 | `str::to_uppercase` | done |
 | `str::trim` | done |
@@ -329,14 +331,14 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## C strings (`HipCStr`, `SmallCStr`, `TinyCStr`) vs `CString` / `CStr`
 
-4 deref, 14 done, 5 n/a
+3 adapted, 4 deref, 11 done, 5 n/a
 
 | std method | status |
 |---|---|
 | `CString::as_bytes` | done |
 | `CString::as_bytes_with_nul` | done |
 | `CString::as_c_str` | done |
-| `CStr::as_ptr` | done |
+| `CStr::as_ptr` | adapted: resolves to the generic byte pointer (*const u8), not CStr's *const c_char |
 | `CStr::count_bytes` | deref |
 | `CStr::from_bytes_until_nul` | n/a: associated function on borrowed bytes; use `CStr::from_bytes_until_nul` then `From<&CStr>` |
 | `CStr::from_bytes_with_nul` | done |
@@ -347,12 +349,12 @@ the end: they never allocate, so most of the std API is absent by design.
 | `CString::from_vec_with_nul` | done |
 | `CString::from_vec_with_nul_unchecked` | done |
 | `CString::into_boxed_c_str` | done |
-| `CString::into_bytes` | done |
+| `CString::into_bytes` | adapted: returns HipBytes (without the NUL) instead of Vec<u8> |
 | `CString::into_bytes_with_nul` | done |
 | `CString::into_raw` | n/a: use `into_c_string().into_raw()`: the pointer must be released by `CString::from_raw` |
 | `CString::into_string` | done |
 | `CStr::is_empty` | done |
-| `CString::new` | done |
+| `CString::new` | adapted: no-argument empty constructor rather than CString::new(T) -> Result |
 | `CStr::to_bytes` | deref |
 | `CStr::to_bytes_with_nul` | deref |
 | `CStr::to_str` | deref |
@@ -462,7 +464,7 @@ the end: they never allocate, so most of the std API is absent by design.
 
 ## bstr byte strings (`HipBStr`, …) vs `BString` (= `Vec<u8>`) / `[u8]`
 
-117 deref, 48 done, 12 n/a
+4 adapted, 117 deref, 44 done, 12 n/a
 
 | std method | status |
 |---|---|
@@ -477,9 +479,9 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::as_chunks_unchecked` | deref |
 | `[u8]::as_chunks_unchecked_mut` | deref |
 | `[u8]::as_mut_array` | deref |
-| `Vec::as_mut_ptr` | done |
+| `Vec::as_mut_ptr` | adapted: returns Option<*mut u8>; use as_mut_ptr_unchecked for the raw pointer |
 | `[u8]::as_mut_ptr_range` | deref |
-| `Vec::as_mut_slice` | done |
+| `Vec::as_mut_slice` | adapted: returns Option<&mut [u8]>; use to_mut_slice to copy-on-write first |
 | `Vec::as_ptr` | done |
 | `[u8]::as_ptr_range` | deref |
 | `[u8]::as_rchunks` | deref |
@@ -628,8 +630,8 @@ the end: they never allocate, so most of the std API is absent by design.
 | `[u8]::swap` | deref |
 | `Vec::swap_remove` | done |
 | `[u8]::swap_with_slice` | deref |
-| `[u8]::to_ascii_lowercase` | done |
-| `[u8]::to_ascii_uppercase` | done |
+| `[u8]::to_ascii_lowercase` | adapted: returns Self instead of Vec<u8> |
+| `[u8]::to_ascii_uppercase` | adapted: returns Self instead of Vec<u8> |
 | `[u8]::to_vec` | deref |
 | `[u8]::trim_ascii` | deref |
 | `[u8]::trim_ascii_end` | deref |

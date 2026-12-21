@@ -1,3 +1,10 @@
+#![cfg(all(
+    feature = "bytes",
+    feature = "str",
+    feature = "hip",
+    target_has_atomic = "ptr"
+))]
+
 use std::borrow::Cow;
 use std::hint::black_box;
 

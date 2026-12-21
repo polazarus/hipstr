@@ -90,6 +90,12 @@ jobs:
           cargo test -v -- --nocapture
           cargo test -v --all-features -- --nocapture
 
+      - name: Test no-hip feature combinations
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
+        run: |
+          cargo test --no-default-features --features str,small --test feature_replace
+          cargo test --no-default-features --features str,tiny --test feature_replace
+
       - name: Run tests (release)
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
         run: |
@@ -161,6 +167,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
 
       # Pull requests restore `main`'s cache but do not save their own: a
       # pull request's entries (~600 MB for this workflow) are only readable
@@ -184,6 +191,7 @@ jobs:
       # clippy's `--all-targets` findings there are mostly style
       # (`many_single_char_names`, `should_panic_without_expect`). The benches
       # are still compiled, by the step of that name in `build`.
+      # Blocking clippy runs in the release workflow's verify job.
       - name: Run clippy
         run: >
           cargo clippy --all-features --message-format=json
@@ -203,6 +211,9 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --document-private-items --all-features
+
+      - name: Check wasm target (serde + osstr)
+        run: cargo check --target wasm32-unknown-unknown --all-features
 
       # The docs link items across features (the crate page lists every size,
       # each family names the others). A link to an item that the feature set
@@ -256,13 +267,8 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
-      - uses: taiki-e/install-action@93205b4b3c73bc6c56c63071688b8cf76f75c073 # cargo-binstall
-
-      - name: Install cargo-nono
-        run: cargo binstall -y cargo-nono
-
       - name: Check no_std compatibility
-        run: cargo nono
+        run: cargo check --no-default-features --lib
 
   semver-check:
     timeout-minutes: 15
@@ -298,4 +304,4 @@ jobs:
           targets: thumbv6m-none-eabi
 
       - name: Check no-pointer-atomic target no_std build
-        run: cargo check --target thumbv6m-none-eabi --no-default-features --features bytes,str,small,hip,tiny
+        run: cargo check --target thumbv6m-none-eabi --no-default-features --features bytes,str,cstr,bstr,small,hip,tiny

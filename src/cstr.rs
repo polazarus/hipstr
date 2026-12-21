@@ -193,8 +193,11 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::CStr, R> {
         }
     }
 
-    /// Converts into a UTF-8 string without the terminator, keeping the view
-    /// (see `into_bytes` when the `bytes` feature is on).
+    /// Converts into a UTF-8 string without the terminator.
+    ///
+    /// O(1) for the 3- and 2-word types (the view is shortened, unless a heap
+    /// value fits inline after dropping the NUL); the 1-word types copy when
+    /// shared.
     ///
     /// # Errors
     ///
@@ -366,7 +369,13 @@ mod tests {
         let ptr = bytes.as_ptr();
         let c = HipCStr::from_bytes_with_nul(bytes).unwrap();
         assert_eq!(c.as_ptr(), ptr, "no copy");
-        assert!(HipCStr::from_bytes_with_nul(crate::HipBytes::from(b"no nul")).is_err());
+        let bad = crate::HipBytes::from(b"no nul");
+        let err = HipCStr::from_bytes_with_nul(bad).unwrap_err();
+        assert_eq!(
+            err.reason(),
+            &core::ffi::CStr::from_bytes_with_nul(b"no nul").unwrap_err()
+        );
+        assert_eq!(err.into_source().as_slice(), b"no nul");
 
         let b = c.clone().into_bytes();
         assert_eq!(b, LONG.to_bytes());

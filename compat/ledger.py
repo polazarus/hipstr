@@ -468,10 +468,11 @@ def statuses():
         smethods, _ = std_items(fam)
         have = methods.get(enc, set()) | methods.get("E", set())
         na = ledger.get(fam, {}).get("n/a", {})
+        adapted = ledger.get(fam, {}).get("adapted", {})
         borrowed = FAMILIES[fam][1][1]
         for name, (where, mutable, has_self) in sorted(smethods.items()):
             if name in have:
-                st = "done"
+                st = "adapted: " + adapted[name] if name in adapted else "done"
             elif where.startswith(borrowed + "::") and has_self and not mutable:
                 st = "deref"  # reached through `Deref<Target = borrowed>`
             elif where.startswith(borrowed + "::") and has_self and fam in DEREF_MUT:
@@ -503,7 +504,9 @@ def render(rows):
         f"Every stable (at the MSRV, {msrv}) inherent method of the std types each family",
         "mirrors, and how hipstr provides it:",
         "",
-        "- **done**: an inherent method of the same name;",
+        "- **done**: an inherent method of the same name and shape;",
+        "- **adapted**: an inherent method whose signature or return type differs",
+        "  for storage/ownership reasons (reasons in `compat/ledger.toml`);",
         "- **deref**: a method of the borrowed type, reached through `Deref` (or, for",
         "  `&mut self` methods, the copy-on-write `DerefMut` of bytes, `str` and `BStr`);",
         "- **n/a**: deliberately not provided (reasons in `compat/ledger.toml`).",

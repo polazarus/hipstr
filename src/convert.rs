@@ -47,8 +47,10 @@
 //!
 //! ✓: always succeeds; UTF-8: fails on invalid UTF-8 ([`Utf8Error`]); NUL:
 //! fails on an interior NUL ([`InteriorNulError`]); OS: fails on bytes that
-//! are not an OS string of the platform ([`OsStrError`], never on Unix and
-//! WASI, where any bytes are).
+//! are not representable safely on the platform ([`OsStrError`]). On Unix and
+//! WASI any bytes are valid; elsewhere only UTF-8 is accepted currently
+//! (Windows OS strings with lone UTF-16 surrogates are therefore rejected by
+//! these safe conversions; keep them as OS strings or use encoded bytes).
 //!
 //! # Examples
 //!
@@ -193,10 +195,13 @@ impl fmt::Display for InteriorNulError {
 
 impl core::error::Error for InteriorNulError {}
 
-/// Bytes that are not an OS string of the platform.
+/// Bytes that are not a safely representable OS string of the platform.
 ///
-/// Never happens on Unix and WASI, where any bytes are. Elsewhere, the bytes
-/// must be UTF-8: OS strings make no other guarantee on their encoding.
+/// Never happens on Unix and WASI, where any bytes are. Elsewhere the check
+/// currently requires UTF-8, which is more conservative than the platform's
+/// encoding: on Windows, OS strings with lone UTF-16 surrogates are valid
+/// WTF-8 but are rejected here. Keep such values as OS strings, or use their
+/// encoded bytes with the unchecked constructors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OsStrError {
     pub(crate) valid_up_to: usize,
@@ -283,8 +288,8 @@ const fn os(_: &[u8]) -> Result<(), OsStrError> {
     Ok(())
 }
 
-/// Elsewhere, only UTF-8 is guaranteed to be valid (the encoding of OS
-/// strings is otherwise unspecified).
+/// Elsewhere, only UTF-8 is accepted (a conservative subset of the
+/// platform's encoding; see [`OsStrError`]).
 #[cfg(not(any(unix, target_os = "wasi")))]
 #[inline]
 fn os(content: &[u8]) -> Result<(), OsStrError> {

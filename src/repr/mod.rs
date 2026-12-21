@@ -147,7 +147,12 @@ mod owned_contract {
 ///
 /// The representation operations are crate-internal: public code names
 /// representations and uses them through [`Hip`](crate::Hip), not through
-/// these methods.
+/// these methods. A bound `R: Repr<'a>` only proves that `R` names a
+/// representation; because the operations live behind `ReprOps`, generic code
+/// bounded only by `R: Repr<'a>` can name [`Hip<E, R>`](crate::Hip) but cannot
+/// call its methods. Write generic code over the family encoding (and backend)
+/// with a concrete representation such as `Wide<'a, B>`, `Small<'a, B>` or
+/// `Tiny<B>`.
 ///
 /// ```compile_fail
 /// use hipstr::{Arc, Repr, Wide};

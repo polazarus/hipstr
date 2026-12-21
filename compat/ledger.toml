@@ -78,3 +78,37 @@ OsStringExt = "platform extension trait; use from_encoded_bytes_unchecked / into
 
 [path."n/a traits"]
 DerefMut = "no mutable deref to Path; use mutate() (HipMut) or into_path_buf"
+
+# Methods whose name matches std but whose signature/return type is adapted
+# where ownership or storage differs. Checked by `compat/ledger.py`.
+
+[bytes."adapted"]
+as_mut_ptr = "returns Option<*mut u8>; use as_mut_ptr_unchecked for the raw pointer"
+as_mut_slice = "returns Option<&mut [u8]>; use to_mut_slice to copy-on-write first"
+concat = "associated constructor on HipBytes rather than a slice method"
+join = "associated constructor on HipBytes rather than a slice method"
+repeat = "returns Self instead of Vec<u8>"
+to_ascii_lowercase = "returns Self instead of Vec<u8>"
+to_ascii_uppercase = "returns Self instead of Vec<u8>"
+
+[bstr."adapted"]
+as_mut_ptr = "returns Option<*mut u8>; use as_mut_ptr_unchecked for the raw pointer"
+as_mut_slice = "returns Option<&mut [u8]>; use to_mut_slice to copy-on-write first"
+concat = "associated constructor on HipBStr rather than a slice method"
+join = "associated constructor on HipBStr rather than a slice method"
+repeat = "returns Self instead of Vec<u8>"
+to_ascii_lowercase = "returns Self instead of Vec<u8>"
+to_ascii_uppercase = "returns Self instead of Vec<u8>"
+
+[str."adapted"]
+as_mut_ptr = "returns Option<*mut u8> via the generic byte pointer; use as_mut_ptr_unchecked"
+as_mut_str = "returns Option<&mut str>; use to_mut_str to copy-on-write first"
+into_bytes = "returns HipBytes instead of Vec<u8>; use into_string for std's owned form"
+repeat = "returns Self instead of String"
+to_ascii_lowercase = "returns Self instead of String"
+to_ascii_uppercase = "returns Self instead of String"
+
+[cstr."adapted"]
+new = "no-argument empty constructor rather than CString::new(T) -> Result"
+as_ptr = "resolves to the generic byte pointer (*const u8), not CStr's *const c_char"
+into_bytes = "returns HipBytes (without the NUL) instead of Vec<u8>"

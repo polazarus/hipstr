@@ -45,6 +45,9 @@
 //! - While the guard lives, the representation's own length is 0: a leaked
 //!   guard (`mem::forget`) leaves an empty, valid value, never stale bytes
 //!   that could break the encoding's invariant.
+//! - A panic inside a `with_hip` closure restores the cached pointer, length
+//!   and capacity during unwinding, so a caught panic cannot leave a live
+//!   guard with a sentinel length.
 //!
 #![doc = mutate!()]
 
@@ -92,6 +95,24 @@ pub struct HipMut<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> {
     /// Capacity from `ptr`.
     cap: usize,
     marker: PhantomData<(&'h mut Hip<E, R>, &'a ())>,
+}
+
+/// Restores a guard whose `with_hip` closure unwound before [`sync`] relinked
+/// it ([`HipMut::sync`]).
+struct SyncGuard<'g, 'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> {
+    guard: &'g mut HipMut<'h, 'a, E, R>,
+}
+
+impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Drop for SyncGuard<'_, '_, 'a, E, R> {
+    fn drop(&mut self) {
+        // SAFETY: the guarded value is still alive and its representation has
+        // the real length (set before the closure ran); restoring it keeps
+        // the guard valid after unwinding.
+        unsafe {
+            let hip = &mut *self.guard.hip.as_ptr();
+            self.guard.relink(hip);
+        }
+    }
 }
 
 // SAFETY: like `&'h mut Hip<E, R>`
@@ -199,22 +220,14 @@ impl<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, E, R> {
         }
     }
 
-    /// Runs `f` on the value with its real length, then takes the storage
-    /// again (unique again even if `f` shared it).
-    ///
-    /// If `f` panics, the value stays as `f` left it.
+    /// Reconnects the cached pointer, length and capacity to the value.
     ///
     /// # Safety
     ///
-    /// `f` must preserve `E`'s invariant.
-    unsafe fn sync<T>(&mut self, f: impl FnOnce(&mut Hip<E, R>) -> T) -> T {
-        let len = core::mem::replace(&mut self.len, SYNCED);
-        // SAFETY: valid and exclusively ours; unique, `len` initialized
-        // elements
-        let hip = unsafe { &mut *self.hip.as_ptr() };
-        // SAFETY: the real length back, before `f` sees the value
-        unsafe { hip.repr_mut().set_len(len) };
-        let result = f(hip);
+    /// `hip` is the guarded value and its representation holds the real
+    /// length.
+    #[inline]
+    unsafe fn relink(&mut self, hip: &mut Hip<E, R>) {
         // SAFETY: as in `new`
         let (ptr, len, cap) = unsafe {
             let repr = hip.repr_mut();
@@ -224,6 +237,33 @@ impl<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, E, R> {
         self.ptr = ptr;
         self.len = len;
         self.cap = cap;
+    }
+
+    /// Runs `f` on the value with its real length, then takes the storage
+    /// again (unique again even if `f` shared it).
+    ///
+    /// If `f` panics, the value stays as `f` left it and the guard's cached
+    /// storage is restored during unwinding, so the guard can still be used
+    /// or dropped safely.
+    ///
+    /// # Safety
+    ///
+    /// `f` must preserve `E`'s invariant.
+    unsafe fn sync<T>(&mut self, f: impl FnOnce(&mut Hip<E, R>) -> T) -> T {
+        let len = core::mem::replace(&mut self.len, SYNCED);
+        let hip_ptr = self.hip.as_ptr();
+        // SAFETY: valid and exclusively ours; unique, `len` initialized
+        // elements
+        unsafe { (*hip_ptr).repr_mut().set_len(len) };
+        let restore = SyncGuard { guard: self };
+        // SAFETY: valid and exclusively ours for the duration of `f`; the
+        // representation holds its real length and `E`'s invariant holds.
+        let hip = unsafe { &mut *hip_ptr };
+        let result = f(hip);
+        // SAFETY: `hip` still holds the real length and is unique after
+        // `relink`; the guard is armed until it is forgotten below.
+        unsafe { restore.guard.relink(hip) };
+        core::mem::forget(restore);
         result
     }
 

@@ -2,7 +2,7 @@
 
 #![cfg(feature = "std")]
 
-#[cfg(feature = "osstr")]
+#[cfg(all(feature = "osstr", feature = "path"))]
 #[test]
 fn os_str_and_path_from_refs() {
     use std::ffi::OsString;

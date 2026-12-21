@@ -927,6 +927,27 @@ fn panic_while_synced_keeps_the_value() {
     assert_eq!(s, alloc::format!("{LONG}xy"));
 }
 
+/// A caught panic inside `with_hip` must not leave the live guard corrupted:
+/// its cached length is restored during unwinding and it remains usable.
+#[cfg(feature = "str")]
+#[test]
+fn panic_while_synced_guard_is_restored() {
+    let mut s = crate::HipStr::from(LONG);
+    let mut m = s.mutate();
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        m.with_hip(|h| {
+            h.push_str("!");
+            panic!("inside");
+        });
+    }));
+    assert!(r.is_err());
+    assert_eq!(m.len(), LONG.len() + 1);
+    assert_eq!(m.as_str(), alloc::format!("{LONG}!"));
+    m.push_str("?");
+    drop(m);
+    assert_eq!(s, alloc::format!("{LONG}!?"));
+}
+
 /// The string guard as `&mut str`: `DerefMut`, `AsMut` and `fmt::Write`.
 #[cfg(feature = "str")]
 #[test]

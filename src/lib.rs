@@ -106,9 +106,12 @@
 //!
 //! Each family mirrors the API of its std counterpart: `Vec<u8>`, `String`,
 //! `CString`, `OsString`, `PathBuf` (and `bstr`'s `BString`). Inherent methods
-//! have the same names, with signatures adapted where ownership or storage differs
-//! (`insert`, `drain`, `splice`, `retain`, `split_off`, `try_reserve`, `push` on
-//! paths, …), the borrowed type's methods are reached through `Deref`, and the std trait impls (comparisons,
+//! have the same names, with signatures adapted where ownership or storage
+//! differs (for example `as_mut_ptr`/`as_mut_slice` return `Option`, family
+//! `into_bytes` conversions return the Hip byte representation, `HipCStr::new()`
+//! takes no argument, `CStr::as_ptr` is shadowed by the generic byte pointer,
+//! and `concat`/`join` are associated constructors), the borrowed type's
+//! methods are reached through `Deref`, and the std trait impls (comparisons,
 //! `Extend`, `FromIterator`, `From`/`TryFrom`, `fmt::Write`, `io::Write`,
 //! `IntoIterator`, `Add`, …) are provided. Mutating methods are
 //! copy-on-write: a borrowed or shared value is copied first. Bytes, `str` and
@@ -152,11 +155,14 @@
 //! | `path`  | paths (`HipPath`, `InlinePath`, …) | `osstr` |
 //! | `bstr` (not default) | `bstr` byte strings (`HipBStr`, …), see below | |
 //!
-//! A family's types exist in each enabled representation, and conversions
-//! between two families need both. The fixed-capacity inline types are always
-//! available for the enabled families. Docs built with fewer features still
-//! mention the items they leave out, and link them to their page on docs.rs,
-//! which is built with every feature.
+//! A family's module and aliases exist with its feature and each enabled
+//! representation, and conversions between two families need both. The
+//! low-level encoding markers (`enc::Bytes`, `enc::Str`, `enc::CStr`) and the
+//! generic `Hip`/`Inline` types remain nameable so feature-gated methods can be
+//! generated, but their cross-family methods require the relevant family
+//! feature; the fixed-capacity `Inline*` aliases follow their family features.
+//! Docs built with fewer features still mention the items they leave out, and
+//! link them to their page on docs.rs, which is built with every feature.
 //!
 //! Other features:
 //!
@@ -199,14 +205,14 @@
     clippy::redundant_pub_crate,
     reason = "crate-internal items are marked `pub(crate)`, not `pub`"
 )]
-// `Counter` and `Recode` are public markers whose operations live in
-// crate-private traits (`CounterOps`, `RecodeOps`): that keeps the methods out
-// of the documented API, seals the traits, and still lets a `C: Counter` bound
-// call them (a bound implies its supertraits).
+// Public markers (`Backend`, `Repr`, `ByteVec`) and generic types expose
+// bounds on crate-private operation traits (`BackendOps`, `ReprOps`,
+// `ByteVecOps`) and sealed markers: that keeps the operations out of the
+// documented API and seals them while the public types remain nameable.
 #![allow(
     private_bounds,
     private_interfaces,
-    reason = "the operations are behind crate-private supertraits"
+    reason = "the operations are behind crate-private traits and sealed markers"
 )]
 #![warn(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]

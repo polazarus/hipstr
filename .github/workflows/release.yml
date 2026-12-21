@@ -41,6 +41,8 @@ jobs:
           fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy, rustfmt
 
       # No cache: a cache saved by a tag run is scoped to that tag, which never
       # runs again (each release left a dead 70 MB entry), and its key is not
@@ -84,6 +86,12 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --all-features
+
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy (blocking for releases)
+        run: cargo clippy --all-features -- -D warnings
 
       # before the semver checks, which leave their build in the checkout
       # (cargo publish refuses a dirty tree)

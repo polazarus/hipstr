@@ -882,6 +882,7 @@ impl<const N: usize> Inline<Str, N> {
     /// # Errors
     ///
     /// Returns an error if the bytes are not UTF-8.
+    #[cfg(feature = "bytes")]
     #[inline]
     pub const fn from_utf8(bytes: Inline<Bytes, N>) -> Result<Self, core::str::Utf8Error> {
         match core::str::from_utf8(bytes.bytes()) {
@@ -896,6 +897,7 @@ impl<const N: usize> Inline<Str, N> {
     }
 
     /// Converts into bytes.
+    #[cfg(feature = "bytes")]
     #[inline]
     #[must_use]
     pub const fn into_bytes(self) -> Inline<Bytes, N> {

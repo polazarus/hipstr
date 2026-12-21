@@ -49,7 +49,7 @@ Errors from consuming conversions now preserve the Hip value through
 |---|---|
 | `String::try_from(hip_bytes)` → `Utf8Error` | `ConvertError<HipBytes, Utf8Error>` (`reason()`, `into_source()`) |
 | `String::try_from(hip_cstr)` → `IntoStringError` | `ConvertError<HipCStr, Utf8Error>` (the source is the `HipCStr`, not a `CString`) |
-| `hip_bstr` / `hip_cstr` / `hip_osstr` / `hip_path.into_str()` → `Result<HipStr, Self>` | `Result<HipStr, ConvertError<Self, Utf8Error>>` (`into_source()`, `reason()`, `map_reason()`) |
+| `HipBStr` / `HipCStr` / `HipOsStr` / `HipPath` `into_str()` → `Result<HipStr, Self>` | `Result<HipStr, ConvertError<Self, Utf8Error>>` (`into_source()`, `reason()`, `map_reason()`) |
 | `FromUtf8Error<R>` struct | alias for `ConvertError<HipBytes, Utf8Error>`, keeping `as_bytes`, `into_bytes` and `utf8_error` |
 
 `HipCStr::into_string` still returns std's `IntoStringError`, mirroring
@@ -64,7 +64,7 @@ applies.
 |---|---|
 | `features = ["unstable"]` | removed (it has had no effect since 0.5): drop it |
 | `s.into_string()` → `Result<String, Self>` | `s.into_string()` → `String` (O(1) when possible, else copies); same for `into_vec`, `into_os_string`, `into_path_buf` |
-| `os.to_str()` → `Option<HipStr>` | `os.to_str()` → `Option<&str>` (std's); `os.into_str()` → `Result<HipStr, Self>` keeps the storage |
+| `os.to_str()` → `Option<HipStr>` | `os.to_str()` → `Option<&str>` (std's); `os.into_str()` keeps the storage (in 0.10 its error is `ConvertError<Self, Utf8Error>`, see above) |
 | `hipstr::vecs`, `hipstr::smart`, `hipstr::common` | removed (internal) |
 | `hipstr::Local`, `hipstr::ThreadSafe` | `hipstr::Rc`, `hipstr::Arc` |
 | `HipBytes` deref to `BStr` (`bstr` feature) | `HipBStr` (derefs to `BStr`), or `bytes.as_ref()` as `&BStr` |
@@ -75,10 +75,12 @@ applies.
 | `HipStr::try_from(bytes)` error: `FromUtf8Error` (bytes back with `into_bytes`) | `ConvertError<HipBytes, Utf8Error>` (`into_source()`, `reason()`); same for every `TryFrom` between families. `HipStr::from_utf8` keeps the `FromUtf8Error` alias (now a `ConvertError`) |
 
 Writing generic code over the old types: name the generic type
-`Hip<E, R>` with `E: hipstr::enc::Encoding` and `R: hipstr::Repr<'a>`. The
+`Hip<E, R>` with `E: hipstr::enc::Encoding` and a concrete representation type
+(`Wide<'a, B>`, `Small<'a, B>` or `Tiny<B>`) with its backend `B`. The
 representation types `Wide`, `Small` and `Tiny` are public, while `Repr`'s
-operations are crate-internal behind `ReprOps`; `Repr` itself only carries
-the associated types and constants. The family aliases
+operations are crate-internal behind `ReprOps`; `Repr` itself only carries the
+associated types and constants, so a generic `R: Repr<'a>` bound can name a
+value but cannot call `Hip`'s methods. The family aliases
 (`str::HipStr<'a, B>`, `str::SmallStr<'a, B>`, …) remain the usual way to name
 a value.
 

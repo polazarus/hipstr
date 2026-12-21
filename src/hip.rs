@@ -699,6 +699,10 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     }
 
     /// Raw mutable pointer to the bytes, if inline or uniquely owned (no copy).
+    ///
+    /// Writes through the returned pointer are unsafe: they must preserve
+    /// `E`'s invariant (for example valid UTF-8 for strings and NUL-free C
+    /// strings); see [`as_mut_ptr_unchecked`](Self::as_mut_ptr_unchecked).
     #[inline]
     pub fn as_mut_ptr(&mut self) -> Option<*mut u8> {
         if self.repr.is_unique() {
@@ -808,7 +812,7 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// # Representation stability
     ///
     /// The allocated representation may change to *inline* if the required
-    /// capacity is smaller than the inline capacity.
+    /// capacity is at most the inline capacity.
     ///
     /// # Examples
     ///

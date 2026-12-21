@@ -259,11 +259,13 @@ impl<'de, 'a, R: crate::repr::ReprOps<'a>> Deserialize<'de> for Hip<crate::enc::
 
 #[cfg(feature = "osstr")]
 mod os {
+    #[cfg(any(unix, windows))]
     use std::ffi::OsString;
 
     use super::prelude::*;
     use crate::enc;
 
+    #[cfg(any(unix, windows))]
     impl<'a, R: crate::repr::ReprOps<'a>> Serialize for Hip<enc::OsStr, R> {
         #[inline]
         fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -271,6 +273,7 @@ mod os {
         }
     }
 
+    #[cfg(any(unix, windows))]
     impl<'de, 'a, R: crate::repr::ReprOps<'a>> Deserialize<'de> for Hip<enc::OsStr, R> {
         #[inline]
         fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -494,6 +497,7 @@ mod inline {
 
     #[cfg(feature = "osstr")]
     mod os {
+        #[cfg(any(unix, windows))]
         use std::ffi::OsString;
         use std::path::Path;
 
@@ -501,6 +505,7 @@ mod inline {
         use super::{Inline, InlineVisitor, enc};
 
         /// Like `OsStr` (the platform's own format).
+        #[cfg(any(unix, windows))]
         impl<const N: usize> Serialize for Inline<enc::OsStr, N> {
             #[inline]
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -509,6 +514,7 @@ mod inline {
         }
 
         /// Goes through an `OsString` (std's format is not a plain string).
+        #[cfg(any(unix, windows))]
         impl<'de, const N: usize> Deserialize<'de> for Inline<enc::OsStr, N> {
             fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                 let os = OsString::deserialize(deserializer)?;

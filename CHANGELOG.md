@@ -2,6 +2,27 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Fixed
+
+- `HipMut` now restores its cached pointer, length and capacity if a
+  `with_hip` operation unwinds, so catching a panic and reusing the guard is
+  safe.
+- `serde` support for OS strings and paths now compiles on
+  non-Unix/non-Windows `std` targets (the OS-string impls are gated where
+  serde's own `OsStr` impls exist).
+- updated documentation for copy wording, Windows WTF-8 conversion limits,
+  representation/feature contracts and `ExtractIf` leak behaviour.
+
+### Changed
+
+- CI now runs `clippy -D warnings` as a blocking gate for releases (still
+  advisory SARIF on ordinary pushes), enables strict Miri provenance, generates
+  an ephemeral lockfile for weekly `cargo audit`, runs the no-`hip`
+  `feature_replace` combinations, checks wasm compilation, and uses a real
+  no-default-features `no_std` check.
+
 ## [0.10.0-alpha.5] - 2026-12-20
 
 API-freeze pass after 0.10.0-alpha.4: internals are sealed behind opaque
@@ -62,10 +83,12 @@ conversion errors preserve the original `Hip` value, and the Windows
 - **breaking**: cross-family inherent methods are gated on the target family's
   feature; `HipCStr::from_bytes_with_nul` returns `ConvertError`; `SliceError`
   uses `as_source` (not `source`) and implements `Eq`; error types are
-  re-exported consistently from family modules.
+  re-exported from the crate root and `convert` (slice errors also from
+  `bytes`, `str` and `bstr`).
 - `pop_if` checks the last byte on a local copy: accepted bytes and unchanged
-  rejections do not copy, and a rejected mutation copies only when the value is
-  borrowed or shared.
+  rejections avoid a copy-on-write copy (normalizing a shortened heap value
+  inline may still copy), and a rejected mutation copies only when the value
+  is borrowed or shared.
 - CI covers release branches, no-atomics targets, strict Miri provenance,
   additional loom models and weekly `cargo audit`; release and dependency
   configuration is pinned or removed where unused.
@@ -254,6 +277,16 @@ stand now, and become `0.10.0` when it is cut.
   file name, like `PathBuf` (a separator in the extension of a path without a
   file name returned `false` instead of panicking)
 - every public item is documented, including the `pattern` traits
+
+## [0.9.2] - 2026-12-20
+
+### Fixed
+
+- `InlineOsStr::try_push` on Windows could build ill-formed WTF-8 from a
+  UTF-16 surrogate pair split across the value and the pushed OS string; the
+  pair is now joined, like `OsString::push` and `HipOsStr::push`. A
+  Windows-only regression test covers the joined result and the capacity
+  check.
 
 ## [0.9.1] - 2026-12-16
 
@@ -566,6 +599,7 @@ Initial release
 [0.10.0-alpha.3]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.3
 [0.10.0-alpha.2]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.2
 [0.10.0-alpha.1]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.1
+[0.9.2]: https://github.com/polazarus/hipstr/compare/0.9.1...0.9.2
 [0.9.1]: https://github.com/polazarus/hipstr/compare/0.9.0...0.9.1
 [0.9.0]: https://github.com/polazarus/hipstr/compare/0.8.1...0.9.0
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2

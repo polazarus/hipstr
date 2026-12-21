@@ -9,7 +9,16 @@
 //! Not run under Miri: too slow, and half of the work would be checking std.
 //! The unit tests cover the same code under Miri.
 
-#![cfg(not(miri))]
+#![cfg(all(
+    not(miri),
+    feature = "bytes",
+    feature = "str",
+    feature = "hip",
+    feature = "small",
+    feature = "tiny",
+    feature = "std",
+    target_has_atomic = "ptr"
+))]
 
 use std::ops::Range;
 
