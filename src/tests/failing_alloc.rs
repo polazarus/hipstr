@@ -173,7 +173,8 @@ mod tests {
             panic!("panicking while armed");
         }));
         assert!(r.is_err());
-        assert_eq!(FAIL_NEXT.load(Ordering::SeqCst), 0);
+        // Another test may arm its own thread's token in parallel.
+        assert_ne!(FAIL_NEXT.load(Ordering::SeqCst), token());
         let (r, consumed) = failing(|| Vec::<u8>::new().try_reserve(10));
         assert!(r.is_err() && consumed);
     }
@@ -182,7 +183,8 @@ mod tests {
     fn unconsumed_is_disarmed() {
         let ((), consumed) = failing(|| ());
         assert!(!consumed);
-        assert_eq!(FAIL_NEXT.load(Ordering::SeqCst), 0);
+        // Another test may arm its own thread's token in parallel.
+        assert_ne!(FAIL_NEXT.load(Ordering::SeqCst), token());
     }
 
     #[test]

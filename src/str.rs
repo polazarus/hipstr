@@ -1045,7 +1045,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<Str, R>> for alloc::boxed::Box<[u
     fn from(value: Hip<Str, R>) -> Self {
         #[cfg(feature = "bytes")]
         {
-            Self::from(Hip::<Bytes, R>::from(value))
+            value.into_owned_std().into_bytes().into_boxed_slice()
         }
         #[cfg(not(feature = "bytes"))]
         {

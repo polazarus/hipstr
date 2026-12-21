@@ -216,7 +216,14 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<Hip<enc::CStr, R>> for alloc::stri
     /// (`reason`) if the bytes are not valid UTF-8.
     #[inline]
     fn try_from(value: Hip<enc::CStr, R>) -> Result<Self, Self::Error> {
-        value.try_convert::<Str, R>().map(Self::from)
+        if let Err(reason) = value.as_inner().to_str() {
+            return Err(crate::convert::ConvertError::new(value, reason));
+        }
+        let mut repr = value.into_repr();
+        repr.pop();
+        // SAFETY: checked UTF-8, terminator removed
+        let string = unsafe { Hip::<Str, R>::from_repr(repr) };
+        Ok(Self::from(string))
     }
 }
 

@@ -19,6 +19,12 @@ is smaller.
 
 ### Fixed
 
+- feature-only builds without a representation feature (for example
+  `--no-default-features --features bstr,str`) compile again: the
+  `TryFrom<HipBStr/HipCStr/HipOsStr/HipPath>` string conversions check UTF-8
+  and move the representation directly instead of using `Hip::try_convert`,
+  which requires a size feature; `From<HipStr> for Box<[u8]>` no longer
+  requires the cross-family conversion either.
 - Windows family conversions now accept well-formed WTF-8 instead of only
   UTF-8, so valid OS strings containing lone UTF-16 surrogates round-trip
   through `HipBytes`/`HipPath` safely; paired three-byte surrogate sequences
