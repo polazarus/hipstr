@@ -542,6 +542,11 @@ const fn is_path_sep(byte: u8) -> bool {
 impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Wide<'a, B>> {
     /// Creates a new `HipPath` from a static string slice without copying the slice.
     ///
+    /// This is the `const` shorthand for string literals. For a `'static`
+    /// `Path` (or any other `AsRef<Path>` value), use
+    /// [`borrowed`](Self::borrowed), which is not `const` because std's
+    /// OS-string encoding accessors are not `const`.
+    ///
     /// # Representation
     ///
     /// The created `HipPath` is _borrowed_.
@@ -568,8 +573,10 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Wide<'a, B>> {
     /// Requires only `impl AsRef<Path>`: it accepts `&str`, `&OsStr`, and
     /// `&Path` for instance.
     ///
-    /// To create a `HipPath` from a `'static` string slice `const`-ly, see
-    /// [`from_static`].
+    /// Passing a `'static` `Path` yields a `'static` value as well. To create
+    /// a `HipPath` from a `'static` string literal `const`-ly, see
+    /// [`from_static`]; `borrowed` itself is not `const` because `AsRef`
+    /// conversion is not const.
     ///
     /// # Representation
     ///
@@ -584,6 +591,10 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Wide<'a, B>> {
     /// # use std::path::Path;
     /// let s = HipPath::borrowed("hello");
     /// assert_eq!(s, Path::new("hello"));
+    ///
+    /// let path: &'static Path = Path::new("static");
+    /// let s: HipPath<'static> = HipPath::borrowed(path);
+    /// assert_eq!(s, path);
     /// ```
     ///
     #[doc = path_from_static!()]
@@ -597,6 +608,11 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Wide<'a, B>> {
 #[cfg(feature = "small")]
 impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Small<'a, B>> {
     /// Creates a new `HipPath` from a static string slice without copying the slice.
+    ///
+    /// This is the `const` shorthand for string literals. For a `'static`
+    /// `Path` (or any other `AsRef<Path>` value), use
+    /// [`borrowed`](Self::borrowed), which is not `const` because std's
+    /// OS-string encoding accessors are not `const`.
     ///
     /// # Representation
     ///
@@ -624,8 +640,10 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Small<'a, B>> {
     /// Requires only `impl AsRef<Path>`: it accepts `&str`, `&OsStr`, and
     /// `&Path` for instance.
     ///
-    /// To create a `HipPath` from a `'static` string slice `const`-ly, see
-    /// [`from_static`].
+    /// Passing a `'static` `Path` yields a `'static` value as well. To create
+    /// a `HipPath` from a `'static` string literal `const`-ly, see
+    /// [`from_static`]; `borrowed` itself is not `const` because `AsRef`
+    /// conversion is not const.
     ///
     /// # Representation
     ///
@@ -640,6 +658,10 @@ impl<'a, B: super::backend::Backend> Hip<enc::Path, super::repr::Small<'a, B>> {
     /// # use std::path::Path;
     /// let s = HipPath::borrowed("hello");
     /// assert_eq!(s, Path::new("hello"));
+    ///
+    /// let path: &'static Path = Path::new("static");
+    /// let s: HipPath<'static> = HipPath::borrowed(path);
+    /// assert_eq!(s, path);
     /// ```
     ///
     #[doc = path_from_static!()]

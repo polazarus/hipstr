@@ -4,6 +4,14 @@ Notable changes only.
 
 ## [Unreleased]
 
+### Added
+
+- `HipBStr::from_static_bytes` as a `const` alias of `borrowed_bytes` for
+  byte-string literals, matching `from_static` on the other families.
+- clarified `from_static` (the `const` string-literal shorthand) versus
+  `borrowed` (the generic `AsRef<OsStr/Path>` constructor, including
+  `'static` OS-string/path references) on `HipOsStr` and `HipPath`.
+
 ### Fixed
 
 - Windows family conversions now accept well-formed WTF-8 instead of only

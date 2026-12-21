@@ -585,6 +585,11 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Wide<'a, B>> {
     /// Creates a new `HipOsStr` from a `'static` string slice without copying
     /// the slice.
     ///
+    /// This is the `const` shorthand for string literals. For a `'static`
+    /// `OsStr` (or any other `AsRef<OsStr>` value), use
+    /// [`borrowed`](Self::borrowed), which is not `const` because std's
+    /// OS-string encoding accessors are not `const`.
+    ///
     /// # Representation
     ///
     /// The created `HipOsStr` is _borrowed_.
@@ -610,8 +615,10 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Wide<'a, B>> {
     /// Requires only `impl AsRef<OsStr>`: it accepts `&str`, `&OsStr`, and
     /// `&Path` for instance.
     ///
-    /// To create a `HipOsStr` from a `'static` string slice `const`-ly, see
-    /// [`from_static`].
+    /// Passing a `'static` `OsStr` yields a `'static` value as well. To create
+    /// a `HipOsStr` from a `'static` string literal `const`-ly, see
+    /// [`from_static`]; `borrowed` itself is not `const` because `AsRef`
+    /// conversion is not const.
     ///
     /// # Representation
     ///
@@ -623,8 +630,13 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Wide<'a, B>> {
     ///
     /// ```
     /// # use hipstr::HipOsStr;
+    /// # use std::ffi::OsStr;
     /// let s = HipOsStr::borrowed("hello");
     /// assert_eq!(s.len(), 5);
+    ///
+    /// let os: &'static OsStr = OsStr::new("static");
+    /// let s: HipOsStr<'static> = HipOsStr::borrowed(os);
+    /// assert_eq!(s, os);
     /// ```
     ///
     #[doc = os_str_from_static!()]
@@ -639,6 +651,11 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Wide<'a, B>> {
 impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Small<'a, B>> {
     /// Creates a new `HipOsStr` from a `'static` string slice without copying
     /// the slice.
+    ///
+    /// This is the `const` shorthand for string literals. For a `'static`
+    /// `OsStr` (or any other `AsRef<OsStr>` value), use
+    /// [`borrowed`](Self::borrowed), which is not `const` because std's
+    /// OS-string encoding accessors are not `const`.
     ///
     /// # Representation
     ///
@@ -665,8 +682,10 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Small<'a, B>> 
     /// Requires only `impl AsRef<OsStr>`: it accepts `&str`, `&OsStr`, and
     /// `&Path` for instance.
     ///
-    /// To create a `HipOsStr` from a `'static` string slice `const`-ly, see
-    /// [`from_static`].
+    /// Passing a `'static` `OsStr` yields a `'static` value as well. To create
+    /// a `HipOsStr` from a `'static` string literal `const`-ly, see
+    /// [`from_static`]; `borrowed` itself is not `const` because `AsRef`
+    /// conversion is not const.
     ///
     /// # Representation
     ///
@@ -678,8 +697,13 @@ impl<'a, B: super::backend::Backend> Hip<enc::OsStr, super::repr::Small<'a, B>> 
     ///
     /// ```
     /// # use hipstr::HipOsStr;
+    /// # use std::ffi::OsStr;
     /// let s = HipOsStr::borrowed("hello");
     /// assert_eq!(s.len(), 5);
+    ///
+    /// let os: &'static OsStr = OsStr::new("static");
+    /// let s: HipOsStr<'static> = HipOsStr::borrowed(os);
+    /// assert_eq!(s, os);
     /// ```
     ///
     #[doc = os_str_from_static!()]

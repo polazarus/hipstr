@@ -111,6 +111,14 @@ macro_rules! impl_borrowed_bytes {
             pub const fn borrowed_bytes(bytes: &'a [u8]) -> Self {
                 Self::borrowed(bstr_from_bytes(bytes))
             }
+
+            /// Borrows a `'static` byte slice without copying, in a `const`
+            /// context too; alias of [`borrowed_bytes`](Self::borrowed_bytes).
+            #[inline]
+            #[must_use]
+            pub const fn from_static_bytes(bytes: &'static [u8]) -> Self {
+                Self::borrowed_bytes(bytes)
+            }
         }
     )*};
 }
@@ -478,6 +486,8 @@ mod tests {
     #[test]
     fn mutation_and_consts() {
         const C: SmallBStr<'static> = SmallBStr::borrowed_bytes(b"static");
+        const C2: SmallBStr<'static> = SmallBStr::from_static_bytes(b"static");
+        assert_eq!(C, C2);
         const I: TinyBStr = TinyBStr::new();
         let mut m = C.clone();
         assert!(m.is_borrowed());
