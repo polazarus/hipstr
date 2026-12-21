@@ -43,7 +43,7 @@ Guidance for coding agents working in this repository (`hipstr`, Rust crate).
 
 - Releases are triggered by pushing an **annotated** version tag (`x.y.z` / `x.y.z-alpha.n`); `.github/workflows/release.yml` verifies, runs Miri, and publishes via crates.io trusted publishing. Do not run local `cargo publish`.
 - Tag commits must be on `main` or a `release-*` branch.
-- Maintenance branches are `release-0.x` (created from the latest active patch tag); from 1.0 onward use `release-x`.
+- Maintenance branches are named both `release-x` (major line) and `release-x.y` (minor line), e.g. `release-0` and `release-0.9`; from 1.0 onward keep `release-x` alongside `release-x.y`. Create them from the latest active patch tag and apply workflow hardening.
 - Pre-release/alphas should be yanked only when requested.
 - Do not rewrite or move existing release tags; use a new branch/commit for backports.
 
