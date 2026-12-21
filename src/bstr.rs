@@ -364,6 +364,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     /// The ASCII case methods must agree with the slice's, for every size, and
     /// leave the source alone.

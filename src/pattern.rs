@@ -446,6 +446,7 @@ impl_pat!(double_ended <'a> <> <const N: usize> for &'a [char; N]);
 impl_pat!(double_ended <> <> <const N: usize> for [char; N]);
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use alloc::vec::Vec;
 

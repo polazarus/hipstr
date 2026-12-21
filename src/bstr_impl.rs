@@ -101,6 +101,7 @@ impl<'a, R: crate::repr::ReprOps<'a>> TryFrom<BString> for Hip<Str, R> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
     use crate::{HipStr, SmallBytes, TinyStr};

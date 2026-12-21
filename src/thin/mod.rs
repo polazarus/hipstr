@@ -68,6 +68,7 @@ fn oom(e: &TryReserveError) -> ! {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use alloc::string::ToString;
 

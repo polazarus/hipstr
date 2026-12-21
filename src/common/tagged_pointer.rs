@@ -98,6 +98,7 @@ impl<T, const TAG: usize> From<Box<T>> for TaggedPointer<T, TAG> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
 

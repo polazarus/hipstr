@@ -225,6 +225,7 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
 

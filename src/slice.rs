@@ -566,6 +566,7 @@ impl<'a, B: Backend> Hip<Str, Wide<'a, B>> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use alloc::string::ToString;
 

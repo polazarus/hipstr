@@ -1325,6 +1325,7 @@ impl<const N: usize> Inline<enc::Path, N> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use alloc::string::String;
 

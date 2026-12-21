@@ -233,6 +233,7 @@ impl<B: Backend> ThinOwner<B> {
 }
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use super::*;
     use crate::backend::Rc;

@@ -195,6 +195,7 @@ check::<hipstr::LocalTinyBStr>();
 )]
 
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     use crate::backend::{Arc, Unique};
     use crate::{bytes, cstr, os_string, path, str};

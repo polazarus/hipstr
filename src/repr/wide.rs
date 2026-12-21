@@ -622,6 +622,7 @@ unsafe impl<'a, B: Backend> ReprOps<'a> for Wide<'a, B> {
     }
 }
 #[cfg(test)]
+#[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
     /// The fused `push` must actually take the fast path, and decline when the
     /// storage is full, shared or borrowed: the byte-level tests cannot see
