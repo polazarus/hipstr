@@ -118,6 +118,7 @@ enum Tag {
 }
 
 impl<'a, B: Backend> Small<'a, B> {
+    #[inline]
     const fn from_inline(inline: Inline) -> Self {
         Self {
             // SAFETY: same size, the length word of an inline is tagged 0b11
@@ -184,7 +185,8 @@ impl<'a, B: Backend> Small<'a, B> {
     #[inline]
     pub(crate) const fn inline_copy(slice: &[u8]) -> Self {
         assert!(slice.len() <= Inline::CAPACITY, "too long to be inlined");
-        Self::from_inline(Inline::from_slice_copy(slice))
+        // SAFETY: length checked above
+        Self::from_inline(unsafe { Inline::from_slice_copy_unchecked(slice) })
     }
 
     #[inline]
@@ -277,9 +279,15 @@ impl<'a, B: Backend> Small<'a, B> {
 
     /// Copies `slice` to a new heap buffer; kept out of line so that the
     /// inline path of `from_slice` stays small enough to be inlined.
+    #[cold]
     #[inline(never)]
     fn heap_from_slice(slice: &[u8]) -> Self {
-        crate::thin::unwrap_or_oom(Self::try_from_slice(slice, slice.len()))
+        if slice.len() > MAX_HEAP_LEN {
+            crate::thin::unwrap_or_oom::<()>(Err(capacity_overflow()));
+            unreachable!();
+        }
+        let owner = ThinOwner::<B>::from_slice_copy(slice);
+        Self::from_heap(owner, slice.len())
     }
 
     fn try_from_slice(slice: &[u8], capacity: usize) -> Result<Self, TryReserveError> {
@@ -293,10 +301,7 @@ impl<'a, B: Backend> Small<'a, B> {
         let owner = ThinOwner::<B>::try_with_capacity(capacity)?;
         // SAFETY: fresh unique owner with enough capacity
         unsafe {
-            owner
-                .data()
-                .as_ptr()
-                .copy_from_nonoverlapping(slice.as_ptr(), slice.len());
+            crate::thin::copy_slice(slice.as_ptr(), owner.data().as_ptr(), slice.len());
             owner.set_len(slice.len());
         }
         Ok(Self::from_heap(owner, slice.len()))
@@ -322,6 +327,7 @@ impl<B: Backend> Clone for Small<'_, B> {
 }
 
 impl<B: Backend> Drop for Small<'_, B> {
+    #[inline]
     fn drop(&mut self) {
         if self.tag() == Tag::Heap {
             // SAFETY: this handle is dropped
@@ -386,7 +392,8 @@ unsafe impl<'a, B: Backend> ReprOps<'a> for Small<'a, B> {
     #[inline]
     fn from_slice(slice: &[u8]) -> Self {
         if slice.len() <= Inline::CAPACITY {
-            Self::from_inline(Inline::from_slice_copy(slice))
+            // SAFETY: length checked above
+            Self::from_inline(unsafe { Inline::from_slice_copy_unchecked(slice) })
         } else {
             Self::heap_from_slice(slice)
         }

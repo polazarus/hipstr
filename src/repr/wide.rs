@@ -77,6 +77,7 @@ unsafe impl<B: Backend> Send for Wide<'_, B> where B::Counter: Send + Sync {}
 unsafe impl<B: Backend> Sync for Wide<'_, B> where B::Counter: Send + Sync {}
 
 impl<'a, B: Backend> Wide<'a, B> {
+    #[inline]
     const fn from_inline(inline: Inline) -> Self {
         Self {
             // SAFETY: same size, word 0 of an inline is tagged and non-zero
@@ -85,6 +86,7 @@ impl<'a, B: Backend> Wide<'a, B> {
         }
     }
 
+    #[inline]
     const fn from_sliced(sliced: Sliced<B>) -> Self {
         Self {
             // SAFETY: same size, word 0 of a sliced is a tagged owner, non-zero
@@ -117,7 +119,8 @@ impl<'a, B: Backend> Wide<'a, B> {
     #[inline]
     pub(crate) const fn inline_copy(slice: &[u8]) -> Self {
         assert!(slice.len() <= Inline::CAPACITY, "too long to be inlined");
-        Self::from_inline(Inline::from_slice_copy(slice))
+        // SAFETY: length checked above
+        Self::from_inline(unsafe { Inline::from_slice_copy_unchecked(slice) })
     }
 
     #[inline]
@@ -228,15 +231,12 @@ impl<'a, B: Backend> Wide<'a, B> {
         })
     }
 
-    /// Copies `slice` to a new heap buffer; kept out of line so that the
-    /// inline path of `from_slice` stays small enough to be inlined.
+    /// Allocates a thin heap owner for `slice`, returning the one-word owner
+    /// so the hot inline branch of `from_slice` stays small and inlined.
+    #[cold]
     #[inline(never)]
-    fn heap_from_slice(slice: &[u8]) -> Self {
-        let owner = Owner::from_slice(slice);
-        Self::from_sliced(Sliced {
-            owner,
-            slice: NonNull::slice_from_raw_parts(owner.data(), owner.len()),
-        })
+    fn heap_owner_from_slice(slice: &[u8]) -> Owner<B> {
+        Owner::from_slice(slice)
     }
 
     /// Offset of the slice in the owner's buffer.
@@ -309,6 +309,7 @@ impl<B: Backend> Clone for Wide<'_, B> {
 }
 
 impl<B: Backend> Drop for Wide<'_, B> {
+    #[inline]
     fn drop(&mut self) {
         if !self.is_inline() {
             let owner = self.sliced().owner;
@@ -394,9 +395,16 @@ unsafe impl<'a, B: Backend> ReprOps<'a> for Wide<'a, B> {
     #[inline]
     fn from_slice(slice: &[u8]) -> Self {
         if slice.len() <= Inline::CAPACITY {
-            Self::from_inline(Inline::from_slice_copy(slice))
+            // SAFETY: length checked above
+            Self::from_inline(unsafe { Inline::from_slice_copy_unchecked(slice) })
         } else {
-            Self::heap_from_slice(slice)
+            let owner = Self::heap_owner_from_slice(slice);
+            // SAFETY: `heap_owner_from_slice` allocates a thin owner.
+            let data = unsafe { owner.thin_data() };
+            Self::from_sliced(Sliced {
+                owner,
+                slice: NonNull::slice_from_raw_parts(data, slice.len()),
+            })
         }
     }
 

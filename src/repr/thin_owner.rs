@@ -66,6 +66,18 @@ impl<B: Backend> ThinOwner<B> {
         ThinBase::<B>::try_with_capacity(capacity).map(|base| Self::from_base(&base))
     }
 
+    /// Allocates a buffer and copies a non-empty `slice` into it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `slice` is empty or too large to allocate.
+    #[inline]
+    pub(crate) fn from_slice_copy(slice: &[u8]) -> Self {
+        debug_assert_ne!(slice.len(), 0);
+        let base = ThinBase::<B>::from_slice_copy(slice);
+        Self::from_base(&base)
+    }
+
     /// Rebuilds a handle from its data pointer.
     ///
     /// # Safety

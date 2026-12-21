@@ -2,6 +2,17 @@
 
 Notable changes only.
 
+## [Unreleased]
+
+### Changed
+
+- **performance**: faster construction and cleanup across the representations
+  (`HipStr`, `SmallStr`, `TinyStr`, and the other families): specialized
+  little-endian 64-bit inline copy, fixed-size medium heap copies, a single
+  exact allocation/header/copy path for heap slices, and streamlined drop and
+  unique-owner release paths. Borrowed/static constructors, clone, access and
+  equality behavior are unchanged.
+
 ## [0.10.0-alpha.6] - 2026-12-21
 
 Follow-up after 0.10.0-alpha.5: const and platform-string input constructors

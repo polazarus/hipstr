@@ -60,6 +60,26 @@ impl<Prefix> ThinHeader<Prefix> {
         Some((layout, layout.size() - Self::DATA_OFFSET))
     }
 
+    /// The allocation layout for a capacity returned by [`layout`](Self::layout).
+    ///
+    /// # Safety
+    ///
+    /// `capacity` must be a usable capacity returned by `layout`, so its
+    /// rounded size equals `DATA_OFFSET + capacity`.
+    #[inline]
+    pub(crate) const unsafe fn layout_of_capacity(capacity: usize) -> Layout {
+        debug_assert!(matches!(
+            Self::layout(capacity),
+            Some((layout, usable))
+                if usable == capacity && layout.size() == Self::DATA_OFFSET + capacity
+        ));
+        // SAFETY: the capacity came from `layout`, so the sum fits and the
+        // size is aligned; the alignment is a valid power of two
+        unsafe {
+            Layout::from_size_align_unchecked(Self::DATA_OFFSET + capacity, align_of::<Self>())
+        }
+    }
+
     /// Returns a pointer to the data, given a pointer to the header.
     #[inline]
     pub const unsafe fn data(header: NonNull<Self>) -> NonNull<u8> {

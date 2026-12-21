@@ -5,7 +5,7 @@ use core::ptr::{self, NonNull};
 
 use const_default::ConstDefault;
 
-use super::{TryReserveError, TryReserveErrorKind, unwrap_or_oom};
+use super::{TryReserveError, TryReserveErrorKind};
 use crate::backend::InitPrefix;
 pub(crate) use crate::common::header::ThinHeader as Header;
 use crate::common::tagged_pointer::TaggedPointer;
@@ -175,21 +175,57 @@ impl<P> Base<P> {
     /// allocation is not dropped elsewhere, to avoid double free or use after free.
     #[inline]
     pub(crate) unsafe fn drop_container(&mut self) {
-        if let Some(header) = self.0.as_non_null()
-            && let Some((layout, _)) = Header::<P>::layout(unsafe { header.as_ref().cap })
-        {
+        if let Some(header) = self.0.as_non_null() {
+            // SAFETY: the pointer is an allocated header, and its capacity was
+            // produced by `Header::layout`
+            let capacity = unsafe { header.as_ref().cap };
+            let layout = unsafe { Header::<P>::layout_of_capacity(capacity) };
             // SAFETY: type invariant says the pointer is valid and properly aligned, and the layout is correct
             unsafe {
                 alloc::alloc::dealloc(header.as_ptr().cast(), layout);
             }
         }
-        // ignore two cases:
-        // - the pointer is null, as it represents an empty vector with no allocated memory
-        // - the layout is invalid, as it can only occur if the capacity is corrupted, in
-        //   which case there's not much we can do anyway
-
         // reset the pointer for safety, should be removed by the compiler
         *self = Self::new();
+    }
+}
+
+/// Copies `len` bytes between fresh allocations.
+///
+/// Strings just past the inline capacity are the common heap case; fixed-size
+/// overlapping start/end copies avoid the `memcpy` call boundary there.
+///
+/// # Safety
+///
+/// `src` and `dst` are valid for `len` bytes and do not overlap.
+#[inline]
+pub(crate) const unsafe fn copy_slice(src: *const u8, dst: *mut u8, len: usize) {
+    if len > 64 {
+        // SAFETY: caller contract
+        unsafe { ptr::copy_nonoverlapping(src, dst, len) };
+    } else if len >= 32 {
+        // SAFETY: `len >= 32`; the two copies stay within `0..len` and the
+        // source/destination are distinct allocations
+        unsafe {
+            ptr::copy_nonoverlapping(src, dst, 32);
+            ptr::copy_nonoverlapping(src.add(len - 32), dst.add(len - 32), 32);
+        }
+    } else if len >= 16 {
+        // SAFETY: as above, with 16-byte copies
+        unsafe {
+            ptr::copy_nonoverlapping(src, dst, 16);
+            ptr::copy_nonoverlapping(src.add(len - 16), dst.add(len - 16), 16);
+        }
+    } else if len >= 8 {
+        // SAFETY: as above, with 8-byte copies
+        unsafe {
+            ptr::copy_nonoverlapping(src, dst, 8);
+            ptr::copy_nonoverlapping(src.add(len - 8), dst.add(len - 8), 8);
+        }
+    } else {
+        // SAFETY: caller contract; short lengths only on unusual targets or
+        // direct helper use
+        unsafe { ptr::copy_nonoverlapping(src, dst, len) };
     }
 }
 
@@ -249,7 +285,7 @@ where
 
         let old_cap = self.capacity();
         // SAFETY: the current capacity came from a valid layout
-        let old_layout = unsafe { Header::<P>::layout(old_cap).unwrap_unchecked() }.0;
+        let old_layout = unsafe { Header::<P>::layout_of_capacity(old_cap) };
         let (new_layout, new_cap) = Header::<P>::layout(new_cap)
             .ok_or(TryReserveError(TryReserveErrorKind::CapacityOverflow))?;
 
@@ -275,21 +311,35 @@ where
     }
 
     /// Copies `slice` into a new allocation (none when empty).
+    ///
+    /// # Panics
+    ///
+    /// Panics on capacity overflow; aborts on allocation failure.
     pub(crate) fn from_slice_copy(slice: &[u8]) -> Self
     where
         P: InitPrefix,
     {
-        let mut this = unwrap_or_oom(Self::try_with_capacity(slice.len()));
-        if !slice.is_empty() {
-            // SAFETY: room for `slice.len()` elements, copyable elements, and
-            // the fresh allocation cannot overlap `slice`
-            unsafe {
-                this.as_mut_ptr()
-                    .copy_from_nonoverlapping(slice.as_ptr(), slice.len());
-                this.set_len(slice.len());
-            }
+        let len = slice.len();
+        if len == 0 {
+            return Self::new();
         }
-        this
+        let Some((layout, capacity)) = Header::<P>::layout(len) else {
+            panic!("capacity overflow");
+        };
+        // SAFETY: `layout` has nonzero size and was just computed
+        let ptr = unsafe { alloc::alloc::alloc(layout) };
+        let Some(ptr) = NonNull::new(ptr) else {
+            alloc::alloc::handle_alloc_error(layout);
+        };
+        let header_ptr = ptr.cast::<Header<P>>();
+        unsafe {
+            let mut header = Header::with_capacity(capacity);
+            header.len = len;
+            header_ptr.write(header);
+            let dst = Header::<P>::data(header_ptr).as_ptr();
+            copy_slice(slice.as_ptr(), dst, len);
+        }
+        Self(header_ptr.into())
     }
 }
 

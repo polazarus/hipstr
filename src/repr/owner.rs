@@ -165,6 +165,18 @@ impl<B: Backend> Owner<B> {
         }
     }
 
+    /// The data pointer of a thin owner.
+    ///
+    /// # Safety
+    ///
+    /// The owner must be a thin owner (`HeapKind::Thin`), not a `Vec` owner.
+    #[inline]
+    pub(crate) unsafe fn thin_data(self) -> NonNull<u8> {
+        debug_assert!(matches!(self.kind(), HeapKind::Thin));
+        // SAFETY: thin header, data follows in the same allocation
+        unsafe { ThinHeader::<B::Counter>::data(self.header_ptr().cast()) }
+    }
+
     #[inline]
     pub(crate) const fn len(self) -> usize {
         self.header().len
@@ -226,8 +238,10 @@ impl<B: Backend> Owner<B> {
     /// # Safety
     ///
     /// The handle must not be used afterwards.
+    #[inline]
     pub(crate) unsafe fn release(self) {
-        if self.header().prefix.decr() == UpdateResult::Overflow {
+        let header = self.header();
+        if header.prefix.is_unique() || header.prefix.decr() == UpdateResult::Overflow {
             // SAFETY: last handle
             unsafe { self.free() }
         }
@@ -238,6 +252,7 @@ impl<B: Backend> Owner<B> {
     /// # Safety
     ///
     /// Must be the last handle, which is not used afterwards.
+    #[inline]
     unsafe fn free(self) {
         match self.kind() {
             HeapKind::Thin => {

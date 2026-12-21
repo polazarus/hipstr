@@ -50,6 +50,7 @@ unsafe impl<B: Backend> Send for Tiny<B> where B::Counter: Send + Sync {}
 unsafe impl<B: Backend> Sync for Tiny<B> where B::Counter: Send + Sync {}
 
 impl<B: Backend> Tiny<B> {
+    #[inline]
     const fn from_inline(inline: Inline) -> Self {
         Self {
             // SAFETY: same size, an inline word is tagged and non-zero
@@ -81,7 +82,8 @@ impl<B: Backend> Tiny<B> {
     #[inline]
     pub(crate) const fn inline_copy(slice: &[u8]) -> Self {
         assert!(slice.len() <= Inline::CAPACITY, "too long to be inlined");
-        Self::from_inline(Inline::from_slice_copy(slice))
+        // SAFETY: length checked above
+        Self::from_inline(unsafe { Inline::from_slice_copy_unchecked(slice) })
     }
 
     #[inline]
@@ -172,9 +174,10 @@ impl<B: Backend> Tiny<B> {
 
     /// Copies `slice` to a new heap buffer; kept out of line so that the
     /// inline path of `from_slice` stays small enough to be inlined.
+    #[cold]
     #[inline(never)]
     fn heap_from_slice(slice: &[u8]) -> Self {
-        crate::thin::unwrap_or_oom(Self::try_from_slice(slice, slice.len()))
+        Self::from_owner(ThinOwner::<B>::from_slice_copy(slice))
     }
 
     fn try_from_slice(slice: &[u8], capacity: usize) -> Result<Self, TryReserveError> {
@@ -185,10 +188,7 @@ impl<B: Backend> Tiny<B> {
         let owner = ThinOwner::<B>::try_with_capacity(capacity)?;
         // SAFETY: fresh unique owner with enough capacity
         unsafe {
-            owner
-                .data()
-                .as_ptr()
-                .copy_from_nonoverlapping(slice.as_ptr(), slice.len());
+            crate::thin::copy_slice(slice.as_ptr(), owner.data().as_ptr(), slice.len());
             owner.set_len(slice.len());
         }
         Ok(Self::from_owner(owner))
@@ -214,6 +214,7 @@ impl<B: Backend> Clone for Tiny<B> {
 }
 
 impl<B: Backend> Drop for Tiny<B> {
+    #[inline]
     fn drop(&mut self) {
         if !self.is_inline() {
             // SAFETY: this handle is dropped
@@ -291,7 +292,8 @@ unsafe impl<'a, B: Backend> ReprOps<'a> for Tiny<B> {
     #[inline]
     fn from_slice(slice: &[u8]) -> Self {
         if slice.len() <= Inline::CAPACITY {
-            Self::from_inline(Inline::from_slice_copy(slice))
+            // SAFETY: length checked above
+            Self::from_inline(unsafe { Inline::from_slice_copy_unchecked(slice) })
         } else {
             Self::heap_from_slice(slice)
         }
