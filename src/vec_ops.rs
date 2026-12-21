@@ -20,32 +20,11 @@ use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 use core::ops::RangeBounds;
 
-use crate::buf::{Buf, RawDrain};
+use crate::buf::{Buf, Compact, RawDrain};
 use crate::enc::Unconstrained;
 use crate::hip::Hip;
 use crate::hip_mut::HipMut;
 use crate::slice::range_or_panic;
-
-/// Restores the value when a compaction stops early (a panic in the
-/// predicate): the unprocessed bytes are moved next to the kept prefix.
-struct Compact<'g, B: Buf<E: Unconstrained>> {
-    buf: &'g mut B,
-    read: usize,
-    write: usize,
-    len: usize,
-}
-impl<B: Buf<E: Unconstrained>> Drop for Compact<'_, B> {
-    fn drop(&mut self) {
-        if self.read != self.write {
-            // SAFETY: no invariant
-            unsafe {
-                let bytes = self.buf.bytes_mut();
-                bytes.copy_within(self.read..self.len, self.write);
-                self.buf.truncate_bytes(self.len - (self.read - self.write));
-            }
-        }
-    }
-}
 
 impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// Creates a value of `length` bytes, the byte at index `i` being `f(i)`
@@ -1075,17 +1054,21 @@ pub(crate) mod ops {
         let len = b.bytes().len();
         debug_assert!(read <= len && write <= read);
         // unique once, before the loop (`keep` cannot reach the value)
-        let mut g = Compact {
-            buf: b,
-            read,
-            write,
-            len,
-        };
+        let mut g = core::mem::DropGuard::new(
+            Compact {
+                buf: b,
+                read,
+                write,
+                len,
+            },
+            |mut compact| compact.restore(),
+        );
+        let state = &mut *g;
         // derived from the guard's reference, after it is built: moving `b`
         // into the guard reborrows it, which would invalidate a pointer into
         // an inline value taken before
         // SAFETY: no invariant
-        let base = unsafe { g.buf.bytes_mut() }.as_mut_ptr();
+        let base = unsafe { state.buf.bytes_mut() }.as_mut_ptr();
         // Raw pointers instead of `split_at_mut` and indexing: this is the
         // loop `Vec::retain` runs, without a bounds check per byte.
         //
@@ -1095,13 +1078,13 @@ pub(crate) mod ops {
         // result is never observed again, and a kept one is written at
         // `write`.
         unsafe {
-            while g.read < len {
-                let mut byte = base.add(g.read).read();
+            while state.read < len {
+                let mut byte = base.add(state.read).read();
                 let keep = keep(&mut byte);
-                g.read += 1;
+                state.read += 1;
                 if keep {
-                    base.add(g.write).write(byte);
-                    g.write += 1;
+                    base.add(state.write).write(byte);
+                    state.write += 1;
                 }
             }
         }
@@ -1117,28 +1100,32 @@ pub(crate) mod ops {
     ) {
         let len = b.bytes().len();
         debug_assert!(write >= 1 && write <= read && read <= len);
-        let mut g = Compact {
-            buf: b,
-            read,
-            write,
-            len,
-        };
+        let mut g = core::mem::DropGuard::new(
+            Compact {
+                buf: b,
+                read,
+                write,
+                len,
+            },
+            |mut compact| compact.restore(),
+        );
+        let state = &mut *g;
         // derived from the guard's reference, after it is built: moving `b`
         // into the guard reborrows it, which would invalidate a pointer into
         // an inline value taken before
         // SAFETY: no invariant
-        let base = unsafe { g.buf.bytes_mut() }.as_mut_ptr();
+        let base = unsafe { state.buf.bytes_mut() }.as_mut_ptr();
         // SAFETY: as in `compact`, and `write >= 1` so `write - 1 < read` is
         // a kept byte: the two `&mut u8` cannot alias, and the single write
         // is at `write`, where a kept byte lands once its turn comes
         unsafe {
-            while g.read < len {
-                let mut byte = base.add(g.read).read();
-                let keep = !same_bucket(&mut byte, &mut *base.add(g.write - 1));
-                g.read += 1;
+            while state.read < len {
+                let mut byte = base.add(state.read).read();
+                let keep = !same_bucket(&mut byte, &mut *base.add(state.write - 1));
+                state.read += 1;
                 if keep {
-                    base.add(g.write).write(byte);
-                    g.write += 1;
+                    base.add(state.write).write(byte);
+                    state.write += 1;
                 }
             }
         }

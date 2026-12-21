@@ -1124,6 +1124,87 @@ mod parity {
         assert_eq!(s, "éaé b é c", "valid UTF-8, unvisited part kept");
     }
 
+    /// `RawDrain`'s drop guard removes its range while unwinding too, for
+    /// both byte and string buffers.
+    #[cfg(feature = "std")]
+    #[test]
+    fn drain_drop_on_panic_removes_range() {
+        let mut b = HipBytes::from(LONG.as_bytes());
+        let expected = [&LONG.as_bytes()[..1], &LONG.as_bytes()[10..]].concat();
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let _drain = b.drain(1..10);
+            panic!("unwind while draining bytes");
+        }));
+        assert!(r.is_err());
+        assert_eq!(b.as_slice(), expected.as_slice());
+
+        let mut s = HipStr::from(LONG);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let _drain = s.drain(..5);
+            panic!("unwind while draining str");
+        }));
+        assert!(r.is_err());
+        assert_eq!(s, &LONG[5..]);
+    }
+
+    /// `Compact`'s drop guard restores a `HipMut` buffer on a predicate panic.
+    #[cfg(feature = "std")]
+    #[test]
+    fn hip_mut_compact_panic_keeps_rest() {
+        let mut b = HipBytes::from(b"abcdef" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let mut m = b.mutate();
+            m.retain(|&x| {
+                assert!(x != b'c', "stop");
+                x != b'b'
+            });
+        }));
+        assert!(r.is_err());
+        assert_eq!(b, b"acdef" as &[u8]);
+    }
+
+    /// `RawExtractIf`'s drop guard restores a direct `Hip` buffer on a filter
+    /// panic.
+    #[cfg(feature = "std")]
+    #[test]
+    fn hip_extract_if_panic_keeps_rest() {
+        let mut b = HipBytes::from(b"abcdef" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let mut seen = 0;
+            b.extract_if(.., |x| {
+                seen += 1;
+                assert!(seen < 4, "stop");
+                *x == b'b'
+            })
+            .for_each(drop);
+        }));
+        assert!(r.is_err());
+        assert_eq!(b, b"acdef" as &[u8]);
+    }
+
+    /// `RawSplice`'s drain guard removes the replaced range when the
+    /// replacement iterator panics through a `HipMut` buffer.
+    #[cfg(feature = "std")]
+    #[test]
+    fn hip_mut_splice_panic_removes_range() {
+        let mut b = HipBytes::from(b"abcdef" as &[u8]);
+        let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let mut m = b.mutate();
+            drop(
+                m.splice(
+                    1..4,
+                    [b'x']
+                        .into_iter()
+                        .chain(core::iter::from_fn(|| -> Option<u8> {
+                            panic!("replacement")
+                        })),
+                ),
+            );
+        }));
+        assert!(r.is_err());
+        assert_eq!(b, b"aef" as &[u8]);
+    }
+
     #[test]
     fn leaked_iterators_leave_the_value_unchanged() {
         let mut b = HipBytes::from(LONG.as_bytes());

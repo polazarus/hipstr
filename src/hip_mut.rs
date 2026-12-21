@@ -97,24 +97,6 @@ pub struct HipMut<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> {
     marker: PhantomData<(&'h mut Hip<E, R>, &'a ())>,
 }
 
-/// Restores a guard whose `with_hip` closure unwound before [`sync`] relinked
-/// it ([`HipMut::sync`]).
-struct SyncGuard<'g, 'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> {
-    guard: &'g mut HipMut<'h, 'a, E, R>,
-}
-
-impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Drop for SyncGuard<'_, '_, 'a, E, R> {
-    fn drop(&mut self) {
-        // SAFETY: the guarded value is still alive and its representation has
-        // the real length (set before the closure ran); restoring it keeps
-        // the guard valid after unwinding.
-        unsafe {
-            let hip = &mut *self.guard.hip.as_ptr();
-            self.guard.relink(hip);
-        }
-    }
-}
-
 // SAFETY: like `&'h mut Hip<E, R>`
 unsafe impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Send for HipMut<'_, 'a, E, R> where
     Hip<E, R>: Send
@@ -255,15 +237,23 @@ impl<'h, 'a, E: Encoding, R: crate::repr::ReprOps<'a>> HipMut<'h, 'a, E, R> {
         // SAFETY: valid and exclusively ours; unique, `len` initialized
         // elements
         unsafe { (*hip_ptr).repr_mut().set_len(len) };
-        let restore = SyncGuard { guard: self };
+        let mut restore = core::mem::DropGuard::new(self, |guard: &mut Self| {
+            // SAFETY: the guarded value is still alive and its representation
+            // has the real length (set before `f` ran); restoring it keeps the
+            // guard valid on unwinding.
+            unsafe {
+                let hip = &mut *guard.hip.as_ptr();
+                guard.relink(hip);
+            }
+        });
         // SAFETY: valid and exclusively ours for the duration of `f`; the
         // representation holds its real length and `E`'s invariant holds.
         let hip = unsafe { &mut *hip_ptr };
         let result = f(hip);
         // SAFETY: `hip` still holds the real length and is unique after
-        // `relink`; the guard is armed until it is forgotten below.
-        unsafe { restore.guard.relink(hip) };
-        core::mem::forget(restore);
+        // `relink`; dismiss the guard without running the closure.
+        unsafe { restore.relink(hip) };
+        let _ = core::mem::DropGuard::dismiss(restore);
         result
     }
 

@@ -137,24 +137,13 @@ impl<B: Backend> Tiny<B> {
     /// back while unwinding, so the word never points to a moved buffer).
     #[inline]
     fn with_owner<T>(&mut self, f: impl FnOnce(&mut ThinOwner<B>) -> T) -> T {
-        /// Stores the handle back into the word when dropped.
-        struct StoreBack<'t, B: Backend> {
-            tiny: &'t mut Tiny<B>,
-            owner: ThinOwner<B>,
-        }
-
-        impl<B: Backend> Drop for StoreBack<'_, B> {
-            fn drop(&mut self) {
-                // the word only: the old value is not dropped (same buffer)
-                self.tiny.word = core::mem::ManuallyDrop::new(Tiny::from_owner(self.owner)).word;
-            }
-        }
-
-        let mut guard = StoreBack {
-            owner: self.owner(),
-            tiny: self,
-        };
-        f(&mut guard.owner)
+        let owner = self.owner();
+        let mut guard = core::mem::DropGuard::new((self, owner), |(tiny, owner)| {
+            // the word only: the old value is not dropped (same buffer)
+            tiny.word = core::mem::ManuallyDrop::new(Self::from_owner(owner)).word;
+        });
+        let (_, owner) = &mut *guard;
+        f(owner)
     }
 
     #[inline]

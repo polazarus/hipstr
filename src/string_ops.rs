@@ -346,7 +346,7 @@ str_drain! { owner: "HipMut", lifetimes: ['g, 'h], buf: HipMut<'h, 'a, Str, R>, 
 pub(crate) mod ops {
     use core::ops::{Range, RangeBounds};
 
-    use crate::buf::Buf;
+    use crate::buf::{Buf, Compact};
     use crate::enc::Str;
     use crate::slice::range_or_panic;
 
@@ -405,53 +405,38 @@ pub(crate) mod ops {
     }
 
     pub(crate) fn retain<B: Buf<E = Str>>(b: &mut B, mut f: impl FnMut(char) -> bool) {
-        struct Guard<'g, B: Buf<E = Str>> {
-            buf: &'g mut B,
-            read: usize,
-            write: usize,
-            len: usize,
-        }
-        impl<B: Buf<E = Str>> Drop for Guard<'_, B> {
-            fn drop(&mut self) {
-                // SAFETY: `[0, write)` holds whole kept characters and
-                // `[read, len)` the unvisited ones: moving them together
-                // restores valid UTF-8
-                unsafe {
-                    let bytes = self.buf.bytes_mut();
-                    bytes.copy_within(self.read..self.len, self.write);
-                    self.buf.truncate_bytes(self.len - (self.read - self.write));
-                }
-            }
-        }
-
         // first rejected character, without touching the storage (a borrowed
         // or shared `Hip` stays so when every character is kept)
         let Some((first, ch)) = b.inner().char_indices().find(|&(_, c)| !f(c)) else {
             return;
         };
         let len = b.bytes().len();
-        let mut g = Guard {
-            buf: b,
-            read: first + ch.len_utf8(),
-            write: first,
-            len,
-        };
+        let mut g = core::mem::DropGuard::new(
+            Compact {
+                buf: b,
+                read: first + ch.len_utf8(),
+                write: first,
+                len,
+            },
+            |mut compact| compact.restore(),
+        );
+        let state = &mut *g;
         // unique once, before the loop (`f` cannot reach the value); derived
         // from the guard's reference, after it is built (moving `b` into the
         // guard reborrows it, invalidating a pointer into an inline value)
         // SAFETY: the guard restores the invariant, even on panic
-        let base = unsafe { g.buf.bytes_mut() }.as_mut_ptr();
+        let base = unsafe { state.buf.bytes_mut() }.as_mut_ptr();
         // SAFETY: `len` bytes at `base`, unique; `write <= read <= len`
         let bytes = unsafe { core::slice::from_raw_parts_mut(base, len) };
-        while g.read < len {
+        while state.read < len {
             // ASCII is the common case: the byte is the character, no `Chars`
             // iterator to build and no UTF-8 decoding
-            let byte = bytes[g.read];
+            let byte = bytes[state.read];
             let (ch, n) = if byte < 0x80 {
                 (char::from(byte), 1)
             } else {
                 // SAFETY: `read` is at a char boundary of the original string
-                let rest = unsafe { core::str::from_utf8_unchecked(&bytes[g.read..]) };
+                let rest = unsafe { core::str::from_utf8_unchecked(&bytes[state.read..]) };
                 // a non-empty string starting on a char boundary has a
                 // first character
                 let ch = rest.chars().next().unwrap_or_default();
@@ -459,10 +444,10 @@ pub(crate) mod ops {
             };
             let keep = f(ch);
             if keep {
-                bytes.copy_within(g.read..g.read + n, g.write);
-                g.write += n;
+                bytes.copy_within(state.read..state.read + n, state.write);
+                state.write += n;
             }
-            g.read += n;
+            state.read += n;
         }
     }
 

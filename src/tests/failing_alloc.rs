@@ -58,8 +58,10 @@ impl Drop for Armed {
 /// Makes the next allocation of the current thread fail, waiting for any
 /// other test using the failing allocator to finish.
 pub fn arm() -> Armed {
-    // a test panicking while armed poisons it, harmlessly: its guard turned
-    // the allocator off while unwinding
+    // If a test panics while armed, the default panic hook may try to allocate
+    // before unwinding reaches the guard; consume the failure or disarm first
+    // when deliberately panicking. The guard itself still turns the allocator
+    // off while unwinding.
     let lock = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let token = token();
     FAIL_NEXT.store(token, Ordering::SeqCst);
@@ -156,6 +158,24 @@ mod tests {
         let (r, consumed) = failing(|| v.try_reserve(100));
         assert!(r.is_err() && consumed);
         assert_eq!(v, [1], "the old block is kept");
+    }
+
+    /// A panic while armed still drops `Armed`: the allocator is disarmed and
+    /// the mutex is released (unpoisoned).
+    #[test]
+    fn armed_disarms_on_panic() {
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let armed = arm();
+            // Consume the failure before panicking so the panic hook itself
+            // does not hit the failing allocator.
+            assert!(Vec::<u8>::new().try_reserve(10).is_err());
+            assert!(armed.consumed());
+            panic!("panicking while armed");
+        }));
+        assert!(r.is_err());
+        assert_eq!(FAIL_NEXT.load(Ordering::SeqCst), 0);
+        let (r, consumed) = failing(|| Vec::<u8>::new().try_reserve(10));
+        assert!(r.is_err() && consumed);
     }
 
     #[test]

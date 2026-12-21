@@ -230,6 +230,34 @@ unsafe impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Buf for HipMut<'_, 'a,
     }
 }
 
+/// Compaction state for `retain`/`dedup`/`str::retain`: restores the value if
+/// the predicate panics by moving the unprocessed bytes next to the kept
+/// prefix. Callers arm it with [`core::mem::DropGuard`].
+#[cfg(any(feature = "bytes", feature = "bstr", feature = "str"))]
+pub(crate) struct Compact<'g, B: Buf> {
+    pub(crate) buf: &'g mut B,
+    pub(crate) read: usize,
+    pub(crate) write: usize,
+    pub(crate) len: usize,
+}
+
+#[cfg(any(feature = "bytes", feature = "bstr", feature = "str"))]
+impl<B: Buf> Compact<'_, B> {
+    /// Finishes compaction: moves the unprocessed bytes next to the kept
+    /// prefix and truncates to the kept length.
+    pub(crate) fn restore(&mut self) {
+        if self.read != self.write {
+            // SAFETY: callers preserve `B::E`'s invariant while compacting
+            // (`bytes_mut`/`truncate_bytes` contracts).
+            unsafe {
+                let bytes = self.buf.bytes_mut();
+                bytes.copy_within(self.read..self.len, self.write);
+                self.buf.truncate_bytes(self.len - (self.read - self.write));
+            }
+        }
+    }
+}
+
 /// The draining core, once for [`Hip`] and [`HipMut`]: yields the bytes of
 /// `range` and removes them on drop.
 #[cfg(any(feature = "bytes", feature = "bstr", feature = "str"))]

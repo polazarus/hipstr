@@ -17,6 +17,10 @@ Notable changes only.
 
 ### Changed
 
+- internal cleanup guards use `core::mem::DropGuard` where it is equivalent
+  (`HipMut::sync`, `Tiny::with_owner`, and compaction in `retain`/`dedup` and
+  `str::retain`, now sharing one guard implementation); regression tests pin
+  the panic/unwind and drop paths.
 - CI now runs `clippy -D warnings` as a blocking gate for releases (still
   advisory SARIF on ordinary pushes), enables strict Miri provenance, generates
   an ephemeral lockfile for weekly `cargo audit`, runs the no-`hip`
