@@ -1,2 +1,0 @@
-allow-branch = ["main", "release-*"]
-tag-name = "{{version}}"
