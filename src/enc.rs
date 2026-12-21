@@ -13,7 +13,7 @@
 //! | [`Path`] | [`path`][crate::path] | `Path` | `PathBuf` | none |
 //!
 //! The marker is the `E` of [`Hip<E, R>`](crate::Hip) and
-//! [`Inline<E, N>`](crate::Inline): naming one is how generic code spans
+//! [`Inline<E, N>`](crate::inline::Inline): naming one is how generic code spans
 //! families. Conversions between families, representations and backends are
 //! in the [`convert`](crate::convert) module.
 //!

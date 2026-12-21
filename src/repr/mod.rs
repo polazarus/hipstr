@@ -1,4 +1,4 @@
-//! The three representations, behind one [`Repr`] trait.
+//! The three representations, behind the crate-internal [`Repr`] trait.
 //!
 //! | Repr      | Size    | Inline (`u8`, 64-bit) | Borrowed | Heap       | Slicing |
 //! |-----------|---------|-----------------------|----------|------------|---------|
@@ -147,29 +147,15 @@ mod owned_contract {
 ///
 /// The representation operations are crate-internal: public code names
 /// representations and uses them through [`Hip`](crate::Hip), not through
-/// these methods. A bound `R: Repr<'a>` only proves that `R` names a
-/// representation; because the operations live behind `ReprOps`, generic code
-/// bounded only by `R: Repr<'a>` can name [`Hip<E, R>`](crate::Hip) but cannot
-/// call its methods. Write generic code over the family encoding (and backend)
+/// these methods. Write generic code over the family encoding (and backend)
 /// with a concrete representation such as `Wide<'a, B>`, `Small<'a, B>` or
-/// `Tiny<B>`.
-///
-/// ```compile_fail
-/// use hipstr::{Arc, Repr, Wide};
-/// let _ = <Wide<'static, Arc> as Repr>::from_slice(b"abc");
-/// ```
+/// `Tiny<B>`. The trait itself is crate-internal too (not re-exported at the
+/// crate root).
 ///
 /// ```compile_fail
 /// use hipstr::{Arc, Wide};
 /// let mut w: Wide<'static, Arc> = Default::default();
 /// w.push(1);
-/// ```
-///
-/// ```compile_fail
-/// use hipstr::Repr;
-/// fn push<R: Repr>(r: &mut R) {
-///     r.push(1);
-/// }
 /// ```
 pub unsafe trait Repr<'a>: Clone + Sized + sealed::Sealed {
     /// Size in words.
