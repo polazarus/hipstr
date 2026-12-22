@@ -232,3 +232,118 @@ fn classify_matches_from_utf8() {
     assert_eq!(first(&[0xED, 0xA0, b'x']), Edge::Unknown);
     assert_eq!(last(&[b'x', 0xA0, 0x80]), Edge::Unknown);
 }
+
+/// The three paths applied to real values, with an artificial std join that
+/// marks the windows (`<head|tail>`). On Unix, where any bytes are an OS
+/// string: std's WTF-8 never reaches the std path.
+#[cfg(all(unix, feature = "hip", feature = "small"))]
+mod apply {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    use super::*;
+    use crate::inline::InlineOsStr;
+
+    fn mark(head: &[u8], tail: &[u8]) -> Vec<u8> {
+        [&b"<"[..], head, b"|", tail, b">"].concat()
+    }
+
+    fn unreachable_join(_: &[u8], _: &[u8]) -> Vec<u8> {
+        unreachable!("not a std case")
+    }
+
+    /// `(head, tail, expected)`, and whether std joins.
+    type Case = (Vec<u8>, Vec<u8>, Vec<u8>, bool);
+
+    fn cases() -> [Case; 3] {
+        let (split_hi, split_lo) = (&GRIN[..3], &GRIN[1..]);
+        [
+            (b"ab".to_vec(), b"cd".to_vec(), b"abcd".to_vec(), false),
+            (
+                [&b"a"[..], &HI].concat(),
+                [&LO[..], b"b"].concat(),
+                [&b"a"[..], &GRIN, b"b"].concat(),
+                false,
+            ),
+            (
+                ["ab日".as_bytes(), &HI, split_hi].concat(),
+                [split_lo, &LO, "é!".as_bytes()].concat(),
+                [
+                    "ab日<".as_bytes(),
+                    &HI,
+                    split_hi,
+                    b"|",
+                    split_lo,
+                    &LO,
+                    b">",
+                    "é!".as_bytes(),
+                ]
+                .concat(),
+                true,
+            ),
+        ]
+    }
+
+    #[test]
+    fn buffers() {
+        for (head, tail, expected, std) in cases() {
+            let join = if std { mark } else { unreachable_join };
+            let head = OsStr::from_bytes(&head);
+
+            let mut hip = crate::HipOsStr::from(head);
+            // SAFETY: any bytes are an OS string on Unix
+            unsafe { push(&mut hip, &tail, join) };
+            assert_eq!(hip.as_encoded_bytes(), expected);
+
+            let mut small = crate::SmallOsStr::from(head);
+            // SAFETY: same
+            unsafe { push(&mut small, &tail, join) };
+            assert_eq!(small.as_encoded_bytes(), expected);
+
+            let mut guarded = crate::HipOsStr::from(head);
+            {
+                let mut guard = guarded.mutate();
+                // SAFETY: same
+                unsafe { push(&mut guard, &tail, join) };
+            }
+            assert_eq!(guarded.as_encoded_bytes(), expected);
+
+            let mut inline = InlineOsStr::<32>::try_from_inner(head).unwrap();
+            // SAFETY: same
+            unsafe { try_push_inline(&mut inline, &tail, join) }.unwrap();
+            assert_eq!(inline.as_encoded_bytes(), expected);
+        }
+    }
+
+    /// The inline capacity is checked on the result, after the pair or the
+    /// std join: exactly enough fits, one byte less leaves it unchanged.
+    #[test]
+    fn inline_capacity() {
+        let [
+            _,
+            (pair_head, pair_tail, pair, _),
+            (std_head, std_tail, joined, _),
+        ] = cases();
+        assert_eq!((pair.len(), joined.len()), (6, 23));
+
+        let mut fits = InlineOsStr::<6>::try_from_inner(OsStr::from_bytes(&pair_head)).unwrap();
+        // SAFETY: any bytes are an OS string on Unix
+        unsafe { try_push_inline(&mut fits, &pair_tail, unreachable_join) }.unwrap();
+        assert_eq!(fits.as_encoded_bytes(), pair);
+        let mut full = InlineOsStr::<5>::try_from_inner(OsStr::from_bytes(&pair_head)).unwrap();
+        // SAFETY: same
+        let pushed = unsafe { try_push_inline(&mut full, &pair_tail, unreachable_join) };
+        assert_eq!(pushed, Err(CapacityError));
+        assert_eq!(full.as_encoded_bytes(), pair_head);
+
+        let mut fits = InlineOsStr::<23>::try_from_inner(OsStr::from_bytes(&std_head)).unwrap();
+        // SAFETY: same
+        unsafe { try_push_inline(&mut fits, &std_tail, mark) }.unwrap();
+        assert_eq!(fits.as_encoded_bytes(), joined);
+        let mut full = InlineOsStr::<22>::try_from_inner(OsStr::from_bytes(&std_head)).unwrap();
+        // SAFETY: same
+        let pushed = unsafe { try_push_inline(&mut full, &std_tail, mark) };
+        assert_eq!(pushed, Err(CapacityError));
+        assert_eq!(full.as_encoded_bytes(), std_head);
+    }
+}

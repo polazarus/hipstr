@@ -1,9 +1,14 @@
-# OS strings on Windows
+# OS strings on Windows (and UEFI)
 
 hipstr's OS-string families (`HipOsStr`, `HipPath` and their small and tiny
 variants) store the bytes of `OsStr::as_encoded_bytes`. This page explains how
 hipstr builds and joins them on Windows while staying within std's documented
 contract, and where it relies on std's actual encoding, WTF-8.
+
+std also uses WTF-8 on UEFI (its `sys::os_str` selects it for
+`any(target_os = "windows", target_os = "uefi")`), so everything here
+applies there too: the joiner is compiled for the same two targets, and CI
+checks the UEFI build. The Windows tests below do not run on UEFI.
 
 The [std documentation][ffi] is the only contract: [The Rust
 Reference][reference] covers the language, not library types such as `OsStr`.
@@ -90,6 +95,12 @@ truncates where `Path::parent` ends.
   classification agrees with `core::str::from_utf8` on every sequence of up
   to three bytes; split halves and malformed edges go to std, with windows
   that stop at the nearest valid UTF-8 characters.
+- **The std path, artificially** (Unix, where any bytes are an OS string):
+  `push` on `HipOsStr`, `SmallOsStr`, the `HipMut` guard and
+  `InlineOsStr::try_push`, with a join that marks the windows, puts std's
+  result at the right place, and the inline capacity is checked on the
+  result. std's WTF-8 never takes that path, so it cannot be tested against
+  std itself.
 
 ## References
 

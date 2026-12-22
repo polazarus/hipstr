@@ -11,6 +11,7 @@ Guidance for coding agents working in this repository (`hipstr`, Rust crate).
   - `cargo test --no-default-features --features str,small --test feature_replace`
   - `cargo check --no-default-features --lib`
   - `cargo check --target thumbv6m-none-eabi --no-default-features --features bytes,str,cstr,bstr,small,hip,tiny`
+  - `cargo +nightly clippy -Zbuild-std=std,panic_abort --target x86_64-unknown-uefi --lib --no-default-features --features std,hip,small,tiny,bytes,str,cstr,bstr,osstr,path -- -D warnings` (UEFI: WTF-8 OS strings, as on Windows; no prebuilt std)
   - `cargo check --target wasm32-unknown-unknown --all-features`
 - Formatting and linting:
   - `cargo fmt --all --check`

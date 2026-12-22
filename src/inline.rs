@@ -1276,67 +1276,23 @@ impl<const N: usize> Inline<enc::OsStr, N> {
     /// # Errors
     ///
     /// Returns an error, leaving the value unchanged, if it does not fit.
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "the `expect` on Windows cannot fail: the capacity is checked first"
-    )]
     pub fn try_push(&mut self, s: impl AsRef<std::ffi::OsStr>) -> Result<(), CapacityError> {
         let addition = s.as_ref().as_encoded_bytes();
-        let len = self.len();
-        // Windows: as `HipOsStr::push` (see the `windows` page, "Joining two
-        // OS strings")
-        #[cfg(windows)]
-        match crate::os_string::wtf8::junction(self.as_encoded_bytes(), addition) {
-            crate::os_string::wtf8::Junction::Concat => {}
-            crate::os_string::wtf8::Junction::Pair(c) => {
-                // the pair shrinks from six bytes to four
-                if len + addition.len() - 2 > Self::capacity() {
-                    return Err(CapacityError);
-                }
-                // SAFETY: the two WTF-8 surrogates, whole three-byte
-                // sequences, are replaced by their UTF-8 character
-                unsafe {
-                    self.truncate_bytes(len - 3);
-                    self.try_insert_bytes(len - 3, &c)
-                        .expect("capacity checked");
-                    self.try_insert_bytes(len + 1, &addition[3..])
-                        .expect("capacity checked");
-                }
-                return Ok(());
-            }
-            crate::os_string::wtf8::Junction::Std {
-                head_start,
-                tail_end,
-            } => {
-                use std::ffi::OsStr;
-                // SAFETY: windows cut next to a valid UTF-8 character or at
-                // an end, which std allows
-                let mut joined = unsafe {
-                    OsStr::from_encoded_bytes_unchecked(&self.as_encoded_bytes()[head_start..])
-                }
-                .to_os_string();
-                // SAFETY: same
-                joined.push(unsafe { OsStr::from_encoded_bytes_unchecked(&addition[..tail_end]) });
-                let joined = joined.as_encoded_bytes();
-                let rest = &addition[tail_end..];
-                if head_start + joined.len() + rest.len() > Self::capacity() {
-                    return Err(CapacityError);
-                }
-                // SAFETY: std's own join of the windows, between the rest of
-                // both, cut next to valid UTF-8 characters
-                unsafe {
-                    self.truncate_bytes(head_start);
-                    self.try_insert_bytes(head_start, joined)
-                        .expect("capacity checked");
-                    self.try_insert_bytes(head_start + joined.len(), rest)
-                        .expect("capacity checked");
-                }
-                return Ok(());
-            }
-        }
-        // SAFETY: concatenated OS strings (on Windows, the concatenation is
-        // well-formed: `Junction::Concat`)
-        unsafe { self.try_insert_bytes(len, addition) }
+        // Windows and UEFI: as `HipOsStr::push` (see the `windows` page,
+        // "Joining two OS strings")
+        #[cfg(any(windows, target_os = "uefi"))]
+        // SAFETY: the bytes of an OS string, and std's own join
+        let pushed = unsafe {
+            crate::os_string::wtf8::try_push_inline(
+                self,
+                addition,
+                crate::os_string::wtf8::std_join,
+            )
+        };
+        // SAFETY: any bytes are an OS string here
+        #[cfg(not(any(windows, target_os = "uefi")))]
+        let pushed = unsafe { self.try_insert_bytes(self.len(), addition) };
+        pushed
     }
 }
 

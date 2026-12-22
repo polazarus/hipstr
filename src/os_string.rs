@@ -75,8 +75,9 @@ pub mod windows {
     #![doc = include_str!("../windows_osstr.md")]
 }
 
-/// Joining OS strings on Windows; compiled for tests on every platform.
-#[cfg(any(windows, test))]
+/// Joining OS strings where std encodes them in WTF-8 (Windows and UEFI, as
+/// std's `sys::os_str` selects); compiled for tests on every platform.
+#[cfg(any(windows, target_os = "uefi", test))]
 pub(crate) mod wtf8;
 
 super::generic_aliases!(
@@ -653,48 +654,19 @@ pub(crate) mod ops {
 
     /// Appends an OS string (see `OsString::push`).
     pub(crate) fn push<B: Buf<E = enc::OsStr>>(b: &mut B, addition: &OsStr) {
-        // Windows: a high surrogate at the end and a low one at the start
-        // join into one scalar, as `OsString::push` does (see the `windows`
-        // page, "Joining two OS strings")
-        #[cfg(windows)]
-        match super::wtf8::junction(b.bytes(), addition.as_encoded_bytes()) {
-            super::wtf8::Junction::Concat => {}
-            super::wtf8::Junction::Pair(c) => {
-                let len = b.bytes().len();
-                // SAFETY: the two WTF-8 surrogates, whole three-byte
-                // sequences, are replaced by their UTF-8 character
-                unsafe {
-                    b.truncate_bytes(len - 3);
-                    b.push_bytes(&c);
-                    b.push_bytes(&addition.as_encoded_bytes()[3..]);
-                }
-                return;
-            }
-            super::wtf8::Junction::Std {
-                head_start,
-                tail_end,
-            } => {
-                let tail = addition.as_encoded_bytes();
-                // SAFETY: windows cut next to a valid UTF-8 character or at
-                // an end, which std allows
-                let mut joined =
-                    unsafe { OsStr::from_encoded_bytes_unchecked(&b.bytes()[head_start..]) }
-                        .to_os_string();
-                // SAFETY: same
-                joined.push(unsafe { OsStr::from_encoded_bytes_unchecked(&tail[..tail_end]) });
-                // SAFETY: std's own join of the windows, between the rest of
-                // both, cut next to valid UTF-8 characters
-                unsafe {
-                    b.truncate_bytes(head_start);
-                    b.push_bytes(joined.as_encoded_bytes());
-                    b.push_bytes(&tail[tail_end..]);
-                }
-                return;
-            }
+        // Windows and UEFI: a high surrogate at the end and a low one at the
+        // start join into one character, as `OsString::push` does (see the
+        // `windows` page, "Joining two OS strings")
+        #[cfg(any(windows, target_os = "uefi"))]
+        // SAFETY: the bytes of an OS string, and std's own join
+        unsafe {
+            super::wtf8::push(b, addition.as_encoded_bytes(), super::wtf8::std_join);
         }
-        // SAFETY: on Unix-like platforms any bytes; on Windows, the
-        // concatenation is well-formed (`Junction::Concat`)
-        unsafe { b.push_bytes(addition.as_encoded_bytes()) }
+        // SAFETY: any bytes are an OS string here
+        #[cfg(not(any(windows, target_os = "uefi")))]
+        unsafe {
+            b.push_bytes(addition.as_encoded_bytes());
+        }
     }
 }
 
