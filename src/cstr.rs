@@ -19,9 +19,14 @@
 //! assert!(HipCStr::try_from("nul\0inside").is_err());
 //! ```
 //!
+
 #![doc = cstr_hip!()]
 #![doc = cstr_small!()]
 #![doc = cstr_tiny!()]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use alloc::ffi::{CString, NulError};
 use alloc::string::String;

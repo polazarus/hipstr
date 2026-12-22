@@ -39,10 +39,16 @@
 //! assert_eq!(file, Path::new("/tmp/report.txt"));
 //! ```
 //!
+
 #![doc = path_hip!()]
 #![doc = path_small!()]
 #![doc = path_tiny!()]
 #![doc = hip_path!("crate::HipPath")]
+#![allow(
+    clippy::redundant_pub_crate,
+    private_bounds,
+    reason = "crate-internal items are `pub(crate)`; the operations are behind crate-private traits"
+)]
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;

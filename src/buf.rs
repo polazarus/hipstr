@@ -5,6 +5,11 @@
 //! The trait is crate-private: the public methods are inherent, and only
 //! crate-private functions name it.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 use core::ops::Range;
 
 use crate::enc::Encoding;
@@ -94,9 +99,9 @@ pub(crate) unsafe trait Buf {
         if start == end && with.is_empty() {
             return;
         }
-        // SAFETY (all blocks): precondition; the bytes in between are only
-        // observed once the whole replacement is written
         if end == len {
+            // SAFETY: precondition; the bytes in between are only observed
+            // once the whole replacement is written
             unsafe {
                 self.truncate_bytes(start);
                 self.push_bytes(with);
@@ -106,11 +111,16 @@ pub(crate) unsafe trait Buf {
         let new_len = len - (end - start) + with.len();
         if new_len > len {
             // fill first, so that every byte up to `new_len` is initialized
+            // SAFETY: the zeroes are overwritten before the value is observed
             unsafe { self.resize_bytes(new_len, 0) };
         }
+        // SAFETY: precondition: once the tail is moved and the replacement
+        // written, the bytes are valid for `E`
         let bytes = unsafe { self.bytes_mut() };
         bytes.copy_within(end..len, start + with.len());
         bytes[start..start + with.len()].copy_from_slice(with);
+        // SAFETY: `new_len` is at most the length (grown above if needed),
+        // and the first `new_len` bytes are the result
         unsafe { self.truncate_bytes(new_len) };
     }
 }

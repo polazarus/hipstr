@@ -18,6 +18,12 @@
 //! - mutation goes through [`ReprOps::try_reserve`], which makes the value
 //!   uniquely owned (copy-on-write) before handing out raw access.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    private_bounds,
+    reason = "crate-internal items are `pub(crate)`; the operations are behind crate-private traits"
+)]
+
 use alloc::vec::Vec;
 
 use crate::thin::TryReserveError;

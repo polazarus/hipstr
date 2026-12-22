@@ -42,7 +42,6 @@ const _: () = {
     assert!(Header::<B>::DATA_OFFSET.is_multiple_of(align_of::<Header<B>>()));
 };
 
-#[allow(clippy::len_without_is_empty, reason = "a handle, never empty")]
 impl<B: Backend> ThinOwner<B> {
     /// Wraps an allocated thin buffer.
     pub(crate) const fn from_base(base: &ThinBase<B>) -> Self {

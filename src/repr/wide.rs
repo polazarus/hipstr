@@ -371,8 +371,8 @@ unsafe impl<'a, B: Backend> ReprOps<'a> for Wide<'a, B> {
                 Owner::from_thin(crate::thin::Base(view.base.0)),
                 view_ptr(view),
             ),
-            // SAFETY: the view lies within the vector's buffer
             Parts::Vec(view) if len > Inline::CAPACITY => {
+                // SAFETY: the view lies within the vector's buffer
                 (view.owner, unsafe { view.owner.data().add(view.start) })
             }
             // inline, or a short heap view: copied inline (normalized), the

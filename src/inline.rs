@@ -707,8 +707,8 @@ impl<E: Unconstrained, const N: usize> Inline<E, N> {
     #[track_caller]
     pub const fn insert(&mut self, index: usize, byte: u8) {
         assert!(index <= self.len(), "insertion index out of bounds");
-        // SAFETY: no invariant, checked index
         assert!(
+            // SAFETY: no invariant, checked index
             unsafe { self.try_insert_bytes(index, &[byte]) }.is_ok(),
             "insufficient capacity"
         );
@@ -1276,6 +1276,10 @@ impl<const N: usize> Inline<enc::OsStr, N> {
     /// # Errors
     ///
     /// Returns an error, leaving the value unchanged, if it does not fit.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the `expect` on Windows cannot fail: the capacity is checked first"
+    )]
     pub fn try_push(&mut self, s: impl AsRef<std::ffi::OsStr>) -> Result<(), CapacityError> {
         let addition = s.as_ref().as_encoded_bytes();
         let len = self.len();
@@ -1456,7 +1460,6 @@ mod tests {
     /// The `const` API again at run time (coverage does not see `const`
     /// evaluation), with the traits.
     #[test]
-    #[allow(clippy::clone_on_copy, reason = "tests `Clone`")]
     #[expect(clippy::redundant_comparisons, reason = "both directions are asserted")]
     fn runtime_api() {
         let mut b = InlineBytes::<6>::default();

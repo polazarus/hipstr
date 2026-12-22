@@ -1,5 +1,10 @@
 //! Atomic (thread-safe) reference counting backend.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 #[cfg(not(all(loom, feature = "loom")))]
 use core::sync::atomic::{AtomicUsize, Ordering, fence};
 
@@ -14,6 +19,9 @@ use super::{CounterOps, UpdateResult};
 #[repr(transparent)]
 pub(crate) struct AtomicCount(pub(crate) AtomicUsize);
 
+// SAFETY: the `std::sync::Arc` protocol: relaxed increments, release
+// decrements with an acquire fence on the last one, and an acquire fence
+// before reporting uniqueness
 unsafe impl CounterOps for AtomicCount {
     #[inline]
     fn decr(&self) -> UpdateResult {
@@ -61,6 +69,5 @@ impl super::InitPrefix for AtomicCount {
 
 #[cfg(not(all(loom, feature = "loom")))]
 impl ConstDefault for AtomicCount {
-    #[allow(clippy::declare_interior_mutable_const)]
     const DEFAULT: Self = Self(AtomicUsize::new(0));
 }

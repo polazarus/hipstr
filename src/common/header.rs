@@ -83,6 +83,8 @@ impl<Prefix> ThinHeader<Prefix> {
     /// Returns a pointer to the data, given a pointer to the header.
     #[inline]
     pub const unsafe fn data(header: NonNull<Self>) -> NonNull<u8> {
+        // SAFETY: `header` points to an allocated header (caller contract),
+        // and the data follows it at `DATA_OFFSET` in the same allocation
         unsafe { header.byte_add(Self::DATA_OFFSET).cast() }
     }
 }

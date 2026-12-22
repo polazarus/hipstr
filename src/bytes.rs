@@ -44,10 +44,15 @@
 //! assert_eq!(bytes, b"a header that does not fit inline and a body");
 //! ```
 //!
+
 #![doc = bytes_hip!()]
 #![doc = bytes_small!()]
 #![doc = bytes_tiny!()]
 #![doc = hip_bytes!("crate::HipBytes")]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use alloc::vec::Vec;
 

@@ -197,10 +197,6 @@ mod tests {
         let step = AtomicU8::new(0);
         std::thread::scope(|scope| {
             scope.spawn(|| {
-                #[allow(
-                    clippy::significant_drop_tightening,
-                    reason = "armed while the main thread allocates"
-                )]
                 let armed = arm();
                 step.store(1, Ordering::SeqCst);
                 wait_for(&step, 2, "main thread allocation check");

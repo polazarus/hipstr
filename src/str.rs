@@ -41,6 +41,7 @@
 //! assert_eq!(tail.as_ptr(), text.as_ptr().wrapping_add(4));
 //! ```
 //!
+
 #![doc = str_hip!()]
 #![doc = str_small!()]
 #![doc = str_tiny!()]
@@ -50,6 +51,10 @@
 #![doc = double_ended_pattern!()]
 #![doc = hip_convert!()]
 #![doc = hip_try_convert!()]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use alloc::borrow::Cow;
 use alloc::string::String;
@@ -296,10 +301,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<Str, R> {
     }
 
     #[inline]
-    #[allow(
-        clippy::wrong_self_convention,
-        reason = "same name as on the current types"
-    )]
     /// Extracts a mutable string slice of the entire `HipStr` changing the
     /// representation (and thus _potentially reallocating_) if the current
     /// representation cannot be mutated.

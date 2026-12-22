@@ -45,9 +45,14 @@
 //! assert_send_sync::<hipstr::str::HipStr<'static, Unique>>();
 //! ```
 //!
+
 #![doc = hip_str!()]
 #![doc = hip_convert!()]
 #![doc = str_hip!("str::HipStr")]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use core::marker::PhantomData;
 
@@ -221,4 +226,6 @@ pub(crate) unsafe trait CounterOps {
     fn is_unique(&self) -> bool;
 }
 
+// SAFETY: `Counter` adds no requirement to `CounterOps`, which is unsafe to
+// implement itself
 unsafe impl<T: CounterOps + InitPrefix + 'static> Counter for T {}

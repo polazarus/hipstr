@@ -5,6 +5,12 @@
 //! Mutating methods copy borrowed or shared values first (copy-on-write);
 //! `retain` keeps them as they are when every character is kept.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    private_bounds,
+    reason = "crate-internal items are `pub(crate)`; the operations are behind crate-private traits"
+)]
+
 use alloc::string::{FromUtf16Error, String};
 use alloc::vec::Vec;
 use core::fmt;

@@ -1,5 +1,10 @@
 //! Non-atomic reference counting backend.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 use core::cell::Cell;
 use core::panic::RefUnwindSafe;
 
@@ -11,6 +16,8 @@ use super::{CounterOps, UpdateResult};
 #[repr(transparent)]
 pub(crate) struct Count(pub(crate) Cell<usize>);
 
+// SAFETY: a plain count in a `Cell`: it is not `Sync`, so only one thread
+// ever updates it, and every update is checked for overflow
 unsafe impl CounterOps for Count {
     #[inline]
     fn incr(&self) -> UpdateResult {
@@ -51,7 +58,6 @@ impl super::InitPrefix for Count {
 }
 
 impl ConstDefault for Count {
-    #[allow(clippy::declare_interior_mutable_const)]
     const DEFAULT: Self = Self(Cell::new(0));
 }
 

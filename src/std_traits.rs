@@ -6,6 +6,11 @@
 //! `to_mut_*` methods. It is provided for the families whose slice type is
 //! usefully mutable (bytes, `str`, `BStr`).
 
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
+
 // ---------------------------------------------------------------------------
 // conversions into std's shared and boxed slices
 

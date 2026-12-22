@@ -136,6 +136,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
+          targets: x86_64-pc-windows-msvc
 
       # Pull requests restore `main`'s cache but do not save their own: a
       # pull request's entries (~600 MB for this workflow) are only readable
@@ -164,11 +165,30 @@ jobs:
           | sarif-fmt
         continue-on-error: true
 
+      # The Windows-only code is not compiled on Linux; clippy only
+      # type-checks, so it runs from here without a Windows linker.
+      - name: Run clippy for Windows
+        run: >
+          cargo clippy --target x86_64-pc-windows-msvc --all-features --message-format=json
+          | clippy-sarif
+          | tee rust-clippy-windows-results.sarif
+          | sarif-fmt
+        continue-on-error: true
+
       - name: Upload analysis results to GitHub
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: rust-clippy-results.sarif
           category: clippy
+          wait-for-processing: true
+
+      # Runs even if the Linux upload failed, so one does not hide the other.
+      - name: Upload Windows analysis results to GitHub
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: rust-clippy-windows-results.sarif
+          category: clippy-windows
           wait-for-processing: true
 
   semver-check:

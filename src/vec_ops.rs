@@ -12,6 +12,12 @@
 //! copies a borrowed or shared value to keep the modification, as `Vec::pop_if`
 //! does.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    private_bounds,
+    reason = "crate-internal items are `pub(crate)`; the operations are behind crate-private traits"
+)]
+
 use alloc::vec::Vec;
 use core::fmt;
 use core::iter::FusedIterator;
@@ -82,10 +88,6 @@ impl<'a, E: Unconstrained, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     /// assert_eq!(b"bar", slice);
     /// ```
     #[inline]
-    #[allow(
-        clippy::wrong_self_convention,
-        reason = "same name as on the current types"
-    )]
     pub fn to_mut_slice(&mut self) -> &mut [u8] {
         self.raw_mut()
     }

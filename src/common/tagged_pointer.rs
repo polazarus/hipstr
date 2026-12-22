@@ -11,6 +11,8 @@ union Pivot<T> {
 
 #[inline]
 const fn is_value<T>(ptr: NonNull<T>, val: usize) -> bool {
+    // SAFETY: both fields are one non-null word, and any pointer's address
+    // is a valid `NonZeroUsize`
     unsafe { Pivot { ptr }.val.get() == val }
 }
 
@@ -56,6 +58,8 @@ impl<T, const TAG: usize> TaggedPointer<T, TAG> {
         if is_value(self.ptr, TAG) {
             ptr::null_mut()
         } else {
+            // SAFETY: not the null value, so the tag was added to a real
+            // pointer (`From<NonNull<T>>`), which taking it back gives
             unsafe { self.ptr.as_ptr().byte_sub(TAG) }
         }
     }
@@ -84,6 +88,9 @@ impl<T, const TAG: usize> From<NonNull<T>> for TaggedPointer<T, TAG> {
         );
 
         Self::debug_check();
+        // SAFETY: the pointer is aligned to more than `TAG` (checked in debug
+        // builds), so adding the tag stays in the same allocation's first
+        // bytes and the address cannot wrap to zero
         let ptr = unsafe { ptr.byte_add(TAG) };
         Self { ptr }
     }
@@ -93,6 +100,7 @@ impl<T, const TAG: usize> From<Box<T>> for TaggedPointer<T, TAG> {
     #[inline]
     fn from(b: Box<T>) -> Self {
         let p = Box::into_raw(b);
+        // SAFETY: `Box::into_raw` never returns null
         Self::from(unsafe { NonNull::new_unchecked(p) })
     }
 }
