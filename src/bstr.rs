@@ -382,6 +382,11 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<Hip<enc::BStr, R>> for Vec<u8> {
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
+    #![allow(
+        clippy::items_after_statements,
+        reason = "test idioms: constants next to the case that uses them"
+    )]
+
     /// The ASCII case methods must agree with the slice's, for every size, and
     /// leave the source alone.
     #[test]

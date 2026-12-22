@@ -161,7 +161,7 @@
 //! The `bstr` aliases only exist with the `bstr` feature:
 #![cfg_attr(
     feature = "bstr",
-    doc = r#"
+    doc = r"
 ```compile_fail,E0277
 fn check<T: Send>() {}
 check::<hipstr::LocalHipBStr<'static>>();
@@ -191,7 +191,7 @@ check::<hipstr::LocalTinyBStr>();
 fn check<T: Sync>() {}
 check::<hipstr::LocalTinyBStr>();
 ```
-"#
+"
 )]
 
 #[cfg(test)]

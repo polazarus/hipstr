@@ -163,6 +163,10 @@ mod tests {
     /// A panic while armed still drops `Armed`: the allocator is disarmed and
     /// the mutex is released (unpoisoned).
     #[test]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "still armed when the panic starts, on purpose"
+    )]
     fn armed_disarms_on_panic() {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let armed = arm();
@@ -272,6 +276,7 @@ mod tests {
             unsafe { b.drop_container() };
             // from no allocation at all
             let mut b = B::new();
+            // SAFETY: a new base, never allocated
             let (r, _) = failing(|| unsafe { b.try_realloc(10) });
             assert!(is_alloc_error(&r.unwrap_err()));
             assert_eq!(b.capacity(), 0);

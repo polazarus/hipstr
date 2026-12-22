@@ -1,3 +1,8 @@
+#![allow(
+    clippy::many_single_char_names,
+    reason = "test idioms: one letter per value under test"
+)]
+
 use alloc::format;
 use alloc::string::String;
 use core::ops::Range;
@@ -8,7 +13,7 @@ use std::sync::LazyLock;
 use crate::HipOsStr;
 
 type H<'borrow> = HipOsStr<'borrow>;
-const EMPTY_SLICE: LazyLock<&OsStr> = LazyLock::new(|| OsStr::new(""));
+static EMPTY_SLICE: LazyLock<&OsStr> = LazyLock::new(|| OsStr::new(""));
 const A: &str = "A";
 
 const INLINE_CAPACITY: usize = HipOsStr::inline_capacity();
@@ -488,6 +493,7 @@ fn test_to_str_lossy() {
 ///
 /// The range must be at "os char" boundary.
 unsafe fn sl<'a>(h: &'a HipOsStr, r: Range<usize>) -> &'a OsStr {
+    // SAFETY: at boundaries (precondition)
     unsafe { OsStr::from_encoded_bytes_unchecked(&h.as_encoded_bytes()[r]) }
 }
 
@@ -496,6 +502,7 @@ fn test_slice_ref_unchecked() {
     let s = String::from("abc");
     let a = HipOsStr::borrowed(s.as_str());
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(sl(&a, 0..1)).as_encoded_bytes(), b"a");
         assert_eq!(a.slice_ref_unchecked(sl(&a, 0..0)).as_encoded_bytes(), b"");
@@ -504,6 +511,7 @@ fn test_slice_ref_unchecked() {
 
     let a = HipOsStr::from(s.as_str());
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(sl(&a, 0..1)).as_encoded_bytes(), b"a");
         assert_eq!(a.slice_ref_unchecked(sl(&a, 0..0)).as_encoded_bytes(), b"");
@@ -513,6 +521,7 @@ fn test_slice_ref_unchecked() {
     let s = "*".repeat(42);
     let a = HipOsStr::from(s);
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(sl(&a, 0..1)).as_encoded_bytes(), b"*");
         assert_eq!(a.slice_ref_unchecked(sl(&a, 0..41)).as_ptr(), a.as_ptr());
@@ -527,18 +536,21 @@ fn test_try_slice_ref() {
     let a = HipOsStr::borrowed(s.as_str());
 
     assert_eq!(
+        // SAFETY: ASCII content: every index is a boundary
         a.try_slice_ref(unsafe { sl(&a, 0..1) })
             .unwrap()
             .as_encoded_bytes(),
         b"a"
     );
     assert_eq!(
+        // SAFETY: ASCII content: every index is a boundary
         a.try_slice_ref(unsafe { sl(&a, 0..0) })
             .unwrap()
             .as_encoded_bytes(),
         b""
     );
     assert_eq!(
+        // SAFETY: ASCII content: every index is a boundary
         a.try_slice_ref(unsafe { sl(&a, 3..3) })
             .unwrap()
             .as_encoded_bytes(),
@@ -558,15 +570,18 @@ fn test_slice_ref() {
     let a = HipOsStr::borrowed(&s);
 
     assert_eq!(
+        // SAFETY: ASCII content: every index is a boundary
         a.slice_ref(unsafe { sl(&a, 0..1) }).as_encoded_bytes(),
         b"a"
     );
+    // SAFETY: ASCII content: every index is a boundary
     assert_eq!(a.slice_ref(unsafe { sl(&a, 0..0) }).as_encoded_bytes(), b"");
+    // SAFETY: ASCII content: every index is a boundary
     assert_eq!(a.slice_ref(unsafe { sl(&a, 3..3) }).as_encoded_bytes(), b"");
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "slice reference not inside the value")]
 fn test_slice_ref_panic() {
     let s = String::from("abc");
     let a = HipOsStr::borrowed(&s);

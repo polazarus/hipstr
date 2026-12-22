@@ -1,3 +1,8 @@
+#![allow(
+    clippy::many_single_char_names,
+    reason = "test idioms: one letter per value under test"
+)]
+
 use alloc::string::String;
 use alloc::vec::Vec;
 use std::panic::{AssertUnwindSafe, catch_unwind};

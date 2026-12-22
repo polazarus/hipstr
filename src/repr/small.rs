@@ -719,6 +719,7 @@ mod tests {
     #[should_panic(expected = "borrowed after reserve")]
     fn borrowed_as_mut_ptr() {
         let mut s = S::borrowed(b"ab");
+        // SAFETY: not met on purpose: the debug check panics before any access
         let _ = unsafe { s.as_mut_ptr() };
     }
 
@@ -726,6 +727,7 @@ mod tests {
     #[should_panic(expected = "borrowed after reserve")]
     fn borrowed_set_len() {
         let mut s = S::borrowed(b"ab");
+        // SAFETY: not met on purpose: the debug check panics before any access
         unsafe { s.set_len(1) };
     }
 }

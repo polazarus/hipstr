@@ -1,3 +1,8 @@
+#![allow(
+    clippy::many_single_char_names,
+    reason = "test idioms: one letter per value under test"
+)]
+
 use alloc::format;
 use alloc::string::String;
 use std::collections::HashSet;
@@ -437,7 +442,6 @@ fn lossy_strings_match_path() {
     use crate::{HipPath, SmallPath, TinyPath};
 
     let long = "a/path/long/enough/for/the/heap/of/every/size/é";
-    let invalid: &[u8] = b"a/\xff\xfe/b";
     let samples: [&str; 5] = ["", "abc", "a/b/../c", "/", long];
 
     macro_rules! check {
@@ -467,6 +471,7 @@ fn lossy_strings_match_path() {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
+        let invalid: &[u8] = b"a/\xff\xfe/b";
         let source = std::ffi::OsStr::from_bytes(invalid);
         let path = Path::new(source);
         let got = HipPath::from(source);

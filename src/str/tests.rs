@@ -1,5 +1,9 @@
 // Out-of-order ranges are what these tests check.
 #![expect(clippy::reversed_empty_ranges, reason = "invalid ranges are tested")]
+#![allow(
+    clippy::many_single_char_names,
+    reason = "test idioms: one letter per value under test"
+)]
 
 use alloc::borrow::ToOwned;
 use alloc::rc::Rc;
@@ -273,6 +277,7 @@ fn test_as_mut_str() {
     {
         let sl = a.as_mut_str().unwrap();
         assert_eq!(sl, MEDIUM);
+        // SAFETY: an ASCII byte replaces an ASCII byte: still UTF-8
         unsafe {
             sl.as_bytes_mut()[0] = b'+';
         }
@@ -288,6 +293,7 @@ fn test_ptr() {
     let mut h = H::from(ABCDEF);
     let p_const = h.as_ptr();
     let p_mut = h.as_mut_ptr().unwrap();
+    // SAFETY: unique (`as_mut_ptr` returned a pointer)
     assert_eq!(p_mut, unsafe { h.as_mut_ptr_unchecked() });
     assert_eq!(p_const, h.as_str().as_ptr());
     assert_eq!(p_mut, h.as_mut_str().unwrap().as_mut_ptr());
@@ -295,6 +301,7 @@ fn test_ptr() {
     let mut h = H::from(MEDIUM);
     let p_const = h.as_ptr();
     let p_mut = h.as_mut_ptr().unwrap();
+    // SAFETY: unique (`as_mut_ptr` returned a pointer)
     assert_eq!(p_mut, unsafe { h.as_mut_ptr_unchecked() });
     assert_eq!(p_const, h.as_str().as_ptr());
     assert_eq!(p_mut, h.as_mut_str().unwrap().as_mut_ptr());
@@ -310,21 +317,23 @@ fn test_ptr() {
 /// Tests that `as_mut_ptr_unchecked` panics when the string is shared in debug.
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "self.repr.is_unique()")]
 fn test_ptr_panic_shared() {
     let mut h = H::from(MEDIUM);
     let _h2 = h.clone();
     assert!(h.as_mut_ptr().is_none());
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { h.as_mut_ptr_unchecked() };
 }
 
 /// Tests that `as_mut_ptr_unchecked` panics when the string is borrowed in debug.
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "self.repr.is_unique()")]
 fn test_ptr_panic_borrowed() {
     let mut h = H::borrowed(MEDIUM);
     assert!(h.as_mut_ptr().is_none());
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { h.as_mut_ptr_unchecked() };
 }
 
@@ -351,6 +360,7 @@ fn test_to_mut_str_allocated() {
     {
         let sl = a.to_mut_str();
         assert_eq!(sl, MEDIUM);
+        // SAFETY: an ASCII byte replaces an ASCII byte: still UTF-8
         unsafe {
             sl.as_bytes_mut()[0] = b'+';
         }
@@ -409,35 +419,35 @@ fn test_slice_allocated() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "start index 4")]
 fn test_slice_panic_start() {
     let a = H::borrowed(ABC);
     let _b = a.slice(4..);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "end index 5")]
 fn test_slice_panic_end() {
     let a = H::borrowed(ABC);
     let _b = a.slice(0..5);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "starts at 3 but ends at 2")]
 fn test_slice_panic_mixed() {
     let a = H::borrowed(ABC);
     let _b = a.slice(3..2);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "start index 1 is not a char boundary")]
 fn test_slice_panic_start_char_boundary() {
     let a = H::borrowed("\u{1F980}");
     let _b = a.slice(1..);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "end index 2 is not a char boundary")]
 fn test_slice_panic_end_char_boundary() {
     let a = H::borrowed("\u{1F980}");
     let _b = a.slice(0..2);
@@ -447,11 +457,16 @@ fn test_slice_panic_end_char_boundary() {
 fn test_slice_unchecked() {
     use core::ops::Bound;
     let a = H::borrowed(ABC);
+    // SAFETY: in bounds, at character boundaries
     assert_eq!(unsafe { a.slice_unchecked(0..2) }, "ab");
+    // SAFETY: in bounds, at character boundaries
     assert_eq!(unsafe { a.slice_unchecked(0..=1) }, "ab");
+    // SAFETY: in bounds, at character boundaries
     assert_eq!(unsafe { a.slice_unchecked(..2) }, "ab");
+    // SAFETY: in bounds, at character boundaries
     assert_eq!(unsafe { a.slice_unchecked(..) }, ABC);
     assert_eq!(
+        // SAFETY: in bounds, at character boundaries
         unsafe { a.slice_unchecked((Bound::Excluded(0), Bound::Unbounded)) },
         "bc"
     );
@@ -459,41 +474,46 @@ fn test_slice_unchecked() {
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range out of bounds")]
 fn test_slice_unchecked_debug_panic_start() {
     let a = H::borrowed(ABC);
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(4..) };
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range out of bounds")]
 fn test_slice_unchecked_debug_panic_end() {
     let a = H::borrowed(ABC);
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(..5) };
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range out of bounds")]
 fn test_slice_unchecked_debug_panic_mixed() {
     let a = H::borrowed(ABC);
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(3..2) };
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range not at char boundaries")]
 fn test_slice_unchecked_debug_start_char_boundary_panic() {
     let a = H::borrowed("\u{1F980}");
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(1..) };
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range not at char boundaries")]
 fn test_slice_unchecked_debug_end_char_boundary_panic() {
     let a = H::borrowed("\u{1F980}");
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(..1) };
 }
 
@@ -515,7 +535,7 @@ fn test_try_slice_start_out_of_bounds() {
     assert_eq!(err.start(), 10);
     assert_eq!(err.end(), RUST_CRAB.len());
     assert_eq!(err.range(), 10..RUST_CRAB.len());
-    assert!(ptr::eq(err.as_source(), &RUST_CRAB));
+    assert!(ptr::eq(err.as_source(), &raw const RUST_CRAB));
     assert_eq!(
         format!("{err:?}"),
         "SliceError { kind: StartOutOfBounds, start: 10, end: 9, string: \"Rust \u{1F980}\" }"
@@ -808,7 +828,7 @@ fn test_truncate() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "new length is not a char boundary")]
 fn test_truncate_char_boundary() {
     let mut h = H::borrowed("\u{1F980}");
     h.truncate(1);
@@ -981,6 +1001,7 @@ fn test_slice_ref_unchecked() {
     let s = Owned::from(ABC);
     let a = H::borrowed(s.as_str());
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(&a[0..1]), A);
         assert_eq!(a.slice_ref_unchecked(&a[0..0]), EMPTY_SLICE);
@@ -989,6 +1010,7 @@ fn test_slice_ref_unchecked() {
 
     let a = H::from(s.as_str());
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(&a[0..1]), A);
         assert_eq!(a.slice_ref_unchecked(&a[0..0]), EMPTY_SLICE);
@@ -998,6 +1020,7 @@ fn test_slice_ref_unchecked() {
     let s = "*".repeat(42);
     let a = H::from(s);
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(&a[0..1]), "*");
         assert_eq!(a.slice_ref_unchecked(&a[0..41]).as_ptr(), a.as_ptr());
@@ -1032,7 +1055,7 @@ fn test_slice_ref() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "slice reference not inside the value")]
 fn test_slice_ref_panic() {
     let s = Owned::from(ABC);
     let a = H::borrowed(s.as_str());
@@ -1074,7 +1097,7 @@ fn test_concat() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "inconsistent iterator")]
 fn test_concat_bad_iter() {
     #[derive(Clone)]
     struct I(Option<Rc<Cell<&'static str>>>);
@@ -1128,7 +1151,7 @@ fn test_join() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "inconsistent iterator")]
 fn test_join_bad_iter() {
     #[derive(Clone)]
     struct I(Option<Rc<Cell<&'static str>>>);
@@ -1144,7 +1167,7 @@ fn test_join_bad_iter() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "inconsistent iterator")]
 fn test_join_bad_iter2() {
     #[derive(Clone)]
     struct I(alloc::vec::IntoIter<Rc<Cell<&'static str>>>);
@@ -1158,12 +1181,16 @@ fn test_join_bad_iter2() {
 
     let _h = H::join(
         I(vec![Rc::new(Cell::new("ab")), Rc::new(Cell::new(B))].into_iter()),
-        ",".to_string(),
+        ",",
     );
 }
 
 #[inline]
 #[track_caller]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "`test_method!` passes values, as to `iter_eq`"
+)]
 fn value_eq<'a>(computed: H<'a>, expected: &'a str) {
     assert!(
         core::ptr::eq(computed.as_str(), expected),
@@ -1290,8 +1317,8 @@ fn test_pattern() {
     {
         let source = ":a:b:c:";
         let hip = H::borrowed(source);
-        iter_eq(hip.match_indices(":").map(|(_, v)| v), source.matches(":"));
-        iter_eq(hip.match_indices(".").map(|(_, v)| v), source.matches("."));
+        iter_eq(hip.match_indices(':').map(|(_, v)| v), source.matches(':'));
+        iter_eq(hip.match_indices('.').map(|(_, v)| v), source.matches('.'));
         iter_eq_bidir(hip.match_indices(':').map(|(_, v)| v), source.matches(':'));
         iter_eq_bidir(hip.match_indices('.').map(|(_, v)| v), source.matches('.'));
         iter_eq(
@@ -1304,7 +1331,7 @@ fn test_pattern() {
         );
         iter_eq_bidir(
             hip.match_indices(|c| c == ':').map(|(_, v)| v),
-            source.matches(|c| c == ':'),
+            source.matches(':'),
         );
     };
 
@@ -1313,11 +1340,11 @@ fn test_pattern() {
         let hip = H::borrowed(source);
         iter_eq(
             hip.rmatch_indices(":").map(|(_, v)| v),
-            source.rmatches(":"),
+            source.rmatches(':'),
         );
         iter_eq(
             hip.rmatch_indices(".").map(|(_, v)| v),
-            source.rmatches("."),
+            source.rmatches('.'),
         );
         iter_eq_bidir(
             hip.rmatch_indices(':').map(|(_, v)| v),

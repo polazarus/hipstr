@@ -15,9 +15,9 @@ use hipstr::{Arc, HipBytes, HipStr, Small, Tiny, Wide};
 
 #[test]
 fn public_repr_types_are_nameable() {
-    let _: Wide<'static, Arc> = Default::default();
-    let _: Small<'static, Arc> = Default::default();
-    let _: Tiny<Arc> = Default::default();
+    let _: Wide<'static, Arc> = Wide::default();
+    let _: Small<'static, Arc> = Small::default();
+    let _: Tiny<Arc> = Tiny::default();
 
     let mut s: HipStr<'static> = HipStr::from("a string long enough to live on the heap");
     let mut m: hipstr::HipMut<'_, '_, Str, Wide<'_, Arc>> = s.mutate();
@@ -36,7 +36,12 @@ fn public_repr_types_are_nameable() {
 }
 
 /// Public iterator and guard types are nameable outside the crate.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    reason = "a signature that names every type, never called"
+)]
 fn public_iterator_types_are_nameable<'g, 'h, 'a>(
     _bytes_drain: Option<hipstr::bytes::Drain<'g, 'a, Bytes, Wide<'a, Arc>>>,
     _bytes_drain_mut: Option<hipstr::bytes::DrainMut<'g, 'h, 'a, Bytes, Wide<'a, Arc>>>,

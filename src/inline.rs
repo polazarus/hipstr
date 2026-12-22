@@ -1330,6 +1330,12 @@ impl<const N: usize> Inline<enc::Path, N> {
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
+    #![allow(
+        clippy::nonminimal_bool,
+        clippy::cmp_owned,
+        reason = "test idioms: comparison operators are tested in both directions; comparisons with owned std types are tested"
+    )]
+
     use alloc::string::String;
 
     use super::*;
@@ -1429,7 +1435,7 @@ mod tests {
         // removed bytes are zeroed: equal values have equal bytes
         assert_eq!(s.data, [0; 4]);
         let mut r = InlineStr::<16>::inline("a1b2c3");
-        r.retain(|c| c.is_alphabetic());
+        r.retain(char::is_alphabetic);
         assert_eq!(r, "abc");
         let b = InlineStr::<8>::from_utf8(InlineBytes::inline(b"ok")).unwrap();
         assert_eq!(b.into_bytes().as_slice(), b"ok");
@@ -1499,8 +1505,8 @@ mod tests {
         b.as_mut_slice()[0] = b'E';
         <InlineBytes<6> as AsMut<[u8]>>::as_mut(&mut b)[1] = b'B';
         (*b).reverse();
-        b.extend([b'1']);
-        b.extend(&[b'2']);
+        b.extend(*b"1");
+        b.extend(b"2");
         assert_eq!(b.as_slice(), b"BE12");
         assert_eq!(<InlineBytes<6> as AsRef<[u8]>>::as_ref(&b), b"BE12");
         assert!(!b.as_ptr().is_null());
@@ -1599,7 +1605,7 @@ mod tests {
         assert!(o.try_push("too long").is_err());
         assert_eq!(o.as_os_str(), "abcd");
         assert_eq!(o.as_encoded_bytes(), b"abcd");
-        assert!(o == OsStr::new("abcd"));
+        assert_eq!(o, OsStr::new("abcd"));
         let p = InlinePath::<8>::try_from_inner(Path::new("/x")).unwrap();
         assert_eq!(p.as_path(), Path::new("/x"));
         assert_eq!(p.as_encoded_bytes(), b"/x");
