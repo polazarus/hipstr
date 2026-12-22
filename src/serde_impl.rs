@@ -10,6 +10,14 @@
     private_bounds,
     reason = "the operations are behind crate-private traits, kept out of the documented API"
 )]
+#![cfg_attr(
+    not(all(feature = "bytes", feature = "str", feature = "cstr", feature = "path")),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "the prelude and the visitors are shared by the families"
+    )
+)]
 
 use alloc::string::String;
 use alloc::vec::Vec;

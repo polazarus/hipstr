@@ -212,21 +212,6 @@
 //   `ByteVecOps`), which keeps the operations out of the documented API and
 //   seals them while the public types stay nameable.
 #![warn(missing_docs)]
-// This one depends on the features: narrower feature sets leave internal
-// helpers unused, the full set (the default) keeps every warning.
-#![cfg_attr(
-    not(all(
-        feature = "hip",
-        feature = "small",
-        feature = "tiny",
-        feature = "bytes",
-        feature = "str",
-        feature = "cstr",
-        feature = "osstr",
-        feature = "path",
-    )),
-    allow(dead_code, unused_imports, unused_macros)
-)]
 
 extern crate alloc;
 #[cfg(feature = "std")]
@@ -236,6 +221,10 @@ extern crate std;
 #[macro_use]
 mod doc_links;
 
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    allow(dead_code, reason = "no representation feature: no type uses this")
+)]
 pub mod backend;
 #[cfg(feature = "bstr")]
 pub mod bstr;
@@ -254,6 +243,10 @@ pub mod os_string;
 pub mod path;
 #[cfg(feature = "str")]
 pub mod pattern;
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    allow(dead_code, reason = "no representation feature: no type uses this")
+)]
 mod repr;
 #[cfg(any(feature = "bytes", feature = "str", feature = "bstr"))]
 pub mod slice;
@@ -264,6 +257,13 @@ pub mod str;
 mod borsh_impl;
 #[cfg(feature = "bstr")]
 mod bstr_impl;
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 mod cmp;
 mod family;
 #[cfg(feature = "serde")]
@@ -279,8 +279,20 @@ mod vec_ops;
 // Internal vector machinery (ported from the `hipvec` branch, copy-only).
 // Its doc examples are `ignore`d: the items are not public.
 mod buf;
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    allow(dead_code, reason = "no representation feature: no type uses this")
+)]
 mod common;
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    allow(dead_code, reason = "no representation feature: no type uses this")
+)]
 mod inline_buf;
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    allow(dead_code, reason = "no representation feature: no type uses this")
+)]
 mod thin;
 
 #[cfg(test)]
@@ -360,6 +372,13 @@ pub type InlineOsStr = inline::InlineOsStr;
 pub type InlinePath = inline::InlinePath;
 
 /// Declares the public aliases of one family: 3 sizes × {`Arc`, `Rc`}.
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 ///
 /// The backend is fixed (no default type parameter): defaults of type aliases
 /// do not drive inference in expressions such as `HipStr::from("…")`. The
@@ -388,6 +407,13 @@ macro_rules! aliases {
 }
 
 /// Declares the backend-generic aliases of one family, in its module.
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 macro_rules! generic_aliases {
     ($enc:ty, $wide:ident, $small:ident, $tiny:ident, $what:literal) => {
         #[doc = concat!("3-word ", $what, ": inline, borrowed or shared; slices share the parent's buffer (the `Unique` backend copies).")]
@@ -401,6 +427,13 @@ macro_rules! generic_aliases {
         pub type $tiny<B> = $crate::hip::Hip<$enc, $crate::Tiny<B>>;
     };
 }
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 pub(crate) use generic_aliases;
 
 #[cfg(feature = "str")]

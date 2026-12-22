@@ -11,7 +11,9 @@ use alloc::fmt;
 mod base;
 
 #[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
-pub(crate) use base::{Base, copy_slice};
+pub(crate) use base::Base;
+#[cfg(any(feature = "small", feature = "tiny"))]
+pub(crate) use base::copy_slice;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 #[non_exhaustive]

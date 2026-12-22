@@ -5,13 +5,23 @@
 //! `Borrow`'s contract (lookups in hash maps would miss). Byte strings hash
 //! like `BStr` and implement `Borrow<BStr>`.
 
+#[cfg(feature = "bytes")]
 use alloc::borrow::Cow;
+#[cfg(feature = "str")]
 use alloc::vec::Vec;
+#[cfg(feature = "bytes")]
 use core::borrow::Borrow;
 
-use ::bstr::{BStr, BString, ByteSlice, ByteVec};
+#[cfg(feature = "str")]
+use ::bstr::ByteVec;
+#[cfg(any(feature = "bytes", feature = "str"))]
+use ::bstr::{BStr, BString, ByteSlice};
 
-use super::enc::{Bytes, Str};
+#[cfg(feature = "bytes")]
+use super::enc::Bytes;
+#[cfg(feature = "str")]
+use super::enc::Str;
+#[cfg(any(feature = "bytes", feature = "str"))]
 use super::hip::Hip;
 
 #[cfg(feature = "bytes")]

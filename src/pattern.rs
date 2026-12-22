@@ -94,6 +94,10 @@ mod sealed {
     pub trait Pattern {}
 
     /// Implemented by the crate's pattern pieces only.
+    #[cfg_attr(
+        not(feature = "hip"),
+        allow(dead_code, reason = "for the 3-word representation")
+    )]
     pub trait Adopt {}
 }
 

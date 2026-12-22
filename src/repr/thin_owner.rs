@@ -84,6 +84,10 @@ impl<B: Backend> ThinOwner<B> {
     /// `data` must come from [`data`](Self::data) of a live handle.
     #[inline]
     #[must_use]
+    #[cfg_attr(
+        not(feature = "tiny"),
+        allow(dead_code, reason = "for the 1-word representation")
+    )]
     pub(crate) const unsafe fn from_data(data: NonNull<u8>) -> Self {
         Self(data, PhantomData)
     }

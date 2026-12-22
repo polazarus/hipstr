@@ -41,6 +41,13 @@
 #![doc = inline_bytes!()]
 #![doc = inline_cstr!()]
 
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 use core::borrow::Borrow;
 use core::cmp::Ordering;
 use core::fmt;
@@ -555,6 +562,13 @@ where
 
 /// `TryFrom` and `Borrow` with the std borrowed form, per family
 /// (comparisons: see the `cmp` module).
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 macro_rules! family_glue {
     ($enc:ty, $slice:ty) => {
         impl<const N: usize> TryFrom<&$slice> for Inline<$enc, N> {

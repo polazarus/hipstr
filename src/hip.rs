@@ -37,15 +37,18 @@ use core::hash::{Hash, Hasher};
 use core::marker::PhantomData;
 use core::ops::Deref;
 
+#[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
 use super::backend::Backend;
 use super::enc::Encoding;
+use super::repr::Kind;
+#[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]
+use super::repr::Repr;
 #[cfg(feature = "small")]
 use super::repr::Small;
 #[cfg(feature = "tiny")]
 use super::repr::Tiny;
 #[cfg(feature = "hip")]
 use super::repr::Wide;
-use super::repr::{Kind, Repr};
 
 /// Copy-on-write sequence of bytes with encoding `E` stored as `R`.
 ///
@@ -413,6 +416,7 @@ crate::repr::for_each_repr!(impl_const_accessors);
 ///
 /// `$from` converts `&[u8]` to `&$slice` (unsafe, called on valid bytes);
 /// `$to` converts `&$slice` to `&[u8]`.
+#[cfg(any(feature = "bytes", feature = "str", feature = "cstr", feature = "bstr"))]
 macro_rules! impl_const_typed_accessors {
     ($enc:ty, $slice:ty, |$b:ident| $from:expr, |$v:ident| $to:expr) => {
         #[cfg(feature = "hip")]
@@ -518,6 +522,7 @@ macro_rules! impl_const_typed_accessors {
         }
     };
 }
+#[cfg(any(feature = "bytes", feature = "str", feature = "cstr", feature = "bstr"))]
 pub(crate) use impl_const_typed_accessors;
 
 // ----- everything else, once -----
@@ -535,6 +540,13 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     }
 
     #[inline]
+    #[cfg_attr(
+        not(any(feature = "hip", feature = "small", feature = "tiny")),
+        allow(
+            dead_code,
+            reason = "buffer plumbing, for the families that edit in place"
+        )
+    )]
     pub(crate) const fn repr(&self) -> &R {
         &self.repr
     }
@@ -548,6 +560,13 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     }
 
     #[inline]
+    #[cfg_attr(
+        not(any(feature = "hip", feature = "small", feature = "tiny")),
+        allow(
+            dead_code,
+            reason = "buffer plumbing, for the families that edit in place"
+        )
+    )]
     pub(crate) const fn into_repr(self) -> R {
         let this = core::mem::ManuallyDrop::new(self);
         // SAFETY: `Hip` is `repr(transparent)` over `R` (the other field is a
@@ -739,6 +758,13 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     ///
     /// The truncated bytes must satisfy `E`'s invariant.
     #[inline]
+    #[cfg_attr(
+        not(any(feature = "bytes", feature = "str", feature = "bstr")),
+        allow(
+            dead_code,
+            reason = "buffer plumbing, for the families that edit in place"
+        )
+    )]
     pub(crate) unsafe fn truncate_bytes(&mut self, len: usize) {
         self.repr.truncate(len);
     }
@@ -749,6 +775,13 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     ///
     /// The result must satisfy `E`'s invariant.
     #[inline]
+    #[cfg_attr(
+        not(any(feature = "bytes", feature = "str", feature = "bstr")),
+        allow(
+            dead_code,
+            reason = "buffer plumbing, for the families that edit in place"
+        )
+    )]
     pub(crate) unsafe fn push_bytes(&mut self, bytes: &[u8]) {
         self.repr.extend_from_slice(bytes);
     }
@@ -945,6 +978,13 @@ impl<'a, E: Encoding, R: crate::repr::ReprOps<'a>> Hip<E, R> {
     ///
     /// Writes must preserve `E`'s invariant.
     #[inline]
+    #[cfg_attr(
+        not(any(feature = "bytes", feature = "osstr", feature = "bstr")),
+        allow(
+            dead_code,
+            reason = "buffer plumbing, for the families that edit in place"
+        )
+    )]
     pub(crate) unsafe fn bytes_mut(&mut self) -> &mut [u8] {
         self.repr.to_mut_slice()
     }

@@ -12,13 +12,17 @@
 //! pre-allocating the announced length, this does not trust the length
 //! prefix of untrusted input.
 
-use alloc::string::{String, ToString};
+#[cfg(feature = "str")]
+use alloc::string::String;
+use alloc::string::ToString;
+#[cfg(any(feature = "bytes", feature = "str", feature = "cstr", feature = "bstr"))]
 use alloc::vec::Vec;
 
 use borsh::io::{self, Error, ErrorKind};
 use borsh::{BorshDeserialize, BorshSerialize};
 
 use super::enc::{Bytes, Str};
+#[cfg(any(feature = "bytes", feature = "str", feature = "cstr", feature = "bstr"))]
 use super::hip::Hip;
 
 /// The vocabulary the impl modules below share.

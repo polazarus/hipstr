@@ -70,6 +70,10 @@ pub(crate) use for_each_repr;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeapKind {
     Thin,
+    #[cfg_attr(
+        not(feature = "hip"),
+        allow(dead_code, reason = "only the 3-word representation adopts vectors")
+    )]
     Vec,
 }
 
@@ -77,6 +81,10 @@ pub enum HeapKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Inline,
+    #[cfg_attr(
+        not(any(feature = "hip", feature = "small")),
+        allow(dead_code, reason = "the 1-word representation never borrows")
+    )]
     Borrowed,
     Heap(HeapKind),
 }
@@ -518,6 +526,10 @@ pub(crate) const fn capacity_overflow() -> TryReserveError {
 /// const context, only values without provenance (inline or borrowed-marker
 /// words) can reach this function.
 #[inline]
+#[cfg_attr(
+    not(any(feature = "hip", feature = "tiny")),
+    allow(dead_code, reason = "for the representations with tagged words")
+)]
 pub(crate) const fn word_bits(word: &core::ptr::NonNull<()>) -> usize {
     // SAFETY: a `NonNull<()>` has the size and alignment of a `usize`
     unsafe { *core::ptr::from_ref(word).cast::<usize>() }

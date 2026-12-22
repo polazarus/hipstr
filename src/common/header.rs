@@ -90,6 +90,10 @@ impl<Prefix> ThinHeader<Prefix> {
 }
 
 impl<P: InitPrefix> Header<P, Option<NonNull<u8>>> {
+    #[cfg_attr(
+        not(feature = "hip"),
+        allow(dead_code, reason = "only the 3-word representation adopts vectors")
+    )]
     pub(crate) fn from_vec(vec: Vec<u8>) -> Box<Self> {
         let (ptr, len, cap) = vec.into_parts();
         Box::new(Self {

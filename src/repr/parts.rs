@@ -85,6 +85,10 @@ pub struct VecView<B: Backend> {
 /// Dropping it releases the reference it holds, if any.
 pub enum Parts<'a, B: Backend> {
     Inline(InlineBytes),
+    #[cfg_attr(
+        not(any(feature = "hip", feature = "small")),
+        allow(dead_code, reason = "the 1-word representation never borrows")
+    )]
     Borrowed(&'a [u8]),
     Thin(ThinView<B>),
     #[cfg(feature = "hip")]
@@ -207,6 +211,10 @@ impl<'a, B: Backend> Parts<'a, B> {
 
 /// The thin view's data pointer at its start (with the provenance of the
 /// whole allocation).
+#[cfg_attr(
+    not(feature = "hip"),
+    allow(dead_code, reason = "for the 3-word representation's slices")
+)]
 pub(crate) const fn view_ptr<B: Backend>(view: &ThinView<B>) -> NonNull<u8> {
     let mut base: ThinBase<B> = crate::thin::Base(view.base.0);
     // SAFETY: the start lies within the allocation
@@ -241,6 +249,10 @@ pub fn convert<'a, R1: crate::repr::ReprOps<'a>, R2: crate::repr::ReprOps<'a>>(v
 
 /// Takes a value out of `R::Owned` into `R` (giving it back its lifetime).
 #[inline]
+#[cfg_attr(
+    not(any(feature = "bytes", feature = "bstr")),
+    allow(dead_code, reason = "for the byte families' vector operations")
+)]
 pub(crate) fn from_owned<'a, R: crate::repr::ReprOps<'a>>(owned: R::Owned) -> R {
     let owned = ManuallyDrop::new(owned);
     // SAFETY: `R::Owned` is `R` with the lifetime `'static`, which outlives

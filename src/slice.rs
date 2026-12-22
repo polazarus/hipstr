@@ -73,7 +73,11 @@ use core::ops::{Bound, Range, RangeBounds};
 
 #[cfg(feature = "hip")]
 use super::backend::Backend;
-use super::enc::{Bytes, Encoding, Str};
+#[cfg(feature = "bytes")]
+use super::enc::Bytes;
+use super::enc::Encoding;
+#[cfg(feature = "str")]
+use super::enc::Str;
 use super::hip::Hip;
 #[cfg(feature = "hip")]
 use super::repr::Wide;

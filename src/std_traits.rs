@@ -14,6 +14,12 @@
 // ---------------------------------------------------------------------------
 // conversions into std's shared and boxed slices
 
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr"
+))]
 macro_rules! into_smart {
     ($enc:ty => $slice:ty) => {
         impl<'a, R: $crate::repr::ReprOps<'a>> From<$crate::hip::Hip<$enc, R>>
@@ -177,6 +183,7 @@ mod byte_strings {
         }
     }
 
+    #[cfg(feature = "bytes")]
     macro_rules! bytes_from {
         ($($(#[$m:meta])* [$($g:tt)*] $t:ty => |$v:ident| $e:expr;)*) => {$(
             $(#[$m])*
