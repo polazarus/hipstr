@@ -1,8 +1,10 @@
 name: release
 
 # Pushing a version tag (`0.9.0`, `0.8.2`, …; annotated, on `main` or a
-# `release-*` branch) publishes that version to crates.io and creates the
-# GitHub release, with the notes from its CHANGELOG section.
+# `release-*` branch) publishes that version to crates.io. A tag on `main`
+# also creates the GitHub release, with the notes from its CHANGELOG section;
+# a backport (a tag only on a `release-*` branch) is published to crates.io
+# only.
 #
 # Pre-release tags (`0.10.0-alpha.1`, …) take the same path, except that the
 # semver checks are skipped (a pre-release is where breaking changes are
@@ -38,6 +40,7 @@ jobs:
     outputs:
       semver_exempt: ${{ steps.tag.outputs.semver_exempt }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
+      github_release: ${{ steps.tag.outputs.github_release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -61,6 +64,12 @@ jobs:
             || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
           git branch -r --contains "$GITHUB_SHA" | grep -qE 'origin/(main|release-.*)$' \
             || { echo "::error::$v is not on main or a release-* branch"; exit 1; }
+          # a GitHub release for `main` only: backports go to crates.io only
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "github_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "github_release=false" >> "$GITHUB_OUTPUT"
+          fi
           if git for-each-ref "refs/tags/$v" --format='%(contents)' | grep -qF '[semver-exempt]'; then
             echo "semver_exempt=true" >> "$GITHUB_OUTPUT"
           else
@@ -125,7 +134,7 @@ jobs:
       many-seeds: true
 
   publish:
-    needs: [gate, miri]
+    needs: [tag, gate, miri]
     timeout-minutes: 30
     runs-on: ubuntu-latest
     environment: release
@@ -149,6 +158,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
       - name: GitHub release
+        if: needs.tag.outputs.github_release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -175,3 +185,7 @@ jobs:
                 --notes-file notes.md --latest="$latest"
               ;;
           esac
+
+      - name: No GitHub release for a backport
+        if: needs.tag.outputs.github_release != 'true'
+        run: echo "::notice::$GITHUB_REF_NAME is not on main, so it is published to crates.io only"
