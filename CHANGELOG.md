@@ -2,6 +2,17 @@
 
 Notable changes only.
 
+## [0.5.3] - 2026-12-22
+
+### Fixed
+
+- **soundness**: on big-endian targets (such as s390x), the owner pointer of
+  a heap value lost its provenance when the value was moved (its low byte is
+  also the tag byte, copied as an integer), so dropping or cloning it used a
+  pointer without provenance (undefined behavior, found by Miri). The tagged
+  owner is now kept as an exposed address, as in 0.6 and later.
+- the documentation link to `HipOsStr` from `HipPath`
+
 ## [0.5.2] - 2026-12-03
 
 ### Fixed
@@ -121,6 +132,7 @@ Most of those addition are breaking because they shadows `str`'s methods.
 Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.5.2...HEAD -->
+[0.5.3]: https://github.com/polazarus/hipstr/compare/0.5.2...0.5.3
 [0.5.2]: https://github.com/polazarus/hipstr/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/polazarus/hipstr/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/polazarus/hipstr/compare/0.4.0...0.5.0

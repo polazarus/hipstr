@@ -11,7 +11,13 @@ use crate::backend::{rc, Backend};
 const MASK: usize = super::MASK as usize;
 const TAG: usize = super::TAG_ALLOCATED as usize;
 
-struct TaggedRaw<B: Backend>(*mut (), PhantomData<rc::Raw<Vec<u8>, B>>);
+/// Tagged owner pointer, stored as an exposed address.
+///
+/// The tag shares its byte with the `Raw` tag byte, which is copied as an
+/// integer (`NonZeroU8`) whenever a `Raw` is moved: an integer copy of a byte
+/// of a pointer loses its provenance. An exposed address has none to lose, and
+/// casting it back picks up the exposed provenance (as in hipstr 0.6+).
+struct TaggedRaw<B: Backend>(usize, PhantomData<rc::Raw<Vec<u8>, B>>);
 
 impl<B: Backend> Clone for TaggedRaw<B> {
     #[cfg_attr(coverage_nightly, coverage(off))]
@@ -25,53 +31,33 @@ impl<B: Backend> Copy for TaggedRaw<B> {}
 impl<B: Backend> TaggedRaw<B> {
     #[inline]
     fn from(raw: rc::Raw<Vec<u8>, B>) -> Self {
-        // SAFETY: add a 2-bit tag to a non-null pointer with the same alignment
-        // requirement as usize (typically 4 bytes on 32-bit architectures, and
-        // more on 64-bit architectures)
-        unsafe {
-            let ptr: *mut () = transmute(raw);
-            debug_assert!((ptr as usize) & MASK == 0);
-            debug_assert!(!ptr.is_null());
+        // SAFETY: an `rc::Raw` is a non-null pointer, aligned as `usize` (at
+        // least 4 bytes), so its two low bits are free for the tag
+        let ptr: *mut () = unsafe { transmute(raw) };
+        debug_assert!((ptr as usize) & MASK == 0);
+        debug_assert!(!ptr.is_null());
 
-            // Strict provenance API, nightly only, for now just for MIRI
-            #[cfg(miri)]
-            let new_ptr = ptr.map_addr(|addr| addr | TAG);
-
-            #[cfg(not(miri))]
-            let new_ptr = ((ptr as usize) | TAG) as *mut ();
-
-            Self(new_ptr, PhantomData)
-        }
+        // `as usize` exposes the provenance
+        Self((ptr as usize) | TAG, PhantomData)
     }
 
     #[inline]
     fn into(self) -> rc::Raw<Vec<u8>, B> {
-        let this: rc::Raw<Vec<u8>, B>;
+        debug_assert!(self.0 & MASK == TAG);
 
-        debug_assert!((self.0 as usize) & MASK == TAG);
+        // the cast from an integer picks up the exposed provenance
+        let new_ptr = (self.0 ^ TAG) as *mut ();
+        debug_assert!(!new_ptr.is_null());
 
-        // SAFETY: remove a 2-bit tag to a non-null pointer with the same
-        // alignment as usize (typically 4 bytes on 32-bit architectures, and
-        // more on 64-bit architectures)
-        unsafe {
-            // Strict provenance API, nightly only, for now just for MIRI
-            #[cfg(miri)]
-            let new_ptr = self.0.map_addr(|addr| addr ^ TAG);
-
-            #[cfg(not(miri))]
-            let new_ptr = ((self.0 as usize) ^ TAG) as *mut ();
-
-            debug_assert!(!new_ptr.is_null());
-
-            this = transmute(new_ptr);
-            debug_assert!(this.is_valid());
-        }
+        // SAFETY: the untagged pointer of a live `rc::Raw`
+        let this: rc::Raw<Vec<u8>, B> = unsafe { transmute(new_ptr) };
+        debug_assert!(unsafe { this.is_valid() });
 
         this
     }
 
     fn check_tag(self) -> bool {
-        self.0 as usize & MASK == TAG
+        self.0 & MASK == TAG
     }
 }
 

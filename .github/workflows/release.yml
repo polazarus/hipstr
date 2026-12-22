@@ -67,9 +67,9 @@ jobs:
           cargo test --all-features
           cargo test
 
-      # warnings not denied: this line's docs have a broken intra-doc link
-      # (`crate::string::HipOsStr`), as its CI has always tolerated
       - name: Docs
+        env:
+          RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --all-features
 
       - name: Check formatting
