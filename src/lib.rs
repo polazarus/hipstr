@@ -321,7 +321,7 @@ compile_error!("the test suite needs the default features (narrower sets are onl
 #[cfg(target_has_atomic = "ptr")]
 pub use backend::Arc;
 pub use backend::{Backend, Rc, Unique};
-pub use convert::{ConvertError, InlineConvertError, InteriorNulError, OsStrError};
+pub use convert::{ConvertError, InlineConvertError, InteriorNulError};
 pub use hip::Hip;
 pub use hip_mut::HipMut;
 pub use inline::CapacityError;

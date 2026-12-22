@@ -1283,30 +1283,59 @@ impl<const N: usize> Inline<enc::OsStr, N> {
     pub fn try_push(&mut self, s: impl AsRef<std::ffi::OsStr>) -> Result<(), CapacityError> {
         let addition = s.as_ref().as_encoded_bytes();
         let len = self.len();
+        // Windows: as `HipOsStr::push` (see the `windows` page, "Joining two
+        // OS strings")
         #[cfg(windows)]
-        if let Some(joined) =
-            crate::os_string::wtf8::join_surrogates(self.as_encoded_bytes(), addition)
-        {
-            // The trailing high surrogate and leading low surrogate (3 bytes
-            // each) become one 4-byte scalar, so the result is 2 bytes shorter
-            // than a plain concatenation.
-            let new_len = len - 3 + 4 + (addition.len() - 3);
-            if new_len > Self::capacity() {
-                return Err(CapacityError);
+        match crate::os_string::wtf8::junction(self.as_encoded_bytes(), addition) {
+            crate::os_string::wtf8::Junction::Concat => {}
+            crate::os_string::wtf8::Junction::Pair(c) => {
+                // the pair shrinks from six bytes to four
+                if len + addition.len() - 2 > Self::capacity() {
+                    return Err(CapacityError);
+                }
+                // SAFETY: the two WTF-8 surrogates, whole three-byte
+                // sequences, are replaced by their UTF-8 character
+                unsafe {
+                    self.truncate_bytes(len - 3);
+                    self.try_insert_bytes(len - 3, &c)
+                        .expect("capacity checked");
+                    self.try_insert_bytes(len + 1, &addition[3..])
+                        .expect("capacity checked");
+                }
+                return Ok(());
             }
-            // SAFETY: removing a trailing lone high surrogate leaves valid
-            // WTF-8; the joined scalar and the rest of `addition` (after its
-            // leading lone low surrogate) are valid WTF-8 at boundaries.
-            unsafe {
-                self.remove_bytes(len - 3, len);
-                self.try_insert_bytes(len - 3, &joined)
-                    .expect("capacity checked");
-                self.try_insert_bytes(len + 1, &addition[3..])
-                    .expect("capacity checked");
+            crate::os_string::wtf8::Junction::Std {
+                head_start,
+                tail_end,
+            } => {
+                use std::ffi::OsStr;
+                // SAFETY: windows cut next to a valid UTF-8 character or at
+                // an end, which std allows
+                let mut joined = unsafe {
+                    OsStr::from_encoded_bytes_unchecked(&self.as_encoded_bytes()[head_start..])
+                }
+                .to_os_string();
+                // SAFETY: same
+                joined.push(unsafe { OsStr::from_encoded_bytes_unchecked(&addition[..tail_end]) });
+                let joined = joined.as_encoded_bytes();
+                let rest = &addition[tail_end..];
+                if head_start + joined.len() + rest.len() > Self::capacity() {
+                    return Err(CapacityError);
+                }
+                // SAFETY: std's own join of the windows, between the rest of
+                // both, cut next to valid UTF-8 characters
+                unsafe {
+                    self.truncate_bytes(head_start);
+                    self.try_insert_bytes(head_start, joined)
+                        .expect("capacity checked");
+                    self.try_insert_bytes(head_start + joined.len(), rest)
+                        .expect("capacity checked");
+                }
+                return Ok(());
             }
-            return Ok(());
         }
-        // SAFETY: concatenated OS strings (and no split surrogate pair on Windows)
+        // SAFETY: concatenated OS strings (on Windows, the concatenation is
+        // well-formed: `Junction::Concat`)
         unsafe { self.try_insert_bytes(len, addition) }
     }
 }

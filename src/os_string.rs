@@ -19,6 +19,11 @@
 //! allocate are in [`inline`](crate::inline), as
 //! [`InlineOsStr`](crate::InlineOsStr).
 //!
+//! Conversions from bytes take UTF-8 only, except on Unix and WASI where
+//! any bytes are an OS string; `from_encoded_unchecked` adopts bytes known to
+//! come from an OS string. The [`windows`] page explains how OS strings are
+//! converted and joined on Windows.
+//!
 //! # Examples
 //!
 //! ```
@@ -66,76 +71,13 @@ pub use crate::hip_mut::HipMut;
 #[cfg(test)]
 mod tests;
 
-/// WTF-8 (the encoding of Windows OS strings) helpers; compiled for tests on
-/// every platform.
-#[cfg(any(windows, test))]
-pub(crate) mod wtf8 {
-    /// The surrogate encoded by the 3 bytes `b` (`ED A0..BF 80..BF`), if any.
-    const fn surrogate(b: [u8; 3]) -> Option<u32> {
-        match b {
-            [0xED, b1 @ 0xA0..=0xBF, b2 @ 0x80..=0xBF] => {
-                Some(0xD000 | ((b1 & 0x3F) as u32) << 6 | (b2 & 0x3F) as u32)
-            }
-            _ => None,
-        }
-    }
-
-    /// If `head` ends with a lone high surrogate and `tail` starts with a
-    /// lone low one, the 4-byte UTF-8 encoding of the code point they form
-    /// (to replace those 6 bytes).
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "each value is masked to fit its byte (cp < 0x110000)"
-    )]
-    pub fn join_surrogates(head: &[u8], tail: &[u8]) -> Option<[u8; 4]> {
-        let hi = surrogate(*head.last_chunk()?)?;
-        let lo = surrogate(*tail.first_chunk()?)?;
-        if !(0xD800..0xDC00).contains(&hi) || !(0xDC00..0xE000).contains(&lo) {
-            return None;
-        }
-        let cp = 0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00);
-        Some([
-            0xF0 | (cp >> 18) as u8,
-            0x80 | (cp >> 12 & 0x3F) as u8,
-            0x80 | (cp >> 6 & 0x3F) as u8,
-            0x80 | (cp & 0x3F) as u8,
-        ])
-    }
-
-    #[cfg(test)]
-    #[cfg_attr(coverage_nightly, coverage(off))]
-    mod tests {
-        use super::*;
-
-        // U+1F600 = D83D DE00
-        const HI: [u8; 3] = [0xED, 0xA0, 0xBD];
-        const LO: [u8; 3] = [0xED, 0xB8, 0x80];
-
-        #[test]
-        fn joins_a_split_pair() {
-            let joined =
-                join_surrogates(&[b'a', HI[0], HI[1], HI[2]], &[LO[0], LO[1], LO[2], b'b']);
-            assert_eq!(joined, Some(*"\u{1F600}".as_bytes().first_chunk().unwrap()));
-        }
-
-        #[test]
-        fn leaves_the_rest() {
-            assert_eq!(join_surrogates(&HI, b"x"), None, "lone high");
-            assert_eq!(join_surrogates(b"x", &LO), None, "lone low");
-            assert_eq!(join_surrogates(&LO, &HI), None, "reversed");
-            assert_eq!(join_surrogates(&HI, &HI), None, "two highs");
-            assert_eq!(join_surrogates(&LO, &LO), None, "two lows");
-            // U+D7FF (ED 9F BF) is not a surrogate
-            assert_eq!(join_surrogates(&[0xED, 0x9F, 0xBF], &LO), None);
-            assert_eq!(join_surrogates(&HI, &[0xED, 0xB8]), None, "short tail");
-            assert_eq!(join_surrogates(&HI, b"xyz"), None, "not a surrogate");
-            assert_eq!(join_surrogates(&[0xA0, 0xBD], &LO), None, "short head");
-            assert_eq!(join_surrogates(b"", b""), None);
-            // a well-formed 4-byte code point is not split
-            assert_eq!(join_surrogates("\u{1F600}".as_bytes(), &LO), None);
-        }
-    }
+pub mod windows {
+    #![doc = include_str!("../windows_osstr.md")]
 }
+
+/// Joining OS strings on Windows; compiled for tests on every platform.
+#[cfg(any(windows, test))]
+pub(crate) mod wtf8;
 
 super::generic_aliases!(
     enc::OsStr,
@@ -711,24 +653,48 @@ pub(crate) mod ops {
 
     /// Appends an OS string (see `OsString::push`).
     pub(crate) fn push<B: Buf<E = enc::OsStr>>(b: &mut B, addition: &OsStr) {
-        let addition = addition.as_encoded_bytes();
-        // WTF-8 (Windows): a lone high surrogate at the end and a lone low
-        // one at the start join into one code point, as `OsString::push` does
+        // Windows: a high surrogate at the end and a low one at the start
+        // join into one scalar, as `OsString::push` does (see the `windows`
+        // page, "Joining two OS strings")
         #[cfg(windows)]
-        if let Some(joined) = super::wtf8::join_surrogates(b.bytes(), addition) {
-            let len = b.bytes().len();
-            // SAFETY: the 3-byte surrogates at the junction replaced by the
-            // 4-byte encoding of their code point: well-formed WTF-8
-            unsafe {
-                b.truncate_bytes(len - 3);
-                b.push_bytes(&joined);
-                b.push_bytes(&addition[3..]);
+        match super::wtf8::junction(b.bytes(), addition.as_encoded_bytes()) {
+            super::wtf8::Junction::Concat => {}
+            super::wtf8::Junction::Pair(c) => {
+                let len = b.bytes().len();
+                // SAFETY: the two WTF-8 surrogates, whole three-byte
+                // sequences, are replaced by their UTF-8 character
+                unsafe {
+                    b.truncate_bytes(len - 3);
+                    b.push_bytes(&c);
+                    b.push_bytes(&addition.as_encoded_bytes()[3..]);
+                }
+                return;
             }
-            return;
+            super::wtf8::Junction::Std {
+                head_start,
+                tail_end,
+            } => {
+                let tail = addition.as_encoded_bytes();
+                // SAFETY: windows cut next to a valid UTF-8 character or at
+                // an end, which std allows
+                let mut joined =
+                    unsafe { OsStr::from_encoded_bytes_unchecked(&b.bytes()[head_start..]) }
+                        .to_os_string();
+                // SAFETY: same
+                joined.push(unsafe { OsStr::from_encoded_bytes_unchecked(&tail[..tail_end]) });
+                // SAFETY: std's own join of the windows, between the rest of
+                // both, cut next to valid UTF-8 characters
+                unsafe {
+                    b.truncate_bytes(head_start);
+                    b.push_bytes(joined.as_encoded_bytes());
+                    b.push_bytes(&tail[tail_end..]);
+                }
+                return;
+            }
         }
-        // SAFETY: on Unix-like platforms any bytes; on Windows, no surrogate
-        // pair split at the junction
-        unsafe { b.push_bytes(addition) }
+        // SAFETY: on Unix-like platforms any bytes; on Windows, the
+        // concatenation is well-formed (`Junction::Concat`)
+        unsafe { b.push_bytes(addition.as_encoded_bytes()) }
     }
 }
 
