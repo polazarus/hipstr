@@ -423,6 +423,45 @@ mod tests {
         every_length::<1, false>();
     }
 
+    /// The generic fallback, the only path off little-endian 64-bit
+    /// targets, builds the same words as the fast path.
+    #[test]
+    fn slow_path_matches_fast_path() {
+        fn check<const WORDS: usize, const HIGH: bool>() {
+            let src: [u8; 32] = core::array::from_fn(|i| i as u8 + 1);
+            for len in 0..=Inline::<WORDS, HIGH>::CAPACITY {
+                let fast = Inline::<WORDS, HIGH>::from_slice_copy(&src[..len]);
+                let slow = Inline::<WORDS, HIGH>::from_slice_copy_slow(&src[..len]);
+                assert_eq!(fast.0, slow.0, "{WORDS} {HIGH} {len}");
+            }
+        }
+        check::<3, false>();
+        check::<2, true>();
+        check::<1, false>();
+    }
+
+    /// Layouts no representation uses take the fallback on every target.
+    #[test]
+    fn other_layouts() {
+        every_length::<2, false>();
+        every_length::<3, true>();
+        every_length::<1, true>();
+    }
+
+    #[cfg(all(target_pointer_width = "64", target_endian = "little"))]
+    #[test]
+    fn pack_le_every_length() {
+        let src = [1_u8, 2, 3, 4, 5, 6, 7];
+        for len in 0..=7 {
+            let expected = src[..len]
+                .iter()
+                .rev()
+                .fold(0_usize, |acc, &b| (acc << 8) | usize::from(b));
+            // SAFETY: `len <= 7` bytes of `src`
+            assert_eq!(unsafe { pack_le(src.as_ptr(), len) }, expected, "{len}");
+        }
+    }
+
     /// Tag of high layouts, in the coordinates of a full word.
     const HIGH_TAG: usize = 0b11 << (usize::BITS - 2);
 

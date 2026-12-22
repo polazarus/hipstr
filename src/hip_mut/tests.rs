@@ -1025,3 +1025,16 @@ fn value_ops_like_std() {
         assert_eq!(m.as_str(), "aéé");
     }
 }
+
+/// `finish` with `SYNCED` (a guard dropped after `relink` unwound, which
+/// needs an allocation failure that panics): the value already holds its
+/// real length, so only the normalization happens.
+#[test]
+fn finish_when_already_synced() {
+    let mut h = crate::HipStr::from("a string long enough for the heap");
+    let ptr = h.as_ptr();
+    // SAFETY: a live value that holds its real length
+    unsafe { finish(NonNull::from(&mut h), SYNCED) };
+    assert_eq!(h, "a string long enough for the heap");
+    assert_eq!(h.as_ptr(), ptr, "kept in place");
+}

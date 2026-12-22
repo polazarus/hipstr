@@ -4,10 +4,12 @@ ignore:
 
 coverage:
   status:
+    # Compare with the base commit: fail on a drop of more than 0.1% (about
+    # 6 lines), not on rounding when covered lines are removed.
     project:
       default:
-        target: 100%
-        threshold: 1%
+        target: auto
+        threshold: 0.1%
     patch:
       default:
         target: 100%

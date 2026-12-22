@@ -344,14 +344,15 @@ where
         if len == 0 {
             return Self::new();
         }
-        let Some((layout, capacity)) = Header::<P>::layout(len) else {
-            panic!("capacity overflow");
-        };
+        // (failures go through `unwrap_or_oom`: panic or abort, untestable)
+        let (layout, capacity) = super::unwrap_or_oom(
+            Header::<P>::layout(len).ok_or(TryReserveError(TryReserveErrorKind::CapacityOverflow)),
+        );
         // SAFETY: `layout` has nonzero size and was just computed
         let ptr = unsafe { alloc::alloc::alloc(layout) };
-        let Some(ptr) = NonNull::new(ptr) else {
-            alloc::alloc::handle_alloc_error(layout);
-        };
+        let ptr = super::unwrap_or_oom(
+            NonNull::new(ptr).ok_or(TryReserveError(TryReserveErrorKind::AllocError { layout })),
+        );
         let header_ptr = ptr.cast::<Header<P>>();
         // SAFETY: fresh allocation for the header and `capacity >= len`
         // bytes, which cannot overlap `slice`

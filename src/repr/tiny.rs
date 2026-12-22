@@ -450,6 +450,21 @@ mod tests {
     use super::*;
     use crate::backend::Unique;
 
+    /// `try_reserve_with` when the room is already there (the inlined fast
+    /// path usually answers first): nothing moves.
+    #[test]
+    fn reserve_that_fits() {
+        let mut t = Tiny::<Unique>::from_slice(b"ab");
+        t.try_reserve_with(1, false).unwrap();
+        assert_eq!(t.as_slice(), b"ab");
+
+        let mut t = Tiny::<Unique>::try_from_slice(&[7u8; 32], 64).unwrap();
+        let ptr = t.as_slice().as_ptr();
+        t.try_reserve_with(8, false).unwrap();
+        assert_eq!(t.as_slice(), [7u8; 32]);
+        assert_eq!(t.as_slice().as_ptr(), ptr, "kept in place");
+    }
+
     #[test]
     fn default_and_unique_clone() {
         assert_eq!(Tiny::<Unique>::default().len(), 0);
