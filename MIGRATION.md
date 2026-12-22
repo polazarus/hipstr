@@ -77,6 +77,25 @@ or `Hip::convert`/`try_convert`.
 `HipBStr::from_static` now takes a `&'static [u8]` byte literal; use
 `HipBStr::borrowed(&BStr)` for a `BStr` slice.
 
+Two crate-root re-exports were removed:
+
+| 0.9 | Now |
+|---|---|
+| `hipstr::Inline` | `hipstr::inline::Inline` (the root `Inline*` aliases, `InlineStr`, …, are unchanged) |
+| `hipstr::Repr` | crate-internal: name a representation with `Wide`, `Small` or `Tiny` |
+
+On Windows, the safe conversions from bytes to OS strings and paths accept
+only valid UTF-8, as on every platform but Unix and WASI (where any bytes are
+an OS string, unchanged). Validated UTF-8 is an OS string by std's documented
+contract; well-formed WTF-8 relied on std's undocumented encoding (see the
+`os_string::windows` page).
+
+| 0.9 | Now |
+|---|---|
+| `HipOsStr::try_from(hip_bytes)`, `HipPath::try_from(…)`, `try_convert` (from `HipBytes`, `HipBStr`, `HipCStr`) on Windows: well-formed WTF-8, failing with `OsStrError` | valid UTF-8 only, failing with `Utf8Error` |
+| `OsStrError` | removed (`Utf8Error`) |
+| bytes from `OsStr::as_encoded_bytes` (lone surrogates included) back into a `HipOsStr` | `unsafe { HipOsStr::from_encoded_unchecked(bytes) }`: no check, no copy, the representation is kept; convert the result for a `HipPath` |
+
 Nothing else changes: the rest of this page covers 0.8 → 0.9, and it still
 applies.
 

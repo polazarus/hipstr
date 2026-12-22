@@ -4,6 +4,10 @@ Notable changes only.
 
 ## [Unreleased]
 
+## [0.10.0-rc.1] - 2026-12-22
+
+First release candidate of 0.10, after 0.10.0-alpha.7.
+
 ### Added
 
 - `HipOsStr::from_encoded_unchecked` (unsafe, `const`): adopts a `HipBytes`
@@ -545,6 +549,18 @@ representation), with the old names kept as aliases. See
 - fix `bstr` feature in `no_std`
 - fix some clippy lints
 
+## [0.7.1] - 2026-12-03
+
+### Fixed
+
+- **soundness**: values with the thread-local `Local` (`Rc`) backend were
+  `Send`, so a clone sent to another thread could race on the reference
+  count (undefined behavior). They are no longer `Send`; use the default
+  thread-safe types to share across threads. Reported and fixed by
+  Ollie-Pearce in [#54](https://github.com/polazarus/hipstr/pull/54).
+- the docs.rs build, which fails since Rust 1.92 removed the `doc_auto_cfg`
+  feature
+
 ## [0.7.0] - 2025-01-10
 
 ### Added
@@ -572,6 +588,16 @@ representation), with the old names kept as aliases. See
 
 - compilation with `serde` for non-Windows non-Unix targets, in particular wasm
 
+## [0.6.1] - 2026-12-03
+
+### Fixed
+
+- **soundness**: values with the thread-local `Local` (`Rc`) backend were
+  `Send`, so a clone sent to another thread could race on the reference
+  count (undefined behavior). They are no longer `Send`; use the default
+  thread-safe types to share across threads. Reported and fixed by
+  Ollie-Pearce in [#54](https://github.com/polazarus/hipstr/pull/54).
+
 ## [0.6.0] - 2024-10-08
 
 ### Changed
@@ -586,6 +612,16 @@ representation), with the old names kept as aliases. See
   [#32](https://github.com/polazarus/hipstr/pull/32)
 
 - fix some new clippy lints (and some future lints)
+
+## [0.5.2] - 2026-12-03
+
+### Fixed
+
+- **soundness**: values with the thread-local `Local` (`Rc`) backend were
+  `Send`, so a clone sent to another thread could race on the reference
+  count (undefined behavior). They are no longer `Send`; use the default
+  thread-safe types to share across threads. Reported and fixed by
+  Ollie-Pearce in [#54](https://github.com/polazarus/hipstr/pull/54).
 
 ## [0.5.1] - 2024-08-02
 
@@ -698,7 +734,8 @@ Initial release
 
 <!-- [unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0...HEAD -->
 
-[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-alpha.7...HEAD
+[Unreleased]: https://github.com/polazarus/hipstr/compare/0.10.0-rc.1...HEAD
+[0.10.0-rc.1]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-rc.1
 [0.10.0-alpha.7]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.7
 [0.10.0-alpha.6]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.6
 [0.10.0-alpha.5]: https://github.com/polazarus/hipstr/releases/tag/0.10.0-alpha.5
@@ -713,8 +750,11 @@ Initial release
 [0.8.2]: https://github.com/polazarus/hipstr/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/polazarus/hipstr/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/polazarus/hipstr/compare/0.7.0...0.8.0
+[0.7.1]: https://github.com/polazarus/hipstr/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/polazarus/hipstr/compare/0.6.0...0.7.0
+[0.6.1]: https://github.com/polazarus/hipstr/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/polazarus/hipstr/compare/0.5.1...0.6.0
+[0.5.2]: https://github.com/polazarus/hipstr/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/polazarus/hipstr/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/polazarus/hipstr/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/polazarus/hipstr/compare/0.3.3...0.4.0
