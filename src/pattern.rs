@@ -37,7 +37,7 @@
 //! slices of the haystack without checks, which only the crate's patterns
 //! (delegating to `str`'s methods) can guarantee.
 //!
-//! ```compile_fail
+//! ```compile_fail,E0277
 //! struct Mine;
 //! impl hipstr::pattern::Pattern for Mine {
 //!     // …

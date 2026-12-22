@@ -158,7 +158,7 @@ mod owned_contract {
 /// `Tiny<B>`. The trait itself is crate-internal too (not re-exported at the
 /// crate root).
 ///
-/// ```compile_fail
+/// ```compile_fail,E0599
 /// use hipstr::{Arc, Wide};
 /// let mut w: Wide<'static, Arc> = Default::default();
 /// w.push(1);

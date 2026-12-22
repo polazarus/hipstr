@@ -97,22 +97,22 @@ pub struct Unique(PhantomData<One>);
 ///
 /// The internal operations cannot be reached from outside the crate:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0624
 /// use hipstr::Backend;
 /// fn panics<B: Backend>() -> bool {
 ///     B::PANIC_ON_OVERFLOW
 /// }
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0603
 /// use hipstr::backend::Counter;
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0432
 /// use hipstr::backend::BackendImpl;
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0603
 /// use hipstr::backend::{InitPrefix, UpdateResult};
 /// ```
 pub trait Backend: Sealed + BackendOps + 'static {}
