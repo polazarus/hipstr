@@ -49,7 +49,7 @@ jobs:
           git fetch --force origin "refs/tags/$v:refs/tags/$v"
           test "$(git cat-file -t "$v")" = tag \
             || { echo "::error::$v is not an annotated tag"; exit 1; }
-          crate="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          crate="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "hipstr") | .version')"
           test "$crate" = "$v" \
             || { echo "::error::Cargo.toml has version $crate, not $v"; exit 1; }
           grep -q "^## \[$v\]" CHANGELOG.md \
