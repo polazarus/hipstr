@@ -1,0 +1,111 @@
+name: release
+
+# Maintenance branch: pushing a version tag (annotated, on a `release-*`
+# branch) publishes that version to crates.io. Backports get no GitHub
+# release; `main` makes those for its own releases.
+#
+# Semver: `cargo-semver-checks` compares the API with the latest version on
+# crates.io and fails if the changes need a larger version bump. A deliberate
+# exception (e.g. a soundness fix in a patch release) is allowed by putting
+# `[semver-exempt]` in the annotated tag's message.
+#
+# Publishing uses crates.io trusted publishing (no stored token): configure it
+# once in the crate's settings on crates.io (repository `polazarus/hipstr`,
+# workflow `release.yml`, environment `release`). The `release` environment
+# can require an approval before publishing.
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: rustfmt
+
+      - name: Check the tag
+        id: tag
+        run: |
+          set -euo pipefail
+          v="$GITHUB_REF_NAME"
+          # the checkout may lack the annotated tag object
+          git fetch --force origin "refs/tags/$v:refs/tags/$v"
+          test "$(git cat-file -t "$v")" = tag \
+            || { echo "::error::$v is not an annotated tag"; exit 1; }
+          crate="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          test "$crate" = "$v" \
+            || { echo "::error::Cargo.toml has version $crate, not $v"; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md \
+            || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          git branch -r --contains "$GITHUB_SHA" | grep -qE 'origin/(main|release-.*)$' \
+            || { echo "::error::$v is not on main or a release-* branch"; exit 1; }
+          if git for-each-ref "refs/tags/$v" --format='%(contents)' | grep -qF '[semver-exempt]'; then
+            echo "semver_exempt=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "semver_exempt=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test
+        run: |
+          cargo test --all-features
+          cargo test
+
+      # warnings not denied: this line's docs have a broken intra-doc link
+      # (`crate::string::HipOsStr`), as its CI has always tolerated
+      - name: Docs
+        run: cargo doc --no-deps --all-features
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      # before the semver checks, which leave their build in the checkout
+      # (cargo publish refuses a dirty tree)
+      - name: Package
+        run: cargo publish --dry-run
+
+      - name: Semver checks against crates.io
+        if: steps.tag.outputs.semver_exempt != 'true'
+        uses: obi1kenobi/cargo-semver-checks-action@ca1782ea2c032f531b2c3fc696c447fa4962536d # v2
+
+      - name: Semver checks skipped
+        if: steps.tag.outputs.semver_exempt == 'true'
+        run: echo "::warning::semver checks skipped ([semver-exempt] in the tag message)"
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write # crates.io trusted publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+
+      - name: Authenticate to crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+
+      - name: Publish to crates.io
+        run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
