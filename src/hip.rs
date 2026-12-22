@@ -368,7 +368,7 @@ macro_rules! impl_const_accessors {
             /// assert!(S.is_inline());
             /// ```
             ///
-            /// ```compile_fail
+            /// ```compile_fail,E0080
             /// use hipstr::TinyStr;
             /// use hipstr::inline::InlineStr;
             ///

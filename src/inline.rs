@@ -289,7 +289,7 @@ impl<E: Encoding, const N: usize> Inline<E, N> {
     /// assert_eq!(S, "abc");
     /// ```
     ///
-    /// ```compile_fail
+    /// ```compile_fail,E0080
     /// use hipstr::inline::InlineStr;
     ///
     /// const S: InlineStr<2> = InlineStr::<4>::inline("abc").widen();

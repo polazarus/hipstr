@@ -792,14 +792,14 @@ fn extract_if<B: Buf<E: Unconstrained>, F: FnMut(&mut u8) -> bool>(
 ///
 /// The operations cannot be called from outside the crate:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0624
 /// use hipstr::bytes::ByteVec;
 /// fn bytes_len<V: ByteVec>(v: &V) -> usize {
 ///     v.appended_bytes().len()
 /// }
 /// ```
 ///
-/// ```compile_fail
+/// ```compile_fail,E0624
 /// use hipstr::bytes::ByteVec;
 /// fn take<V: ByteVec>(v: &mut V) {
 ///     let _ = v.take_repr::<hipstr::Wide<'static, hipstr::Arc>>();
