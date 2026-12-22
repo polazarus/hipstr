@@ -109,6 +109,7 @@ doc_links! {
     cstr_tiny: "`TinyCStr`" => "crate::cstr::TinyCStr" if all(feature = "tiny", feature = "cstr"), else "cstr/type.TinyCStr.html";
     os_string_hip: "`HipOsStr`" => "crate::os_string::HipOsStr" if all(feature = "hip", feature = "osstr"), else "os_string/type.HipOsStr.html";
     os_string_small: "`SmallOsStr`" => "crate::os_string::SmallOsStr" if all(feature = "small", feature = "osstr"), else "os_string/type.SmallOsStr.html";
+    os_string_windows: "`os_string::windows`" => "crate::os_string::windows" if feature = "osstr", else "os_string/windows/index.html";
     os_string_tiny: "`TinyOsStr`" => "crate::os_string::TinyOsStr" if all(feature = "tiny", feature = "osstr"), else "os_string/type.TinyOsStr.html";
     path_hip: "`HipPath`" => "crate::path::HipPath" if all(feature = "hip", feature = "path"), else "path/type.HipPath.html";
     path_small: "`SmallPath`" => "crate::path::SmallPath" if all(feature = "small", feature = "path"), else "path/type.SmallPath.html";

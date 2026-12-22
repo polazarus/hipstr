@@ -422,7 +422,7 @@ fn error_formatting() {
     use alloc::format;
     use core::error::Error;
 
-    use crate::convert::{InlineConvertError, OsStrError};
+    use crate::convert::InlineConvertError;
 
     let e = HipStr::try_from(W::from(&b"\xff"[..])).unwrap_err();
     assert_eq!(format!("{e}"), format!("{}", e.reason()));
@@ -438,11 +438,10 @@ fn error_formatting() {
     let nul = HipCStr::try_from(W::from(&b"a\0"[..])).unwrap_err();
     assert_eq!(format!("{nul}"), "interior NUL byte at position 1");
 
-    let os = OsStrError { valid_up_to: 3 };
-    assert_eq!(os.valid_up_to(), 3);
-    assert_eq!(format!("{os}"), "not a valid OS string from position 3");
+    let os = *e.reason();
 
-    let capacity = InlineConvertError::<OsStrError>::Capacity(crate::inline::CapacityError);
+    let capacity =
+        InlineConvertError::<core::str::Utf8Error>::Capacity(crate::inline::CapacityError);
     assert_eq!(format!("{capacity}"), "insufficient capacity");
     assert!(capacity.source().is_some());
     let invalid = InlineConvertError::Invalid(os);

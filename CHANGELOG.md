@@ -10,9 +10,27 @@ Notable changes only.
   as an OS string as it is (no check, no copy; borrowed, inline or shared
   stays so). Like std, there is no path version: convert the result into a
   `HipPath`, which keeps the representation too.
+- `os_string::windows` documentation page: how OS strings are converted
+  (within std's documented contract) and joined (relying on std's WTF-8) on
+  Windows, and the tests that compare it with std.
 
 ### Changed
 
+- Windows: `push` on OS strings (`HipOsStr`, `SmallOsStr`, `TinyOsStr`,
+  `InlineOsStr::try_push`, and `Extend`/`FromIterator`) concatenates valid
+  UTF-8 edges and joins WTF-8 surrogate pairs without allocating, as before,
+  but faster: an inlined ASCII check, and a UTF-8 classification of the
+  edges without `from_utf8`. Any other edge (none with std's WTF-8, but for
+  instance RFC 2295's OMG-WTF-8 split halves) is now joined by
+  `OsString::push`, on the bytes around the junction only, instead of being
+  concatenated.
+- **breaking**: the safe conversions from bytes to OS strings and paths
+  (`TryFrom<HipBytes>`, `try_convert`, from `bstr` and `cstr` too) accept
+  only valid UTF-8 on Windows, as on other non-Unix platforms, and fail with
+  `Utf8Error`; `OsStrError` is removed. Validated UTF-8 is within std's
+  documented contract, where well-formed WTF-8 relied on std's undocumented
+  encoding. Bytes from an OS string, lone surrogates included, are adopted
+  with the unsafe `HipOsStr::from_encoded_unchecked`.
 - **breaking**: removed the `Repr` and `Inline` crate-root re-exports.
   `Repr` is now crate-internal; use the public `Wide`, `Small` and `Tiny`
   representation types directly. The generic `Inline` type remains available
