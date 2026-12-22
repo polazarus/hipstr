@@ -286,6 +286,52 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::OsStr, R> {
         Self::from_owned(unsafe { OsString::from_encoded_bytes_unchecked(bytes) })
     }
 
+    /// Adopts encoded bytes as they are: no check, no copy, and a borrowed,
+    /// inline or shared value stays so. The checked conversion is
+    /// [`Hip::try_convert`]; the safe one back is
+    /// [`Hip::convert`].
+    ///
+    /// # Safety
+    ///
+    /// Same as `OsStr::from_encoded_bytes_unchecked`: the bytes must come
+    /// from `as_encoded_bytes` / `into_encoded_bytes` of OS strings on the
+    /// same platform and Rust version, possibly concatenated or split at
+    /// valid boundaries, or be valid UTF-8.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::ffi::OsStr;
+    /// use hipstr::{HipBytes, HipOsStr};
+    ///
+    /// let bytes = HipBytes::from(OsStr::new("config").as_encoded_bytes());
+    /// // SAFETY: the bytes of an OS string
+    /// let os = unsafe { HipOsStr::from_encoded_unchecked(bytes) };
+    /// assert_eq!(os, OsStr::new("config"));
+    /// ```
+    ///
+    /// As in std, there is no path version: convert the OS string, which
+    /// keeps the representation too.
+    ///
+    /// ```
+    /// # use std::path::Path;
+    /// use hipstr::{HipBytes, HipOsStr, HipPath};
+    ///
+    /// let bytes = HipBytes::from(Path::new("a/b").as_os_str().as_encoded_bytes());
+    /// // SAFETY: the bytes of a path
+    /// let path: HipPath = unsafe { HipOsStr::from_encoded_unchecked(bytes) }.into();
+    /// assert_eq!(path, Path::new("a/b"));
+    /// ```
+    ///
+    #[doc = hip_try_convert!()]
+    #[doc = hip_convert!()]
+    #[inline]
+    #[must_use]
+    pub const unsafe fn from_encoded_unchecked(bytes: Hip<enc::Bytes, R>) -> Self {
+        // SAFETY: precondition; same representation, no terminator either way
+        unsafe { Self::from_repr(bytes.into_repr()) }
+    }
+
     /// Converts into its encoded bytes (see `OsString::into_encoded_bytes`).
     ///
     /// For a conversion to `HipBytes` keeping the storage, use

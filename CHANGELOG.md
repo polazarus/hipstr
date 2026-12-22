@@ -4,6 +4,13 @@ Notable changes only.
 
 ## [Unreleased]
 
+### Added
+
+- `HipOsStr::from_encoded_unchecked` (unsafe, `const`): adopts a `HipBytes`
+  as an OS string as it is (no check, no copy; borrowed, inline or shared
+  stays so). Like std, there is no path version: convert the result into a
+  `HipPath`, which keeps the representation too.
+
 ### Changed
 
 - **breaking**: removed the `Repr` and `Inline` crate-root re-exports.
