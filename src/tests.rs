@@ -2880,3 +2880,39 @@ fn reserve_exact_that_fits() {
     s.try_reserve_exact(8).unwrap();
     assert_eq!(s.as_ptr(), ptr, "kept in place");
 }
+
+/// `from_encoded_unchecked` keeps the representation: borrowed stays
+/// borrowed, a shared buffer stays shared, inline stays inline.
+#[cfg(all(
+    feature = "std",
+    feature = "osstr",
+    feature = "path",
+    feature = "bytes"
+))]
+#[test]
+fn from_encoded_unchecked_adopts_as_is() {
+    use std::ffi::OsStr;
+    use std::path::Path;
+
+    let borrowed = HipBytes::from_static(b"static name");
+    // SAFETY: UTF-8
+    let os = unsafe { HipOsStr::from_encoded_unchecked(borrowed.clone()) };
+    assert!(os.is_borrowed());
+    assert_eq!(os.as_encoded_bytes().as_ptr(), borrowed.as_ptr());
+    assert_eq!(os, OsStr::new("static name"));
+
+    let heap = HipBytes::from(&[b'x'; 64][..]);
+    // SAFETY: UTF-8
+    let path: HipPath = unsafe { HipOsStr::from_encoded_unchecked(heap.clone()) }.into();
+    assert_eq!(
+        path.as_os_str().as_encoded_bytes().as_ptr(),
+        heap.as_ptr(),
+        "shared"
+    );
+    assert_eq!(path, Path::new(core::str::from_utf8(&[b'x'; 64]).unwrap()));
+
+    // SAFETY: UTF-8
+    let inline = unsafe { HipOsStr::from_encoded_unchecked(HipBytes::from(&b"ab"[..])) };
+    assert!(inline.is_inline());
+    assert_eq!(inline, OsStr::new("ab"));
+}
