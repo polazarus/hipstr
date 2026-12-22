@@ -397,6 +397,11 @@ impl<const WORDS: usize, const HIGH: bool> Inline<WORDS, HIGH> {
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
+    #![allow(
+        clippy::cast_possible_truncation,
+        reason = "test idioms: test data wraps on purpose"
+    )]
+
     use super::*;
 
     fn every_length<const WORDS: usize, const HIGH: bool>() {
@@ -492,6 +497,7 @@ mod tests {
         let tiny = Tiny::new();
         // Read the raw length byte at the layout-defined offset; this stays
         // meaningful on big-endian targets too.
+        // SAFETY: the offset is within the value, which is initialized
         unsafe {
             assert_eq!(
                 *(&raw const basic).cast::<u8>().add(Basic::LEN_OFFSET),

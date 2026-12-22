@@ -1,3 +1,8 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    reason = "the input bytes wrap on purpose"
+)]
+
 use divan::Bencher;
 use hipstr::HipStr;
 
@@ -6,6 +11,7 @@ fn main() {
 }
 
 const S: &[u8] = &[42; 42];
+// SAFETY: ASCII bytes (`*`)
 const S2: &str = unsafe { std::str::from_utf8_unchecked(S) };
 
 /// The three sizes against `String`, on the operations their layouts change:
@@ -16,7 +22,7 @@ mod sizes {
     use divan::black_box;
     use hipstr::{SmallStr, TinyStr};
 
-    use super::*;
+    use super::{Bencher, HipStr, S2};
 
     const LENS: &[usize] = &[0, 7, 15, 23, 42];
 
@@ -27,7 +33,7 @@ mod sizes {
 
     impl Text for String {
         fn push_str(&mut self, s: &str) {
-            String::push_str(self, s);
+            Self::push_str(self, s);
         }
     }
 
@@ -72,10 +78,7 @@ mod sizes {
     }
 
     #[divan::bench(types = [Vec<u8>, hipstr::HipBytes<'static>, hipstr::SmallBytes<'static>, hipstr::TinyBytes], args = [16, 256])]
-    fn retain_drain<T: From<Vec<u8>> + Extend<u8>>(b: Bencher, n: usize)
-    where
-        T: VecLike,
-    {
+    fn retain_drain<T: From<Vec<u8>> + Extend<u8> + VecLike>(b: Bencher, n: usize) {
         b.with_inputs(|| T::from((0..n).map(|i| i as u8).collect::<Vec<u8>>()))
             .bench_local_values(|mut v| {
                 v.retain_odd();

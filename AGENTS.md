@@ -15,8 +15,8 @@ Guidance for coding agents working in this repository (`hipstr`, Rust crate).
   - `cargo check --target wasm32-unknown-unknown --all-features`
 - Formatting and linting:
   - `cargo fmt --all --check`
-  - `cargo clippy --all-features -- -D warnings` (blocking in releases)
-  - `cargo clippy --target x86_64-pc-windows-msvc --all-features -- -D warnings` (Windows-only code; type-checks from Linux, blocking in releases)
+  - `cargo clippy --all-features --all-targets -- -D warnings` (blocking in releases; test idioms are allowed per test module, with a reason)
+  - `cargo clippy --target x86_64-pc-windows-msvc --all-features --all-targets -- -D warnings` (Windows-only code; type-checks from Linux, blocking in releases)
   - `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features`
 - Do not "fix" a clippy warning on `#[inline(always)]` (`inline_always`) by downgrading it to `#[inline]` without evidence that performance is unaffected (a benchmark across a crate boundary, or the generated assembly): plain `#[inline]` can leave the function out of line. Keep `#[inline(always)]` where it was measured, with an `allow` (module level at most) whose reason states the measurement.
 - Unsafe code, pointer provenance, panic/unwind safety, and cross-platform (Windows WTF-8/Unix/32-bit/no-atomics) behavior are important. Prefer `core::mem::DropGuard` for simple cleanup guards when equally efficient; add panic-path tests that run under Miri.

@@ -1,3 +1,8 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    reason = "test idioms: test data wraps on purpose"
+)]
+
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -161,7 +166,9 @@ fn copy_on_write<R: crate::repr::ReprOps<'static>>() {
             assert_eq!(a.as_slice(), d.as_slice(), "original untouched");
             let mut expected = d.clone();
             expected.push(42);
-            expected.iter_mut().for_each(|x| *x = x.wrapping_add(1));
+            for x in &mut expected {
+                *x = x.wrapping_add(1);
+            }
             assert_eq!(b.as_slice(), expected.as_slice());
         }
     }
@@ -203,7 +210,7 @@ fn truncate_and_pop<R: crate::repr::ReprOps<'static>>() {
     for len in lengths::<R>() {
         let d = data(len);
         let mut r = R::from_borrowed(&POOL[..len]);
-        let mut v = d.clone();
+        let mut v = d;
         assert_eq!(r.pop(), v.pop());
         r.truncate(len / 2);
         v.truncate(len / 2);

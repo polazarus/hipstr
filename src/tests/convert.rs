@@ -377,13 +377,13 @@ fn inline_bridges() {
 
     // Hip <-> Inline
     let h = HipStr::from(String::from_utf8(LONG.to_vec()).unwrap());
+    // the 1-word inline capacity: one byte less than a word
+    const TINY: usize = size_of::<usize>() - 1;
     assert!(h.try_to_inline::<8>().is_none());
     let long: InlineStr<64> = h.try_to_inline().unwrap();
     assert_eq!(long.as_bytes(), LONG);
     assert!(SmallStr::try_from_inline(&long).is_none());
     assert_eq!(HipStr::from(long), h, "From goes to the heap");
-    // the 1-word inline capacity: one byte less than a word
-    const TINY: usize = size_of::<usize>() - 1;
     let t = TinyStr::from_inline(InlineStr::<TINY>::inline("abc"));
     assert!(t.is_inline());
     let w = HipStr::try_from_inline(&InlineStr::<23>::inline("x")).unwrap();
@@ -481,7 +481,7 @@ fn shared_bytes_compare_equal_without_reading() {
     assert_eq!(a.as_ptr(), c.as_ptr());
     assert_eq!(a.cmp(&b), Ordering::Equal);
     assert_eq!(a.partial_cmp(&c), Some(Ordering::Equal));
-    assert!(a == c);
+    assert_eq!(a, c);
     // same pointer, different lengths: compared normally
     let prefix = a.slice(0..10);
     assert_eq!(prefix.partial_cmp(&a), Some(Ordering::Less));
@@ -499,8 +499,8 @@ fn shared_bytes_compare_equal_without_reading() {
 #[test]
 fn splice_replacement_lengths() {
     let base: Vec<u8> = (0..100).collect();
-    for n in [0, 3, 63, 64, 65, 200] {
-        let with: Vec<u8> = (0..n).map(|i| i as u8 ^ 0xAA).collect();
+    for n in [0u8, 3, 63, 64, 65, 200] {
+        let with: Vec<u8> = (0..n).map(|i| i ^ 0xAA).collect();
         let mut expected = base.clone();
         let removed: Vec<u8> = expected.splice(10..20, with.iter().copied()).collect();
         let mut h = W::from(&base[..]);
@@ -515,13 +515,7 @@ fn splice_replacement_lengths() {
 fn splice_replacement_panics() {
     let mut h = W::from(LONG);
     let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
-        let it = (0..100u8).map(|i| {
-            if i == 70 {
-                panic!("in the replacement")
-            } else {
-                i
-            }
-        });
+        let it = (0..100u8).inspect(|&i| assert_ne!(i, 70, "in the replacement"));
         drop(h.splice(0..4, it));
     }));
     assert!(result.is_err());
@@ -896,7 +890,7 @@ mod shared_conversions {
         let b: W = c.convert();
         assert_eq!((b.as_ptr(), b.as_slice()), (ptr, LONG));
         assert_eq!(keep.as_bytes(), LONG);
-        let b2: W = (&keep).to_converted();
+        let b2: W = keep.to_converted();
         assert_eq!((b2.as_ptr(), b2.as_slice()), (ptr, LONG));
     }
 

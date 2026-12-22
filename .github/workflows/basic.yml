@@ -151,15 +151,11 @@ jobs:
         with:
           tool: clippy-sarif,sarif-fmt
 
-      # No `--all-targets`: it compiles the test harnesses, so the scan would
-      # also report `#[cfg(test)]` code, `tests/` and `benches/`. The library
-      # is what users compile; tests are linted by their own judgement, and
-      # clippy's `--all-targets` findings there are mostly style
-      # (`many_single_char_names`, `should_panic_without_expect`). The benches
-      # are still compiled by `verify.yml`.
+      # Every target: the library, its tests, the integration tests and the
+      # benches (test idioms are allowed per test module, with a reason).
       - name: Run clippy
         run: >
-          cargo clippy --all-features --message-format=json
+          cargo clippy --all-features --all-targets --message-format=json
           | clippy-sarif
           | tee rust-clippy-results.sarif
           | sarif-fmt
@@ -169,7 +165,7 @@ jobs:
       # type-checks, so it runs from here without a Windows linker.
       - name: Run clippy for Windows
         run: >
-          cargo clippy --target x86_64-pc-windows-msvc --all-features --message-format=json
+          cargo clippy --target x86_64-pc-windows-msvc --all-features --all-targets --message-format=json
           | clippy-sarif
           | tee rust-clippy-windows-results.sarif
           | sarif-fmt

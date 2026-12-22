@@ -52,16 +52,18 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
+      # every target: the library, its tests, the integration tests and the
+      # benches
       - name: Clippy (blocking for releases)
         if: inputs.clippy_blocking
-        run: cargo clippy --all-features -- -D warnings
+        run: cargo clippy --all-features --all-targets -- -D warnings
 
       # The Windows-only code (WTF-8 validation and surrogate joining, the
       # `PathBuf` fallbacks) is not compiled on Linux. Clippy only
       # type-checks, so it runs from Linux without a Windows linker.
       - name: Clippy for Windows (blocking for releases)
         if: inputs.clippy_blocking
-        run: cargo clippy --target x86_64-pc-windows-msvc --all-features -- -D warnings
+        run: cargo clippy --target x86_64-pc-windows-msvc --all-features --all-targets -- -D warnings
 
       - name: Run tests
         run: |

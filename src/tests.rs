@@ -1,5 +1,13 @@
 //! Tests of the public layer, through the aliases.
 
+#![allow(
+    clippy::many_single_char_names,
+    clippy::nonminimal_bool,
+    clippy::cmp_owned,
+    clippy::items_after_statements,
+    reason = "test idioms: one letter per value under test; comparison operators are tested in both directions; comparisons with owned std types are tested; helper types next to the case that uses them"
+)]
+
 use alloc::borrow::Cow;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -556,6 +564,10 @@ mod const_accessors {
     inline_ctors!(HipStr<'static>, HipBytes<'static>; SmallStr<'static>, SmallBytes<'static>; TinyStr, TinyBytes);
 
     // `Tiny*` types cannot borrow: check the typed accessors on empty values.
+    #[allow(
+        clippy::assert_is_empty,
+        reason = "a const context: `assert_eq!` is not const"
+    )]
     const _: () = {
         let s = TinyStr::new();
         assert!(s.as_str().is_empty());
@@ -698,7 +710,7 @@ mod loom_threads {
                 assert_eq!(reader, LONG);
                 drop(reader);
             });
-            let tiny: TinyStr = (&s).to_converted();
+            let tiny: TinyStr = s.to_converted();
             assert_eq!(tiny, LONG);
             drop(s);
             t.join().unwrap();
@@ -790,7 +802,10 @@ mod glue {
         let v: Vec<u8> = s.clone().into();
         assert_eq!(v, LONG.as_bytes());
         assert_eq!(s.cmp(&HipStr::from("b")), "a".cmp("b"));
-        assert!(Some(core::cmp::Ordering::Less) == s.partial_cmp(&HipStr::from("b")));
+        assert_eq!(
+            Some(core::cmp::Ordering::Less),
+            s.partial_cmp(&HipStr::from("b"))
+        );
         let owned: Cow<'_, str> = Cow::Owned(LONG.to_string());
         assert_eq!(HipStr::from(owned), LONG);
         let boxed: Box<str> = LONG.into();
@@ -1008,8 +1023,8 @@ mod glue {
         assert!(dbg.contains("SliceError"), "{dbg}");
         let b = HipBytes::from(b"abc");
         let e = b.try_slice(4..).unwrap_err();
-        assert!(!alloc::format!("{e}").is_empty());
-        assert!(!alloc::format!("{e:?}").is_empty());
+        assert_ne!(alloc::format!("{e}"), "");
+        assert_ne!(alloc::format!("{e:?}"), "");
         for kind in [
             slice::SliceErrorKind::StartGreaterThanEnd,
             slice::SliceErrorKind::StartOutOfBounds,
@@ -1186,16 +1201,12 @@ mod parity {
         let mut b = HipBytes::from(b"abcdef" as &[u8]);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             let mut m = b.mutate();
-            drop(
-                m.splice(
-                    1..4,
-                    [b'x']
-                        .into_iter()
-                        .chain(core::iter::from_fn(|| -> Option<u8> {
-                            panic!("replacement")
-                        })),
-                ),
-            );
+            drop(m.splice(
+                1..4,
+                core::iter::once(b'x').chain(core::iter::from_fn(|| -> Option<u8> {
+                    panic!("replacement")
+                })),
+            ));
         }));
         assert!(r.is_err());
         assert_eq!(b, b"aef" as &[u8]);
@@ -1246,7 +1257,7 @@ mod parity {
     fn try_reserve_errors_are_std() {
         let mut b = TinyBytes::from(b"x");
         let e: alloc::collections::TryReserveError = b.try_reserve(usize::MAX).unwrap_err();
-        assert!(!alloc::format!("{e}").is_empty());
+        assert_ne!(alloc::format!("{e}"), "");
         b.try_reserve_exact(10).unwrap();
         assert!(b.capacity() >= 11);
         b.reserve_exact(100);
@@ -1320,8 +1331,8 @@ mod parity {
         assert_eq!(&*Box::<core::ffi::CStr>::from(c.clone()), c"abc");
         let v = HipCStr::from_vec_with_nul(b"z\0".to_vec()).unwrap();
         assert_eq!(v, c"z");
-        // SAFETY: no NUL
         assert_eq!(
+            // SAFETY: no NUL
             unsafe { SmallCStr::from_vec_unchecked(b"q".to_vec()) },
             c"q"
         );
@@ -1357,7 +1368,7 @@ mod parity {
         p.set_file_name("y");
         assert_eq!(p, Path::new("/usr/lib/y"));
         assert_eq!((&p).into_iter().count(), 4);
-        assert!(HipPath::from("").pop() == false);
+        assert!(!HipPath::from("").pop());
         assert!(!HipPath::from("/").set_extension("x"));
         #[cfg(not(miri))] // leaks on purpose
         {
@@ -1415,7 +1426,7 @@ mod parity_coverage {
         assert_eq!(&*Box::<[u8]>::from(HipBytes::from(b"xy")), b"xy");
 
         let mut s = HipBytes::from(b"abcdef");
-        let mut sp = s.splice(1..4, [b'X']);
+        let mut sp = s.splice(1..4, *b"X");
         assert_eq!(sp.next_back(), Some(b'd'));
         assert!(format!("{sp:?}").contains("Splice"));
         drop(sp);
@@ -1884,9 +1895,8 @@ mod perf {
     fn extend_is_atomic_on_panic() {
         let mut b = HipBytes::from(LONG);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
-            b.extend((0..100u8).map(|i| {
+            b.extend((0..100u8).inspect(|&i| {
                 assert!(i < 40, "stop");
-                i
             }));
         }));
         assert!(r.is_err());
@@ -2829,7 +2839,7 @@ mod tiny_shared_conversion {
             drop(reader);
         });
         barrier.wait();
-        let tiny: TinyStr = (&source).to_converted();
+        let tiny: TinyStr = source.to_converted();
         assert_eq!(tiny, LONG);
         handle.join().unwrap();
         assert_eq!(source, LONG);
@@ -2842,7 +2852,7 @@ mod tiny_shared_conversion {
         let source = HipStr::from(LONG);
         let ptr = source.as_ptr();
         let kept = source.clone();
-        let mut tiny: TinyStr = (&source).to_converted();
+        let mut tiny: TinyStr = source.to_converted();
         assert_eq!(tiny, LONG);
         assert_eq!(tiny.as_ptr(), ptr);
         assert_eq!(kept, LONG);

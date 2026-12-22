@@ -1,3 +1,8 @@
+#![allow(
+    clippy::too_many_lines,
+    reason = "test idioms: one case per type and representation"
+)]
+
 use serde::Deserialize;
 use serde_test::{
     Token, assert_de_tokens, assert_de_tokens_error, assert_ser_tokens, assert_tokens,

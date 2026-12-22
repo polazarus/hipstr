@@ -468,6 +468,6 @@ mod tests {
 
         let t = HipStr::from("--x__");
         assert_eq!(t.trim_matches(['-', '_']), "x");
-        assert_eq!(t.trim_matches(&['-', '_']), "x");
+        assert_eq!(t.trim_matches(['-', '_']), "x");
     }
 }

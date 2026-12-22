@@ -1,5 +1,9 @@
 // Out-of-order ranges are what these tests check.
 #![expect(clippy::reversed_empty_ranges, reason = "invalid ranges are tested")]
+#![allow(
+    clippy::many_single_char_names,
+    reason = "test idioms: one letter per value under test"
+)]
 
 use alloc::borrow::ToOwned;
 use alloc::rc::Rc;
@@ -51,6 +55,7 @@ fn test_ptr() {
     let mut h = H::inline(ABCDEF);
     let p_const = h.as_ptr();
     let p_mut = h.as_mut_ptr().unwrap();
+    // SAFETY: unique (`as_mut_ptr` returned a pointer)
     assert_eq!(p_mut, unsafe { h.as_mut_ptr_unchecked() });
     assert_eq!(p_const, h.as_slice().as_ptr());
     assert_eq!(p_mut, h.as_mut_slice().unwrap().as_mut_ptr());
@@ -58,6 +63,7 @@ fn test_ptr() {
     let mut h = H::from(MEDIUM);
     let p_const = h.as_ptr();
     let p_mut = h.as_mut_ptr().unwrap();
+    // SAFETY: unique (`as_mut_ptr` returned a pointer)
     assert_eq!(p_mut, unsafe { h.as_mut_ptr_unchecked() });
     assert_eq!(p_const, h.as_slice().as_ptr());
     assert_eq!(p_mut, h.as_mut_slice().unwrap().as_mut_ptr());
@@ -73,21 +79,23 @@ fn test_ptr() {
 /// Tests that `as_mut_ptr_unchecked` panics when the sequence is shared in debug.
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "self.repr.is_unique()")]
 fn test_ptr_panic_shared() {
     let mut h = H::from(MEDIUM);
     let _h2 = h.clone();
     assert!(h.as_mut_ptr().is_none());
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { h.as_mut_ptr_unchecked() };
 }
 
 /// Tests that `as_mut_ptr_unchecked` panics when the sequence is borrowed in debug.
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "self.repr.is_unique()")]
 fn test_ptr_panic_borrowed() {
     let mut h = H::borrowed(MEDIUM);
     assert!(h.as_mut_ptr().is_none());
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { h.as_mut_ptr_unchecked() };
 }
 
@@ -123,7 +131,7 @@ fn test_inline() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "value too long to be inlined")]
 fn test_inline_panic() {
     let _ = H::inline(MEDIUM);
 }
@@ -466,21 +474,21 @@ fn test_slice_allocated() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "start index 4")]
 fn test_slice_panic_start() {
     let a = H::borrowed(ABC);
     let _b = a.slice(4..);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "end index 5")]
 fn test_slice_panic_end() {
     let a = H::borrowed(ABC);
     let _b = a.slice(0..5);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "starts at 3 but ends at 2")]
 fn test_slice_panic_mixed() {
     let a = H::borrowed(ABC);
     let _b = a.slice(3..2);
@@ -490,11 +498,16 @@ fn test_slice_panic_mixed() {
 fn test_slice_unchecked() {
     use core::ops::Bound;
     let a = H::borrowed(ABC);
+    // SAFETY: in bounds
     assert_eq!(unsafe { a.slice_unchecked(0..2) }, b"ab");
+    // SAFETY: in bounds
     assert_eq!(unsafe { a.slice_unchecked(0..=1) }, b"ab");
+    // SAFETY: in bounds
     assert_eq!(unsafe { a.slice_unchecked(..2) }, b"ab");
+    // SAFETY: in bounds
     assert_eq!(unsafe { a.slice_unchecked(..) }, ABC);
     assert_eq!(
+        // SAFETY: in bounds
         unsafe { a.slice_unchecked((Bound::Excluded(0), Bound::Unbounded)) },
         b"bc"
     );
@@ -502,25 +515,28 @@ fn test_slice_unchecked() {
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range out of bounds")]
 fn test_slice_unchecked_debug_panic_start() {
     let a = H::borrowed(ABC);
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(4..) };
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range out of bounds")]
 fn test_slice_unchecked_debug_panic_end() {
     let a = H::borrowed(ABC);
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(..5) };
 }
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "range out of bounds")]
 fn test_slice_unchecked_debug_panic_mixed() {
     let a = H::borrowed(ABC);
+    // SAFETY: not met on purpose: the debug check panics before any access
     let _ = unsafe { a.slice_unchecked(3..2) };
 }
 
@@ -540,7 +556,7 @@ fn test_try_slice_start_out_of_bounds() {
     assert_eq!(err.start(), 7);
     assert_eq!(err.end(), 6);
     assert_eq!(err.range(), 7..6);
-    assert!(ptr::eq(err.as_source(), &H_ABCDEF));
+    assert!(ptr::eq(err.as_source(), &raw const H_ABCDEF));
     assert_eq!(
         format!("{err:?}"),
         "SliceError { kind: StartOutOfBounds, start: 7, end: 6, bytes: [97, 98, 99, 100, 101, 102] }"
@@ -1215,6 +1231,7 @@ fn test_slice_ref_unchecked() {
     let s = Owned::from(ABC);
     let a = H::borrowed(s.as_slice());
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(&a[0..1]), A);
         assert_eq!(a.slice_ref_unchecked(&a[0..0]), EMPTY_SLICE);
@@ -1223,6 +1240,7 @@ fn test_slice_ref_unchecked() {
 
     let a = H::from(s.as_slice());
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(&a[0..1]), A);
         assert_eq!(a.slice_ref_unchecked(&a[0..0]), EMPTY_SLICE);
@@ -1232,6 +1250,7 @@ fn test_slice_ref_unchecked() {
     let s = b"*".repeat(42);
     let a = H::from(s);
 
+    // SAFETY: a slice of `a` itself
     unsafe {
         assert_eq!(a.slice_ref_unchecked(&a[0..1]), b"*");
         assert_eq!(a.slice_ref_unchecked(&a[0..41]).as_ptr(), a.as_ptr());
@@ -1266,7 +1285,7 @@ fn test_slice_ref() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "slice reference not inside the value")]
 fn test_slice_ref_panic() {
     let s = Owned::from(ABC);
     let a = H::borrowed(s.as_slice());
@@ -1298,6 +1317,7 @@ fn test_set_len() {
     let mut h = H::with_capacity(INLINE_CAPACITY);
     assert_eq!(h.len(), 0);
     h.spare_capacity_mut().fill(MaybeUninit::new(0));
+    // SAFETY: unique, 10 bytes of capacity, initialized by `fill`
     unsafe {
         h.set_len(10);
     }
@@ -1305,17 +1325,20 @@ fn test_set_len() {
 
     let mut h = H::with_capacity(INLINE_CAPACITY + 1);
     assert_eq!(h.len(), 0);
+    // SAFETY: shrinking to 0
     unsafe {
         h.set_len(0);
     }
     assert_eq!(h.len(), 0);
     h.spare_capacity_mut().fill(MaybeUninit::new(0));
+    // SAFETY: unique, 10 bytes of capacity, initialized by `fill`
     unsafe {
         h.set_len(10);
     }
     assert_eq!(h.len(), 10);
 
     let mut x = H::borrowed(b"abc");
+    // SAFETY: shrinking a borrowed value (2 <= 3)
     unsafe {
         x.set_len(2);
     }
@@ -1324,9 +1347,10 @@ fn test_set_len() {
 
 #[test]
 #[cfg(debug_assertions)]
-#[should_panic]
+#[should_panic(expected = "growing a borrowed or shared value")]
 fn test_set_len_debug_panic() {
     let mut x = H::borrowed(b"abc");
+    // SAFETY: not met on purpose: the debug check panics before any access
     unsafe {
         x.set_len(4);
     }
@@ -1367,7 +1391,7 @@ fn test_concat() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "inconsistent iterator")]
 fn test_concat_bad_iter() {
     #[derive(Clone)]
     struct I(Option<Rc<Cell<&'static [u8]>>>);
@@ -1421,7 +1445,7 @@ fn test_join() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "inconsistent iterator")]
 fn test_join_bad_iter() {
     #[derive(Clone)]
     struct I(Option<Rc<Cell<&'static [u8]>>>);
@@ -1437,7 +1461,7 @@ fn test_join_bad_iter() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "inconsistent iterator")]
 fn test_join_bad_iter2() {
     #[derive(Clone)]
     struct I(alloc::vec::IntoIter<Rc<Cell<&'static [u8]>>>);

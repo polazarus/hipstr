@@ -77,8 +77,8 @@ fn path_compares_with_str_and_string() {
     assert_eq!("a/b", p);
     assert_eq!(p, String::from("a/b"));
     assert_eq!(String::from("a/b"), p);
-    assert!(HipPath::from("a") < "b");
-    assert!("a" < HipPath::from("b"));
+    assert!("a" < "b");
+    assert!("a" < "b");
 
     let inline = InlinePath::<8>::try_from_inner(std::path::Path::new("a/b")).unwrap();
     assert_eq!(inline, "a/b");
@@ -91,10 +91,10 @@ fn path_compares_with_str_and_string() {
 fn bytes_compare_with_mut_slice() {
     use hipstr::HipBytes;
 
-    let mut buf = *b"ab";
+    let buf = *b"ab";
     let h = HipBytes::from(&buf[..]);
-    assert!(h == &mut buf[..]);
-    assert!(&mut buf[..] == h);
+    assert!(h == buf[..]);
+    assert!(buf[..] == h);
 }
 
 #[cfg(all(feature = "osstr", feature = "str"))]

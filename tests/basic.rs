@@ -11,17 +11,23 @@ use std::hint::black_box;
 use hipstr::{HipBytes, HipStr};
 
 #[inline(never)]
+#[must_use]
 pub fn new(slice: &str) -> HipStr<'static> {
     HipStr::from(slice)
 }
 
+/// # Panics
+///
+/// If `slice` does not fit inline.
 #[inline(never)]
+#[must_use]
 pub fn new_inline(slice: &str) -> HipStr<'static> {
     assert!(slice.len() < HipStr::inline_capacity());
     HipStr::from(slice)
 }
 
 #[inline(never)]
+#[must_use]
 pub fn klone<'a>(slice: &HipBytes<'a>) -> HipBytes<'a> {
     slice.clone()
 }

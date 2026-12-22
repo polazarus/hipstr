@@ -27,7 +27,7 @@ fn read_all<'a, S: AsRef<str> + 'a>(values: impl IntoIterator<Item = &'a S>) -> 
 }
 
 mod read {
-    use super::*;
+    use super::{Bencher, HipStr, N, SmallStr, TinyStr, black_box, heap_strings, read_all};
 
     #[divan::bench]
     fn small_heap(bencher: Bencher) {
@@ -84,7 +84,7 @@ mod read {
 /// predictor can memorize (a short repeated pattern would be learned, which
 /// favors branchy reads unrealistically).
 mod read_mixed {
-    use super::*;
+    use super::{Bencher, LONG, SmallStr, TinyStr, black_box, read_all};
 
     const M: usize = 16 * 1024;
 
@@ -137,7 +137,7 @@ mod read_mixed {
 }
 
 mod from_string {
-    use super::*;
+    use super::{Bencher, HipStr, LONG, SmallStr, TinyStr};
 
     #[divan::bench]
     fn small(bencher: Bencher) {
@@ -166,7 +166,7 @@ mod from_string {
 mod convert {
     use hipstr::{HipBytes, HipCStr, LocalHipStr};
 
-    use super::*;
+    use super::{Bencher, HipStr, LONG, TinyStr};
 
     #[divan::bench]
     fn wide_to_tiny(bencher: Bencher) {
@@ -215,7 +215,7 @@ mod convert {
 /// (copy-on-write checks on every call), through the in-place guard
 /// (`mutate`), and with `String` as the baseline.
 mod push {
-    use super::*;
+    use super::{Bencher, HipStr, SmallStr, TinyStr, black_box};
 
     const LENS: [usize; 3] = [8, 64, 4096];
     const CHUNK: &str = "0123456789";
@@ -246,7 +246,7 @@ mod push {
     fn string_str(bencher: Bencher, n: usize) {
         bencher.bench(|| {
             let mut s = String::new();
-            for _ in 0..black_box(n) / CHUNK.len() + 1 {
+            for _ in 0..=(black_box(n) / CHUNK.len()) {
                 s.push_str(black_box(CHUNK));
             }
             s
@@ -340,7 +340,7 @@ mod push {
 /// shrinking). Each sample gets a fresh value; making and dropping it is not
 /// timed.
 mod single {
-    use super::*;
+    use super::{Bencher, HipStr, LONG, SmallStr, TinyStr, black_box};
 
     const CHUNK: &str = "0123456789";
 
@@ -470,7 +470,7 @@ mod single {
 mod append {
     use hipstr::{HipBytes, LocalHipBytes};
 
-    use super::*;
+    use super::Bencher;
 
     const SIZES: &[usize] = &[8, 4096];
     static BYTES: [u8; 4096] = [b'x'; 4096];
@@ -598,7 +598,7 @@ mod append {
 /// to go through a `String` that was then adopted (Wide) or copied (Small,
 /// Tiny).
 mod built {
-    use super::*;
+    use super::{Bencher, HipStr, LONG, SmallStr, TinyStr, black_box};
 
     const SHORT: &str = "Ab Cd!";
     const UNICODE: &str = "Ünïcödé text, long enough for the heap of every repr";
