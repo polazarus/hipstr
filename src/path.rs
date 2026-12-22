@@ -453,30 +453,18 @@ impl<'a, R: crate::repr::ReprOps<'a>> From<&str> for Hip<enc::Path, R> {
     }
 }
 
-/// Panics like `PathBuf` when an extension contains a path separator.
+/// Panics like `PathBuf` when an extension contains a path separator of
+/// this platform (std's own definition: `\` and `/` on Windows, `\` on
+/// UEFI, `/` on Unix, ...).
 fn validate_extension(extension: &OsStr) {
     assert!(
         !extension
             .as_encoded_bytes()
             .iter()
-            .any(|&byte| is_path_sep(byte)),
+            .any(|&byte| std::path::is_separator(char::from(byte))),
         "extension cannot contain path separators: {}",
         extension.display(),
     );
-}
-
-/// Whether `byte` separates the components of a path on this platform.
-#[cfg(windows)]
-#[inline]
-const fn is_path_sep(byte: u8) -> bool {
-    byte == b'/' || byte == b'\\'
-}
-
-/// Whether `byte` separates the components of a path on this platform.
-#[cfg(not(windows))]
-#[inline]
-const fn is_path_sep(byte: u8) -> bool {
-    byte == b'/'
 }
 
 #[cfg(feature = "hip")]

@@ -9,6 +9,12 @@
               and the WTF-8 pair case 50% slower"
 )]
 
+use alloc::vec::Vec;
+
+use crate::buf::Buf;
+use crate::enc;
+use crate::inline::{CapacityError, Inline};
+
 /// How to append a tail to a head (see [`junction`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Junction {
@@ -158,6 +164,110 @@ const fn non_ascii_junction(head: &[u8], tail: &[u8]) -> Junction {
         },
         _ => Junction::Concat,
     }
+}
+
+/// std's join of two windows of OS strings (see [`Junction::Std`]): a
+/// throwaway `OsString`.
+#[cfg(any(windows, target_os = "uefi"))]
+pub fn std_join(head: &[u8], tail: &[u8]) -> Vec<u8> {
+    use std::ffi::OsStr;
+    // SAFETY: windows cut next to a valid UTF-8 character or at an end, which
+    // std allows
+    let mut joined = unsafe { OsStr::from_encoded_bytes_unchecked(head) }.to_os_string();
+    // SAFETY: same
+    joined.push(unsafe { OsStr::from_encoded_bytes_unchecked(tail) });
+    joined.into_encoded_bytes()
+}
+
+/// What replaces the edges of the head and the tail (see [`plan`]).
+enum Middle {
+    /// Nothing: the bytes are concatenated.
+    Empty,
+    /// The character of a WTF-8 pair.
+    Pair([u8; 4]),
+    /// std's join of the windows.
+    Joined(Vec<u8>),
+}
+
+impl Middle {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Empty => &[],
+            Self::Pair(c) => c,
+            Self::Joined(joined) => joined,
+        }
+    }
+}
+
+/// How to append `tail` to `head`: keep `head[..keep]`, then the middle,
+/// then `tail[from..]`.
+fn plan(
+    head: &[u8],
+    tail: &[u8],
+    std_join: impl FnOnce(&[u8], &[u8]) -> Vec<u8>,
+) -> (usize, Middle, usize) {
+    match junction(head, tail) {
+        Junction::Concat => (head.len(), Middle::Empty, 0),
+        Junction::Pair(c) => (head.len() - 3, Middle::Pair(c), 3),
+        Junction::Std {
+            head_start,
+            tail_end,
+        } => (
+            head_start,
+            Middle::Joined(std_join(&head[head_start..], &tail[..tail_end])),
+            tail_end,
+        ),
+    }
+}
+
+/// Appends `tail` to `b` as [`junction`] says, with `std_join` for the
+/// windows left to std.
+///
+/// # Safety
+///
+/// `tail` must be the bytes of an OS string, and `std_join` must return the
+/// bytes of std's join of two OS strings (such as [`std_join`]).
+pub unsafe fn push<B: Buf<E = enc::OsStr>>(
+    b: &mut B,
+    tail: &[u8],
+    std_join: impl FnOnce(&[u8], &[u8]) -> Vec<u8>,
+) {
+    let (keep, middle, from) = plan(b.bytes(), tail, std_join);
+    // SAFETY: cut next to a valid UTF-8 character, at an end, or around WTF-8
+    // surrogates; joined by std or replaced by their character (precondition)
+    unsafe {
+        b.truncate_bytes(keep);
+        b.push_bytes(middle.as_slice());
+        b.push_bytes(&tail[from..]);
+    }
+}
+
+/// [`push`] for an inline OS string: unchanged if the result does not fit.
+///
+/// # Errors
+///
+/// [`CapacityError`] if the result does not fit.
+///
+/// # Safety
+///
+/// As [`push`].
+pub unsafe fn try_push_inline<const N: usize>(
+    s: &mut Inline<enc::OsStr, N>,
+    tail: &[u8],
+    std_join: impl FnOnce(&[u8], &[u8]) -> Vec<u8>,
+) -> Result<(), CapacityError> {
+    let (keep, middle, from) = plan(s.as_encoded_bytes(), tail, std_join);
+    let (middle, rest) = (middle.as_slice(), &tail[from..]);
+    if keep + middle.len() + rest.len() > Inline::<enc::OsStr, N>::capacity() {
+        return Err(CapacityError);
+    }
+    // SAFETY: as in `push`; the result fits (checked)
+    unsafe {
+        s.truncate_bytes(keep);
+        let _ = s.try_insert_bytes(keep, middle);
+        let _ = s.try_insert_bytes(keep + middle.len(), rest);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

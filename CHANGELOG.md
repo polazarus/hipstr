@@ -12,7 +12,7 @@ Notable changes only.
   `HipPath`, which keeps the representation too.
 - `os_string::windows` documentation page: how OS strings are converted
   (within std's documented contract) and joined (relying on std's WTF-8) on
-  Windows, and the tests that compare it with std.
+  Windows and UEFI, and the tests that compare it with std.
 
 ### Changed
 
@@ -35,6 +35,16 @@ Notable changes only.
   `Repr` is now crate-internal; use the public `Wide`, `Small` and `Tiny`
   representation types directly. The generic `Inline` type remains available
   at `hipstr::inline::Inline` (the root `Inline*` aliases are unchanged).
+
+### Fixed
+
+- UEFI: `push` on OS strings joins a WTF-8 surrogate pair split across the
+  two strings, as on Windows (std uses WTF-8 there too); it concatenated
+  them into a non-canonical six-byte sequence.
+- `HipPath::set_extension` and `add_extension` reject exactly std's path
+  separators of the platform (`std::path::is_separator`): previously `/`
+  and `\` on Windows and `/` everywhere else, which was wrong on UEFI and
+  SOLID (`\` only) and Cygwin (both).
 
 ## [0.10.0-alpha.7] - 2026-12-21
 
