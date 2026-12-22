@@ -1336,6 +1336,30 @@ mod tests {
     use super::*;
     use crate::{HipStr, TinyStr};
 
+    #[test]
+    fn mutable_views() {
+        use core::borrow::BorrowMut;
+
+        let mut b = InlineBytes::<8>::try_from_inner(&b"ab"[..]).unwrap();
+        BorrowMut::<[u8]>::borrow_mut(&mut b)[0] = b'x';
+        assert_eq!(b.as_slice(), b"xb");
+
+        let mut s = InlineStr::<8>::try_from_inner("ab").unwrap();
+        AsMut::<str>::as_mut(&mut s).make_ascii_uppercase();
+        assert_eq!(&*s, "AB");
+        BorrowMut::<str>::borrow_mut(&mut s).make_ascii_lowercase();
+        assert_eq!(&*s, "ab");
+
+        #[cfg(feature = "bstr")]
+        {
+            let mut bs = InlineBStr::<8>::try_from_inner(::bstr::BStr::new("ab")).unwrap();
+            AsMut::<::bstr::BStr>::as_mut(&mut bs)[0] = b'x';
+            let view: &mut ::bstr::BStr = &mut bs;
+            view[1] = b'y';
+            assert_eq!(bs.as_slice(), b"xy");
+        }
+    }
+
     /// Most of the API, evaluated at compile time.
     const BUILT: InlineStr = {
         let mut s = InlineStr::inline("héllo");

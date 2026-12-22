@@ -2869,3 +2869,14 @@ mod tiny_shared_conversion {
         assert_eq!(tiny.len(), prefix);
     }
 }
+
+/// `reserve_exact` with the room already there answers on the inlined path.
+#[test]
+fn reserve_exact_that_fits() {
+    let mut s = HipStr::from("x");
+    s.reserve_exact(64);
+    let ptr = s.as_ptr();
+    s.reserve_exact(8);
+    s.try_reserve_exact(8).unwrap();
+    assert_eq!(s.as_ptr(), ptr, "kept in place");
+}

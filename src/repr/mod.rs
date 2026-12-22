@@ -472,11 +472,7 @@ pub(crate) unsafe trait ReprOps<'a>: sealed::Sealed + Repr<'a> {
     ///
     /// Appending one byte must not break `E`'s invariant.
     #[doc(hidden)]
-    #[inline]
-    unsafe fn push_in_place(&mut self, value: u8) -> bool {
-        let _ = value;
-        false
-    }
+    unsafe fn push_in_place(&mut self, value: u8) -> bool;
 
     /// Removes and returns the last element, if any.
     fn pop(&mut self) -> Option<u8> {

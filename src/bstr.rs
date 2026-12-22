@@ -490,6 +490,14 @@ mod tests {
         const C: SmallBStr<'static> = SmallBStr::borrowed_bytes(b"static");
         const C2: SmallBStr<'static> = SmallBStr::from_static(b"static");
         assert_eq!(C, C2);
+        #[cfg(feature = "hip")]
+        {
+            const H: crate::HipBStr<'static> = crate::HipBStr::from_static(b"static");
+            assert_eq!(H, C);
+            // at run time too: `const` evaluation does not count as coverage
+            let h = crate::HipBStr::from_static(b"static");
+            assert!(h.is_borrowed());
+        }
         const I: TinyBStr = TinyBStr::new();
         let mut m = C.clone();
         assert!(m.is_borrowed());

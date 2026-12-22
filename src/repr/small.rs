@@ -282,10 +282,12 @@ impl<'a, B: Backend> Small<'a, B> {
     #[cold]
     #[inline(never)]
     fn heap_from_slice(slice: &[u8]) -> Self {
-        if slice.len() > MAX_HEAP_LEN {
-            crate::thin::unwrap_or_oom::<()>(Err(capacity_overflow()));
-            unreachable!();
-        }
+        // (a too-long slice panics in `unwrap_or_oom`, untestable here)
+        crate::thin::unwrap_or_oom(
+            (slice.len() <= MAX_HEAP_LEN)
+                .then_some(())
+                .ok_or_else(capacity_overflow),
+        );
         let owner = ThinOwner::<B>::from_slice_copy(slice);
         Self::from_heap(owner, slice.len())
     }
@@ -608,6 +610,17 @@ mod tests {
     use crate::backend::Rc;
 
     type S = Small<'static, Rc>;
+
+    /// `try_reserve_with` when the room is already there (the inlined fast
+    /// path usually answers first): nothing moves.
+    #[test]
+    fn reserve_that_fits() {
+        let mut s = S::try_from_slice(&[7u8; 32], 64).unwrap();
+        let ptr = s.as_slice().as_ptr();
+        s.try_reserve_with(8, false).unwrap();
+        assert_eq!(s.as_slice(), [7u8; 32]);
+        assert_eq!(s.as_slice().as_ptr(), ptr, "kept in place");
+    }
 
     #[test]
     #[allow(clippy::clone_on_copy, reason = "covers the impl")]

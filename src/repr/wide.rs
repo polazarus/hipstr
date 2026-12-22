@@ -632,6 +632,29 @@ unsafe impl<'a, B: Backend> ReprOps<'a> for Wide<'a, B> {
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
+    /// `try_reserve_with` when the room is already there (the inlined fast
+    /// path usually answers first): nothing moves.
+    #[test]
+    fn reserve_that_fits() {
+        type S = Wide<'static, Rc>;
+
+        let mut s = S::from_slice(b"ab");
+        s.try_reserve_with(1, false).unwrap();
+        assert!(s.is_inline());
+        assert_eq!(s.as_slice(), b"ab");
+
+        // a unique slice (longer than the inline capacity, so it stays on
+        // the heap) with room after it: the owned tail is dropped
+        let owned = S::try_from_slice(&[7u8; 40], 64).unwrap();
+        let mut slice = owned.slice(4..34);
+        drop(owned);
+        assert!(!slice.is_inline());
+        let ptr = slice.as_slice().as_ptr();
+        slice.try_reserve_with(4, false).unwrap();
+        assert_eq!(slice.as_slice(), [7u8; 30]);
+        assert_eq!(slice.as_slice().as_ptr(), ptr, "kept in place");
+    }
+
     /// The fused `push` must actually take the fast path, and decline when the
     /// storage is full, shared or borrowed: the byte-level tests cannot see
     /// the difference between "took it" and "fell back".
