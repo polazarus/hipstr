@@ -55,10 +55,19 @@
     private_bounds,
     reason = "the operations are behind crate-private traits, kept out of the documented API"
 )]
+#![cfg_attr(
+    not(any(feature = "bytes", feature = "bstr")),
+    allow(
+        dead_code,
+        reason = "the byte families use every operation of the guard, the others some"
+    )
+)]
 
 use core::fmt;
 use core::marker::PhantomData;
-use core::ops::{Deref, DerefMut};
+use core::ops::Deref;
+#[cfg(any(feature = "bytes", feature = "str", feature = "bstr"))]
+use core::ops::DerefMut;
 use core::ptr::NonNull;
 
 use crate::enc::Encoding;

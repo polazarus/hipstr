@@ -112,6 +112,10 @@ impl<B: Backend> Tiny<B> {
         clippy::unused_self,
         reason = "keeps the method callable on values, like the other reprs"
     )]
+    #[cfg_attr(
+        not(any(feature = "bytes", feature = "str", feature = "cstr", feature = "bstr")),
+        allow(dead_code, reason = "used by some families only")
+    )]
     pub(crate) const fn borrowed_slice<'a>(&self) -> Option<&'a [u8]> {
         None
     }

@@ -16,8 +16,16 @@
 //! storage) are equal without reading them.
 
 use alloc::borrow::Cow;
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr"
+))]
 use alloc::boxed::Box;
+#[cfg(any(feature = "str", feature = "osstr", feature = "bstr"))]
 use alloc::string::String;
+#[cfg(any(feature = "bytes", feature = "bstr"))]
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 

@@ -232,16 +232,57 @@ pub unsafe trait Recode<E2: Encoding>: Encoding {
     clippy::unnecessary_wraps,
     reason = "same signature as the other checks"
 )]
+#[cfg_attr(
+    not(any(
+        feature = "bytes",
+        feature = "str",
+        feature = "cstr",
+        feature = "osstr",
+        feature = "bstr"
+    )),
+    allow(dead_code, reason = "used by conversions between families")
+)]
 const fn always(_: &[u8]) -> Result<(), Infallible> {
     Ok(())
 }
 
 #[inline]
+#[cfg_attr(
+    not(any(
+        all(
+            feature = "str",
+            any(
+                feature = "bytes",
+                feature = "cstr",
+                feature = "osstr",
+                feature = "bstr"
+            )
+        ),
+        all(
+            not(any(unix, target_os = "wasi")),
+            feature = "osstr",
+            any(feature = "bytes", feature = "cstr", feature = "bstr")
+        )
+    )),
+    allow(dead_code, reason = "used by conversions into UTF-8 families")
+)]
 fn utf8(content: &[u8]) -> Result<(), Utf8Error> {
     core::str::from_utf8(content).map(|_| ())
 }
 
 #[inline]
+#[cfg_attr(
+    not(all(
+        feature = "cstr",
+        any(
+            feature = "bytes",
+            feature = "str",
+            feature = "osstr",
+            feature = "bstr"
+        )
+    )),
+    allow(dead_code, reason = "used by conversions into C strings")
+)]
 fn no_nul(content: &[u8]) -> Result<(), InteriorNulError> {
     content
         .iter()
@@ -252,6 +293,13 @@ fn no_nul(content: &[u8]) -> Result<(), InteriorNulError> {
 /// Any bytes are an OS string on Unix and WASI.
 #[cfg(any(unix, target_os = "wasi"))]
 #[inline]
+#[cfg_attr(
+    not(all(
+        feature = "osstr",
+        any(feature = "bytes", feature = "cstr", feature = "bstr")
+    )),
+    allow(dead_code, reason = "used by conversions into OS strings")
+)]
 #[allow(
     clippy::unnecessary_wraps,
     reason = "same signature as the other checks"
@@ -265,6 +313,13 @@ const fn os(_: &[u8]) -> Result<(), Utf8Error> {
 /// `os_string::windows`).
 #[cfg(not(any(unix, target_os = "wasi")))]
 #[inline]
+#[cfg_attr(
+    not(all(
+        feature = "osstr",
+        any(feature = "bytes", feature = "cstr", feature = "bstr")
+    )),
+    allow(dead_code, reason = "used by conversions into OS strings")
+)]
 fn os(content: &[u8]) -> Result<(), Utf8Error> {
     utf8(content)
 }

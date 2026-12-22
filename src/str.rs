@@ -56,13 +56,16 @@
     reason = "the operations are behind crate-private traits, kept out of the documented API"
 )]
 
+#[cfg(feature = "bytes")]
 use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 use core::str::Utf8Error;
 
-use super::enc::{Bytes, Str};
+#[cfg(feature = "bytes")]
+use super::enc::Bytes;
+use super::enc::Str;
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;

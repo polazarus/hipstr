@@ -9,6 +9,16 @@
     clippy::redundant_pub_crate,
     reason = "crate-internal items are marked `pub(crate)`, not `pub`"
 )]
+#![cfg_attr(
+    not(all(
+        any(feature = "bytes", feature = "bstr"),
+        any(feature = "str", feature = "path")
+    )),
+    allow(
+        dead_code,
+        reason = "the byte and the string families together use every operation"
+    )
+)]
 
 use core::ops::Range;
 

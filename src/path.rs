@@ -56,7 +56,9 @@ use alloc::string::String;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-use super::enc::{self, Str};
+use super::enc;
+#[cfg(feature = "str")]
+use super::enc::Str;
 use super::family::impl_std_glue;
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;

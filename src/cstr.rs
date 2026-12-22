@@ -31,9 +31,15 @@
 use alloc::ffi::{CString, NulError};
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::ffi::{CStr, FromBytesWithNulError};
+use core::ffi::CStr;
+#[cfg(feature = "bytes")]
+use core::ffi::FromBytesWithNulError;
 
-use super::enc::{self, Bytes, Str};
+use super::enc;
+#[cfg(feature = "bytes")]
+use super::enc::Bytes;
+#[cfg(feature = "str")]
+use super::enc::Str;
 use super::family::{impl_borrowed_ctors, impl_std_glue};
 use super::hip::Hip;
 

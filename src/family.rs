@@ -6,6 +6,13 @@
 
 /// Implements conversions and comparisons with the std borrowed and owned
 /// forms of an encoding, in both directions.
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 macro_rules! impl_std_glue {
     ($enc:ty, $slice:ty, $owned:ty) => {
         $crate::family::impl_std_glue!($enc, $slice, $owned, no_box);
@@ -92,6 +99,7 @@ macro_rules! impl_std_glue {
 /// Implements the `const` constructors of the borrowing representations.
 ///
 /// `$as_bytes` is a `const`-callable conversion from `&$slice` to `&[u8]`.
+#[cfg(any(feature = "bytes", feature = "str", feature = "cstr"))]
 macro_rules! impl_borrowed_ctors {
     ($enc:ty, $slice:ty, |$v:ident| $as_bytes:expr) => {
         #[cfg(feature = "hip")]
@@ -130,5 +138,13 @@ macro_rules! impl_borrowed_ctors {
     };
 }
 
+#[cfg(any(feature = "bytes", feature = "str", feature = "cstr"))]
 pub(crate) use impl_borrowed_ctors;
+#[cfg(any(
+    feature = "bytes",
+    feature = "str",
+    feature = "cstr",
+    feature = "osstr",
+    feature = "bstr"
+))]
 pub(crate) use impl_std_glue;

@@ -35,7 +35,9 @@ use core::fmt;
 
 use ::bstr::{BStr, BString};
 
-use super::enc::{self, Str};
+use super::enc;
+#[cfg(feature = "str")]
+use super::enc::Str;
 use super::family::impl_std_glue;
 use super::hip::Hip;
 pub use crate::hip_mut::HipMut;
@@ -61,6 +63,10 @@ pub(crate) const fn bstr_from_bytes(bytes: &[u8]) -> &BStr {
 }
 
 /// `&BStr` to `&[u8]`, in a `const` context.
+#[cfg_attr(
+    not(any(feature = "hip", feature = "small", feature = "tiny")),
+    allow(dead_code, reason = "for the constructors of the representations")
+)]
 const fn bytes_from_bstr(bstr: &BStr) -> &[u8] {
     // SAFETY: same representation (documented by `bstr`)
     unsafe { &*(core::ptr::from_ref(bstr) as *const [u8]) }
