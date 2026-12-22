@@ -17,6 +17,7 @@ Guidance for coding agents working in this repository (`hipstr`, Rust crate).
   - `cargo clippy --all-features -- -D warnings` (blocking in releases)
   - `cargo clippy --target x86_64-pc-windows-msvc --all-features -- -D warnings` (Windows-only code; type-checks from Linux, blocking in releases)
   - `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features`
+- Do not "fix" a clippy warning on `#[inline(always)]` (`inline_always`) by downgrading it to `#[inline]` without evidence that performance is unaffected (a benchmark across a crate boundary, or the generated assembly): plain `#[inline]` can leave the function out of line. Keep `#[inline(always)]` where it was measured, with an `allow` (module level at most) whose reason states the measurement.
 - Unsafe code, pointer provenance, panic/unwind safety, and cross-platform (Windows WTF-8/Unix/32-bit/no-atomics) behavior are important. Prefer `core::mem::DropGuard` for simple cleanup guards when equally efficient; add panic-path tests that run under Miri.
 - Miri (strict provenance):
   - `MIRIFLAGS="-Zmiri-strict-provenance" cargo +nightly miri test --all-features --lib`
@@ -41,6 +42,7 @@ Guidance for coding agents working in this repository (`hipstr`, Rust crate).
   - `python3 compat/ledger.py --traits`
   - Regenerate after intentional changes with `python3 compat/ledger.py --write`.
 - Keep `CHANGELOG.md` (`[Unreleased]` during development), `MIGRATION.md`, and rustdoc contracts in sync with behavior changes.
+- For a final release (`x.y.z`) after pre-releases, roll the alpha/beta/rc sections of `CHANGELOG.md` into the final release's section and remove them: one readable list of changes against the previous final release, without changes that were reverted or superseded during the pre-releases.
 
 ## Releases and branches
 
