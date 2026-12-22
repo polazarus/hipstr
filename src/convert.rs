@@ -82,10 +82,15 @@
 //! assert_eq!(error.into_source().as_slice(), b"caf\xe9");
 //! ```
 //!
+
 #![doc = hip_convert!()]
 #![doc = hip_try_convert!()]
 #![doc = hip_to_converted!()]
 #![doc = hip_try_to_converted!()]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use core::convert::Infallible;
 use core::fmt;
@@ -340,9 +345,8 @@ fn validate_wtf8(bytes: &[u8]) -> Result<(), OsStrError> {
     let mut pos = 0;
     let mut prev_lead = false;
     loop {
-        let err = match core::str::from_utf8(&bytes[pos..]) {
-            Ok(_) => return Ok(()),
-            Err(error) => error,
+        let Err(err) = core::str::from_utf8(&bytes[pos..]) else {
+            return Ok(());
         };
         let skipped = err.valid_up_to();
         let bad = pos + skipped;

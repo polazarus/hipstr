@@ -256,6 +256,8 @@ impl<B: Backend> Owner<B> {
     unsafe fn free(self) {
         match self.kind() {
             HeapKind::Thin => {
+                // SAFETY: a thin owner is a `ThinBase` with the same
+                // representation (one tagged header pointer)
                 let mut thin = unsafe { transmute::<Self, ThinBase<B>>(self) };
                 // SAFETY: last handle; elements are `Copy`, nothing to drop
                 unsafe { thin.drop_container() }

@@ -197,29 +197,23 @@
 // docs.rs: feature labels on gated items (`doc_cfg` includes the former
 // `doc_auto_cfg`, removed in Rust 1.92)
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![warn(clippy::pedantic, clippy::nursery, clippy::cargo)]
-// `pub(crate)` inside a private module is deliberate: the item is internal to
-// the crate, and `pub` would read as public API. Every internal helper is
-// marked with the narrowest visibility it compiles with, `#[cfg(test)]` where
-// only the tests use it, and `#[doc(hidden)]` only where a public trait forces
-// the item to be public (it is then callable, so it cannot be made private).
-#![allow(
-    clippy::redundant_pub_crate,
-    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
-)]
-// Public markers (`Backend`, `ByteVec`) and generic types expose bounds on
-// crate-private operation traits (`BackendOps`, `ReprOps`, `ByteVecOps`) and
-// sealed markers: that keeps the operations out of the documented API and
-// seals them while the public types remain nameable.
-#![allow(
-    private_bounds,
-    private_interfaces,
-    reason = "the operations are behind crate-private traits and sealed markers"
-)]
-#![warn(unsafe_op_in_unsafe_fn)]
+// The crate-wide lints are in `Cargo.toml` (`[lints]`), except two. Missing
+// docs are for the library only: in `Cargo.toml` it would also ask for docs on
+// every integration test and bench.
+//
+// Exceptions are allowed at most per module, where they apply:
+// - `clippy::redundant_pub_crate`: `pub(crate)` inside a private module is
+//   deliberate, since `pub` would read as public API. Every internal helper
+//   has the narrowest visibility it compiles with, `#[cfg(test)]` where only
+//   the tests use it, and `#[doc(hidden)]` only where a public trait forces it
+//   to be public.
+// - `private_bounds`: public markers (`Backend`, `ByteVec`) and generic types
+//   are bounded by crate-private operation traits (`BackendOps`, `ReprOps`,
+//   `ByteVecOps`), which keeps the operations out of the documented API and
+//   seals them while the public types stay nameable.
 #![warn(missing_docs)]
-// Narrower feature sets leave internal helpers unused; the full set (the
-// default) keeps every warning.
+// This one depends on the features: narrower feature sets leave internal
+// helpers unused, the full set (the default) keeps every warning.
 #![cfg_attr(
     not(all(
         feature = "hip",
@@ -295,6 +289,16 @@ mod tests;
 // compile-time thread-safety checks (doctests and a unit test)
 #[cfg(any(test, doctest))]
 mod thread_safety;
+
+/// The README's examples, run as doctests (the README is not part of the
+/// docs: its links are for GitHub and crates.io).
+///
+/// Like every doctest of the crate, it assumes the default features; narrower
+/// feature sets are covered by `cargo hack check` and the doc sweep instead
+/// (see `AGENTS.md`).
+#[cfg(all(doctest, feature = "hip", feature = "small", feature = "str"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 #[cfg(all(loom, not(feature = "loom")))]
 compile_error!("`--cfg loom` needs the `loom` feature (`--features loom`)");

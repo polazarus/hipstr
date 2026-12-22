@@ -92,6 +92,13 @@ unexpected_cfgs = { level = "warn", check-cfg = [
     'cfg(loom)',
 ] }
 
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+# every `unsafe` block says why it is sound, in a `// SAFETY:` comment
+undocumented_unsafe_blocks = "warn"
+
 [[bench]]
 name = "main"
 harness = false

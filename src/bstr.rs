@@ -17,11 +17,16 @@
 //! assert_eq!(format!("{GREETING}"), "Hello, 🦀!");
 //! ```
 //!
+
 #![doc = bstr_hip!()]
 #![doc = bstr_small!()]
 #![doc = bstr_tiny!()]
 #![doc = hip_bytes!()]
 #![doc = hip_str!()]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -159,10 +164,6 @@ impl<'a, R: crate::repr::ReprOps<'a>> Hip<enc::BStr, R> {
 
     /// Mutable access, copying first if borrowed or shared.
     #[inline]
-    #[allow(
-        clippy::wrong_self_convention,
-        reason = "same name pattern as the other families"
-    )]
     pub fn to_mut_bytes(&mut self) -> &mut [u8] {
         // SAFETY: no invariant on bytes
         unsafe { self.repr_mut() }.to_mut_slice()

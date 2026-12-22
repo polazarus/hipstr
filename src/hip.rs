@@ -25,6 +25,11 @@
 //! assert_eq!(bytes, b"abc");
 //! ```
 
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
+
 use alloc::borrow::Cow;
 use core::cmp::Ordering;
 use core::fmt;

@@ -1,5 +1,10 @@
 //! Thin heap buffers: the elements follow the header in one allocation.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 use alloc::fmt;
 
 #[cfg(any(feature = "hip", feature = "small", feature = "tiny"))]

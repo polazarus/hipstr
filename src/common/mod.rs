@@ -1,3 +1,8 @@
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 use const_default::ConstDefault;
 pub(crate) mod header;
 pub(crate) mod tagged_pointer;

@@ -49,7 +49,12 @@
 //!   and capacity during unwinding, so a caught panic cannot leave a live
 //!   guard with a sentinel length.
 //!
+
 #![doc = mutate!()]
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
 
 use core::fmt;
 use core::marker::PhantomData;

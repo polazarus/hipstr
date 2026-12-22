@@ -38,7 +38,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
-          targets: wasm32-unknown-unknown
+          targets: wasm32-unknown-unknown, x86_64-pc-windows-msvc
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: inputs.cache
@@ -55,6 +55,13 @@ jobs:
       - name: Clippy (blocking for releases)
         if: inputs.clippy_blocking
         run: cargo clippy --all-features -- -D warnings
+
+      # The Windows-only code (WTF-8 validation and surrogate joining, the
+      # `PathBuf` fallbacks) is not compiled on Linux. Clippy only
+      # type-checks, so it runs from Linux without a Windows linker.
+      - name: Clippy for Windows (blocking for releases)
+        if: inputs.clippy_blocking
+        run: cargo clippy --target x86_64-pc-windows-msvc --all-features -- -D warnings
 
       - name: Run tests
         run: |

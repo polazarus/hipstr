@@ -2,7 +2,6 @@
 
 #![allow(
     clippy::nonminimal_bool,
-    clippy::eq_op,
     clippy::cmp_owned,
     clippy::op_ref,
     clippy::manual_assert_eq,
@@ -17,8 +16,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
+#[cfg(feature = "bstr")]
+use crate::TinyStr;
 use crate::inline::{InlineBytes, InlineStr};
-use crate::{HipBytes, HipStr, SmallStr, TinyStr};
+use crate::{HipBytes, HipStr, SmallStr};
 
 #[test]
 fn bytes_with_std_types() {

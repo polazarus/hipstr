@@ -37,6 +37,7 @@ impl<P> Base<P> {
     #[inline]
     const fn header(&self) -> Option<&Header<P>> {
         if let Some(header) = self.0.as_non_null() {
+            // SAFETY: a non-null pointer is an allocated, initialized header
             unsafe { Some(header.as_ref()) }
         } else {
             None
@@ -52,6 +53,7 @@ impl<P> Base<P> {
     )]
     const fn header_mut(&mut self) -> Option<&mut Header<P>> {
         if let Some(mut header) = self.0.as_non_null() {
+            // SAFETY: as in `header`, and `&mut self` makes the access unique
             unsafe { Some(header.as_mut()) }
         } else {
             None
@@ -141,9 +143,9 @@ impl<P> Base<P> {
     ///
     /// Note that the pointer is guaranteed to be non-null.
     #[inline]
-    #[allow(dead_code, reason = "the read-only twin of `as_mut_ptr`")]
     pub(crate) const fn as_ptr(&self) -> *const u8 {
         if let Some(header) = self.0.as_non_null() {
+            // SAFETY: a non-null pointer is an allocated header
             unsafe { Header::data(header).as_ptr().cast_const() }
         } else {
             ptr::dangling()
@@ -161,6 +163,7 @@ impl<P> Base<P> {
     )]
     pub(crate) const fn as_mut_ptr(&mut self) -> *mut u8 {
         if let Some(header) = self.0.as_non_null() {
+            // SAFETY: a non-null pointer is an allocated header
             unsafe { Header::data(header).as_ptr() }
         } else {
             ptr::dangling_mut()
@@ -179,6 +182,7 @@ impl<P> Base<P> {
             // SAFETY: the pointer is an allocated header, and its capacity was
             // produced by `Header::layout`
             let capacity = unsafe { header.as_ref().cap };
+            // SAFETY: as above
             let layout = unsafe { Header::<P>::layout_of_capacity(capacity) };
             // SAFETY: type invariant says the pointer is valid and properly aligned, and the layout is correct
             unsafe {
@@ -242,11 +246,13 @@ where
             return Err(TryReserveError(TryReserveErrorKind::CapacityOverflow));
         };
 
+        // SAFETY: `layout` has a nonzero size (the header at least)
         let ptr = unsafe { alloc::alloc::alloc(layout) };
         let Some(ptr) = NonNull::new(ptr) else {
             return Err(TryReserveError(TryReserveErrorKind::AllocError { layout }));
         };
         let header_ptr = ptr.cast::<Header<P>>();
+        // SAFETY: fresh allocation, sized and aligned for the header
         unsafe {
             header_ptr.write(Header::with_capacity(capacity));
         }
@@ -269,6 +275,8 @@ where
             let floor_cap = cmp::max(old_cap * 2, MIN_CAPACITY);
 
             let new_cap = cmp::max(req_cap, floor_cap);
+            // SAFETY: `new_cap >= req_cap >= len`; this safe method is crate-
+            // internal, and its callers own the buffer uniquely
             unsafe {
                 self.try_realloc(new_cap)?;
             }
@@ -276,6 +284,16 @@ where
         Ok(())
     }
 
+    /// Reallocates the buffer to `new_cap` bytes (rounded up); `0` frees it.
+    ///
+    /// # Errors
+    ///
+    /// On capacity overflow or allocation failure; the buffer is unchanged.
+    ///
+    /// # Safety
+    ///
+    /// `new_cap` is at least the length, and the buffer is not shared: it
+    /// may move or be freed.
     pub(crate) unsafe fn try_realloc(&mut self, new_cap: usize) -> Result<(), TryReserveError> {
         if new_cap == 0 {
             // SAFETY: replaced right away
@@ -291,6 +309,8 @@ where
 
         if new_cap != old_cap {
             if let Some(ptr) = self.0.as_non_null() {
+                // SAFETY: allocated with `old_layout`, unique (precondition);
+                // the new size is nonzero and fits (`layout` checked it)
                 let ptr: *mut Header<P> = unsafe {
                     alloc::alloc::realloc(ptr.as_ptr().cast(), old_layout, new_layout.size()).cast()
                 };
@@ -299,6 +319,7 @@ where
                         layout: new_layout,
                     }));
                 };
+                // SAFETY: the reallocated header, kept by `realloc`
                 unsafe {
                     ptr.as_mut().cap = new_cap;
                 }
@@ -332,6 +353,8 @@ where
             alloc::alloc::handle_alloc_error(layout);
         };
         let header_ptr = ptr.cast::<Header<P>>();
+        // SAFETY: fresh allocation for the header and `capacity >= len`
+        // bytes, which cannot overlap `slice`
         unsafe {
             let mut header = Header::with_capacity(capacity);
             header.len = len;

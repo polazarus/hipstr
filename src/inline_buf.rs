@@ -14,6 +14,11 @@
 //! value, depending on the layout and the endianness; the bytes fill the
 //! rest. Every byte is always initialized (zeroes past the length).
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 /// An inline buffer of `WORDS` words, holding up to `WORDS * size_of::<usize>() - 1`
 /// bytes.
 #[derive(Clone, Copy)]
@@ -129,6 +134,8 @@ const unsafe fn fast_words<const WORDS: usize, const HIGH: bool>(
 ) -> [usize; WORDS] {
     let mut out = [0usize; WORDS];
     let tag = tag as usize;
+    // SAFETY: every read is within `src..src + len` (precondition), as the
+    // comment of each branch details
     unsafe {
         if WORDS == 3 && !HIGH {
             let (w0, w1, w2);

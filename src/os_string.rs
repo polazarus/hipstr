@@ -40,10 +40,16 @@
 //! assert_eq!(name.to_str(), Some("cargo.toml"));
 //! ```
 //!
+
 #![doc = os_string_hip!()]
 #![doc = os_string_small!()]
 #![doc = os_string_tiny!()]
 #![doc = hip_os_str!("crate::HipOsStr")]
+#![allow(
+    clippy::redundant_pub_crate,
+    private_bounds,
+    reason = "crate-internal items are `pub(crate)`; the operations are behind crate-private traits"
+)]
 
 use alloc::borrow::Cow;
 use alloc::boxed::Box;
@@ -65,10 +71,10 @@ mod tests;
 #[cfg(any(windows, test))]
 pub(crate) mod wtf8 {
     /// The surrogate encoded by the 3 bytes `b` (`ED A0..BF 80..BF`), if any.
-    fn surrogate(b: &[u8; 3]) -> Option<u32> {
-        match *b {
+    const fn surrogate(b: [u8; 3]) -> Option<u32> {
+        match b {
             [0xED, b1 @ 0xA0..=0xBF, b2 @ 0x80..=0xBF] => {
-                Some(0xD000 | u32::from(b1 & 0x3F) << 6 | u32::from(b2 & 0x3F))
+                Some(0xD000 | ((b1 & 0x3F) as u32) << 6 | (b2 & 0x3F) as u32)
             }
             _ => None,
         }
@@ -82,8 +88,8 @@ pub(crate) mod wtf8 {
         reason = "each value is masked to fit its byte (cp < 0x110000)"
     )]
     pub fn join_surrogates(head: &[u8], tail: &[u8]) -> Option<[u8; 4]> {
-        let hi = surrogate(head.last_chunk()?)?;
-        let lo = surrogate(tail.first_chunk()?)?;
+        let hi = surrogate(*head.last_chunk()?)?;
+        let lo = surrogate(*tail.first_chunk()?)?;
         if !(0xD800..0xDC00).contains(&hi) || !(0xDC00..0xE000).contains(&lo) {
             return None;
         }

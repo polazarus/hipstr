@@ -1,5 +1,10 @@
 //! Unique backend: a zero-sized counter that never shares.
 
+#![allow(
+    clippy::redundant_pub_crate,
+    reason = "crate-internal items are marked `pub(crate)`, not `pub`"
+)]
+
 use const_default::ConstDefault;
 
 use super::{CounterOps, Sealed, UpdateResult};
@@ -22,6 +27,8 @@ impl ConstDefault for One {
 
 impl Sealed for One {}
 
+// SAFETY: the only handle: it never shares (`incr` fails, so clones copy),
+// is always unique, and the one decrement releases it
 unsafe impl CounterOps for One {
     #[inline]
     fn incr(&self) -> UpdateResult {

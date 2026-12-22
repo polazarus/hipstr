@@ -6,6 +6,11 @@
 //! `#[serde(borrow, deserialize_with = "…")]`). The 2-word and 1-word types
 //! have nowhere to put an adopted buffer, so they copy it into their own.
 
+#![allow(
+    private_bounds,
+    reason = "the operations are behind crate-private traits, kept out of the documented API"
+)]
+
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
